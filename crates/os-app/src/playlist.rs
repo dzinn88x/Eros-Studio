@@ -2346,19 +2346,7 @@ fn edit_sample(app: &mut App, row: usize) -> Option<String> {
     let path = app.state.session.project.channels.get(row)?.sample_path.clone().filter(|p| !p.is_empty())?;
     let file = std::path::PathBuf::from(crate::plugins::resolve_sample(&app.state.session.settings, &path));
     let name = file.file_name().map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
-    // A WAV keeps its own sample format; other files are decoded as the engine plays them.
-    let sample = match std::fs::read(&file).map_err(|e| e.to_string()).and_then(|b| tesla::wav::read(&b)) {
-        Ok(s) => s,
-        Err(_) => match os_engine::sample::load(&file) {
-            Ok(s) => tesla::sample::Sample::from_channels(s.rate, vec![s.left, s.right], tesla::sample::Format::Float32),
-            Err(e) => return Some(format!("{name} could not be read: {e}")),
-        },
-    };
-    let text = file.to_string_lossy().into_owned();
-    if app.tesla_for_recording(0, |s| {
-        s.sample = sample;
-        s.path = text;
-    }) {
+    if app.tesla_for_recording(0) {
         Some(format!("{name} is in the audio editor"))
     } else {
         app.state.message.take()
@@ -5950,35 +5938,6 @@ mod tests {
         assert_eq!(it(&app).mark, Mark::Check(true), "one undo step");
     }
 
-    /// Edit sample... (Lemon Studio's design): greyed without a sample; with one, the sample goes into Tesla on the
-    /// master track.
-    #[test]
-    fn picker_edit_sample_opens_tesla() {
-        let mut app = app();
-        app.state.session.plugins.effects = crate::plugins::builtin_effects();
-        app.state.session.project.get_mut().channels[0].kind = os_model::ChannelKind::AudioClip;
-        app.state.session.project.get_mut().channels[0].sample_path = None;
-        let ch = app.state.session.project.channels[0].index;
-        assert!(!entry(&pick_menu(&app.state.session, ch, 0.0, 0.0), "Edit sample...").enabled, "no sample");
-        let dir = std::env::temp_dir().join(format!("ls_edit_sample_{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("Tone.wav");
-        let tone = tesla::sample::Sample::from_channels(44100, vec![vec![0.25; 4410], vec![-0.25; 4410]], tesla::sample::Format::Int16);
-        std::fs::write(&file, tesla::wav::write(&tone, tesla::wav::Depth::Own)).unwrap();
-        app.state.session.project.get_mut().channels[0].sample_path = Some(file.to_string_lossy().into_owned());
-        let it = entry(&pick_menu(&app.state.session, ch, 0.0, 0.0), "Edit sample...").clone();
-        assert!(it.enabled);
-        assert_eq!(run(&mut app, it.cmd).as_deref(), Some("Tone.wav is in the audio editor"));
-        let Some(crate::mixer::FxReq::Create { track: 0, state: Some(st), .. }) = app.state.session.fx_requests.last().cloned() else {
-            panic!("{:?}", app.state.session.fx_requests)
-        };
-        let saved = tesla::state::from_plugin_state(&st).unwrap();
-        assert_eq!((saved.sample.frames(), saved.sample.rate), (4410, 44100));
-        assert_eq!(std::path::PathBuf::from(&saved.path), file);
-        assert_eq!(app.state.session.project.channels[0].sample_path.as_deref(), Some(file.to_string_lossy().as_ref()), "the channel keeps its sample");
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
     /// A channel's plugin window menu: Piano roll, Delete..., Rename, color and icon..., Change color... and Random
     /// color are the rack's channel entries.
     #[test]
@@ -6009,57 +5968,6 @@ mod tests {
         app.state.pat_ui.name_box = None;
         run(&mut app, entry(&m, "Delete...").cmd.clone());
         assert!(app.state.rack.pending_delete.is_some() || app.state.rack.delete_now.is_some(), "asks first");
-    }
-
-    /// An effect slot's window menu: Replace ▸, Delete... and Rename, color and icon... act on that slot, whichever
-    /// mixer track is selected; the channel entries stay greyed.
-    #[test]
-    fn slot_window_menu_entries() {
-        let mut app = app();
-        app.state.session.plugins.effects = crate::plugins::builtin_effects();
-        app.state.plugdb.rebuild(&app.state.session.plugins);
-        let (t, k) = (3u16, 2u8);
-        crate::edit::mixer::track_mut(&mut app.state.session, t).unwrap().slots[usize::from(k)] = Some(crate::plugins::new_slot("Test FX"));
-        app.state.selected_mixer = 5;
-        let key = crate::plugins::fx_key(t, k);
-        let mut m = plugin_window_menu(key, false, 0.0, 0.0);
-        fill_plugin_window_menu(&app.state, key, &mut m);
-        // As in the original: no Piano roll and no Channel column.
-        for label in ["Piano roll", "Save channel state as...", "Browse channel states", "Route to free mixer track"] {
-            assert!(!m.items.iter().any(|i| i.label == label), "{label}");
-        }
-        assert!(!m.items.iter().any(|i| i.col));
-        assert_eq!(entry(&m, "Link all parameters...").cmd, Cmd::Remote(crate::remote::RCmd::LinkAll(key)));
-        // Change icon... ▸: the slot's icon, its window's title draws it.
-        let star = entry(&m, "Change icon...").children.iter().find(|i| i.label == "Star").unwrap().cmd.clone();
-        run(&mut app, star);
-        assert_eq!(window_icon(&app.state.session.project, key), Some(crate::icons::Icon::Star));
-        // Change color... ▸ and Random color: the slot's colour, on that slot.
-        let change = entry(&m, "Change color...");
-        assert!(change.enabled && change.children.len() > 1);
-        let red = change.children.iter().find(|i| i.cmd != Cmd::Nothing && i.label != change.children[0].label).unwrap().cmd.clone();
-        run(&mut app, red);
-        let c = crate::mixer::slot_colors_of(&app.state.session.project).get(&(t, k)).copied();
-        assert!(c.is_some(), "a colour on slot {k} of track {t}");
-        run(&mut app, entry(&m, "Random color").cmd.clone());
-        assert!(crate::mixer::slot_colors_of(&app.state.session.project).get(&(t, k)).is_some_and(|&r| Some(r) != c));
-        app.state.selected_mixer = 5;
-        // Replace ▸: the effects, into this slot.
-        fn leaf(items: &[PItem]) -> Option<&PItem> {
-            items.iter().find_map(|i| if i.children.is_empty() { matches!(i.cmd, Cmd::SlotWin(..)).then_some(i) } else { leaf(&i.children) })
-        }
-        let replace = entry(&m, "Replace");
-        assert!(replace.enabled && !replace.children.is_empty());
-        let Some(Cmd::SlotWin(3, inner)) = leaf(&replace.children).map(|i| i.cmd.clone()) else { panic!("an effect to pick") };
-        assert!(matches!(*inner, Cmd::Plugin(crate::plugin_menu::PlugCmd::Effect { slot: Some(2), .. })), "{inner:?}");
-        run(&mut app, entry(&m, "Rename, color and icon...").cmd.clone());
-        assert_eq!(app.state.playlist.edit.as_ref().map(|e| e.target), Some(EditTarget::SlotName(t, k)));
-        app.state.playlist.edit = None;
-        run(&mut app, entry(&m, "Delete...").cmd.clone());
-        assert!(crate::edit::mixer::track(&app.state.session, t).unwrap().slots[usize::from(k)].is_none(), "the slot is cleared");
-        assert_eq!(app.state.selected_mixer, 5, "the selection stays");
-        crate::history_ui::undo(&mut app.state);
-        assert!(crate::edit::mixer::track(&app.state.session, t).unwrap().slots[usize::from(k)].is_some(), "one undo step");
     }
 
     /// Change icon... (Lemon Studio's design, ui/plugin-window.md "Change icon"): the picker's and the window menu's

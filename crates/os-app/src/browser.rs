@@ -1713,41 +1713,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// The Plugin database (spec §2): Generators and Effects by category, Installed by format; the mixer effect list's
-    /// Plugin database entry opens its Effects, and Configure extra folders opens File ▸ Browser extra search folders.
-    #[test]
-    fn plugin_database_by_category_and_format() {
-        let mut app = App::new(None);
-        app.state.session.plugins = crate::plugins::Plugins::builtins();
-        app.state.plugdb.rebuild(&app.state.session.plugins);
-        app.state.browser_tab = view::PLUGIN_TAB;
-        let root = "2:Plugin library";
-        app.state.browser_open.extend([format!("{root}/Generators"), format!("{root}/{}", view::INSTALLED), format!("{root}/{}/Generators", view::INSTALLED)]);
-        let rows = view::rows(&app.state);
-        let at = |depth: u8| rows.iter().filter(|r| r.depth == depth).map(|r| r.label.as_str()).collect::<Vec<_>>();
-        assert_eq!(at(1), ["Generators", "Effects", view::INSTALLED]);
-        assert!(at(2).starts_with(&["Sampler", "Synth"]), "{:?}", at(2));
-        // The container after the categories (spec: plugins/patcher/README.md §3.3 "Shift+drop").
-        assert!(rows.iter().any(|r| r.depth == 2 && r.item == view::Item::Container && r.label == crate::container::CONTAINER));
-        assert!(at(3).contains(&view::BUILT_IN));
-        app.state.browser_open.insert(format!("{root}/{}/Generators/{}", view::INSTALLED, view::BUILT_IN));
-        let built_in: Vec<String> = view::rows(&app.state).into_iter().filter(|r| r.depth == 4).map(|r| r.label).collect();
-        assert!(built_in.iter().any(|l| l == crate::plugins::LEMON_SAMPLER), "{built_in:?}");
-        // An empty mixer slot's plugin palette: its Plugin library button opens the Effects section.
-        app.state.browser_tab = 0;
-        app.open_plugin_palette(crate::plugin_menu::Target::Fx(Some(0)), (0.0, 0.0), None);
-        app.palette_act(crate::plugin_palette::PalAct::Library);
-        let fx = format!("{root}/Effects");
-        assert!(app.state.browser_tab == view::PLUGIN_TAB && app.state.browser_open.contains(&fx) && app.state.browser_sel.as_ref() == Some(&fx));
-        // The options menu: Expand folders and the indexing options work; tags stay greyed out.
-        let opts = options_menu(&app.state);
-        let on = |l: &str| opts.iter().find(|i| i.label == l).unwrap().enabled;
-        assert!(on("Expand folders") && on("Enable indexing") && on("Re-index changed folders on startup") && on("Configure extra folders"));
-        assert!(!on("Load plugin tags"));
-        app.browser_cmd(BCmd::Configure);
-        assert!(app.state.settings.open);
-    }
-
     /// `browser.txt` (spec: ui/browser.md §9): the dragged width, never below the default; anything else is the default.
     #[test]
     fn kept_width() {

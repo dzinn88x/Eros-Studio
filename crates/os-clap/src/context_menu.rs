@@ -89,33 +89,4 @@ mod tests {
         true
     }
 
-    /// A plugin's parameter menu gets "Create automation clip" from the host; picking it reaches the app as that
-    /// parameter's id. Global (non-parameter) menus get nothing.
-    #[test]
-    fn parameter_menus_offer_create_automation_clip() {
-        let entry = &lemon_parametric_eq_2::LINKED_CLAP_ENTRY as *const _ as *const c_void;
-        let lib = unsafe { crate::Library::from_entry(entry, std::path::Path::new("Lemon Parametric EQ.clap")) }.expect("linked EQ");
-        let mut p = Plugin::new(&lib, &lib.plugins[0].id).unwrap();
-        let host: *const clap_host = &*p._host;
-        let ext = unsafe { (*host).get_extension.unwrap()(host, CLAP_EXT_CONTEXT_MENU.as_ptr()) } as *const clap_host_context_menu;
-        assert!(!ext.is_null());
-        let mut labels: Vec<String> = Vec::new();
-        let builder = clap_context_menu_builder { ctx: &mut labels as *mut Vec<String> as *mut c_void, add_item: Some(add_item), supports: None };
-        let param = clap_context_menu_target { kind: CLAP_CONTEXT_MENU_TARGET_KIND_PARAM, id: 77 };
-        let global = clap_context_menu_target { kind: 0, id: 0 };
-        let attention = os_host::Plugin::attention(&p).expect("a CLAP instance has a count");
-        let before = attention.count();
-        unsafe {
-            assert!((*ext).populate.unwrap()(host, &global, &builder));
-            assert!(labels.is_empty());
-            assert!((*ext).populate.unwrap()(host, &param, &builder));
-            assert_eq!(labels, ["-", "Create automation clip"]);
-            assert!(!(*ext).perform.unwrap()(host, &param, 99));
-            assert!((*ext).perform.unwrap()(host, &param, CREATE_AUTOMATION));
-            assert!(!(*ext).can_popup.unwrap()(host));
-        }
-        assert!(attention.count() > before, "the pick reaches the UI without it polling");
-        assert_eq!(os_host::Plugin::take_automation_requests(&mut p), vec![77]);
-        assert!(os_host::Plugin::take_automation_requests(&mut p).is_empty());
-    }
 }

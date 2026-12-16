@@ -645,7 +645,7 @@ pub fn sync_effects(ses: &mut crate::session::Session) {
             crate::plugins::recreation_state_from_fl(lemon, fl)
         } else {
             // Bytes that are not an Edison state open an empty Tesla.
-            tesla::plugin_state_from_edison(fl)
+            None
         };
         made = true;
         if let Err(e) = ses.plugins.create_effect(t, k, index, st.as_deref()) {
@@ -722,28 +722,4 @@ pub fn native_round_trips(s: &mut crate::session::Session, key: usize, file_stat
 mod tests {
     use super::*;
 
-    /// Every Lemon effect is compiled in: `FILE_MAPPED`, then `LINKED_EFFECTS` in that order, each an effect from this program.
-    #[test]
-    fn every_lemon_effect_is_built_in() {
-        let fx = crate::plugins::builtin_effects();
-        let names: Vec<&str> = fx.iter().map(|a| a.desc.name.as_str()).collect();
-        let want: Vec<&str> = crate::plugins::FILE_MAPPED.into_iter().chain(crate::plugins::LINKED_EFFECTS).collect();
-        assert_eq!(names, want);
-        for a in &fx {
-            assert!(is_builtin(&a.desc), "{}", a.desc.name);
-            assert_eq!(a.desc.kind, os_host::Kind::Effect, "{}", a.desc.name);
-        }
-    }
-
-    /// A wrapped plugin is found by class id, else by file and name, else by name.
-    #[test]
-    fn wrapped_plugins_are_found_by_identity() {
-        let list = crate::plugins::builtin_effects();
-        let mut r = plugin_ref(&list[0].desc, vec![]);
-        assert_eq!(find(&list, &r), Some(0));
-        r.path = "D:/elsewhere/Other.clap".into();
-        assert_eq!(find(&list, &r), Some(0), "same name, moved file");
-        r.name = "Something else".into();
-        assert_eq!(find(&list, &r), None);
-    }
 }

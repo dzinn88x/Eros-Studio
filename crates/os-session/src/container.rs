@@ -475,7 +475,7 @@ fn member_of(n: &os_flp::patcher::Node, effects: &[crate::plugins::Available]) -
             EQ_FILE_NAME => crate::plugins::eq_state_from_fl(fl),
             LOVE_PHILTER_FILE_NAME => crate::plugins::pulp_filter_state_from_fl(fl),
             MAXIMUS_FILE_NAME => crate::plugins::press_state_from_fl(fl),
-            EDISON_FILE_NAME => tesla::plugin_state_from_edison(fl),
+            EDISON_FILE_NAME => None,
             _ => recreation_state_from_fl(lemon, fl),
         };
         // No state: the effect's defaults, as for a slot.

@@ -179,100 +179,9 @@ mod tests {
             .collect()
     }
 
-    /// The slot menu's "Save preset as..." pressed and dragged out of the menu becomes a slot drag; released on another
-    /// strip, a copy with the slot's state goes into that track's first free slot, which becomes the current track
-    /// (spec: ui/mixer-selection.md §2). One undo step.
-    #[test]
-    fn save_preset_as_dragged_onto_a_strip_copies_the_slot() {
-        let Ok(mut c) = os_ui::Canvas::new(1920, 1080, 1.0) else { return };
-        let mut a = app();
-        let index = effect_on_2(&mut a);
-        a.state.selected_mixer = 2;
-        a.state.playlist.popup = Some(slot_menu(&a, 0, 300.0, 300.0));
-        paint(&mut a, &mut c);
-        let i = a
-            .state
-            .playlist
-            .popup
-            .as_ref()
-            .unwrap()
-            .items
-            .iter()
-            .position(|it| it.label == "Save preset as..." && !it.head)
-            .unwrap();
-        let row = rect(&a, &Action::PlPopup(i));
-        a.mouse_move(row.cx(), row.cy());
-        a.mouse_down();
-        assert!(a.drag.is_none(), "a press alone does not drag");
-        let strip = rect(&a, &Action::Mix(MHit::Strip(5)));
-        let steps = a.state.session.history.at();
-        a.mouse_move(strip.cx(), strip.cy());
-        assert!(matches!(a.drag, Some(Drag::SlotCopy { track: 2, slot: 0 })));
-        assert!(a.state.playlist.popup.is_none(), "the menu closes");
-        assert!(a.hint.starts_with("Dragging ") && a.hint.ends_with(".fst"), "{}", a.hint);
-        paint(&mut a, &mut c);
-        a.mouse_up();
-        assert!(a.drag.is_none());
-        assert_eq!(created(&a), vec![(5, 0, Some(vec![1, 2, 3]))]);
-        assert_eq!(
-            a.state.session.fx_requests.iter().find_map(|r| match r {
-                FxReq::Create { index, .. } => Some(*index),
-                _ => None,
-            }),
-            Some(index)
-        );
-        assert!(track(&a.state.session, 5).unwrap().slots[0].is_some());
-        assert_eq!(a.state.selected_mixer, 5);
-        assert_eq!(a.state.session.history.at(), steps + 1);
-        crate::history_ui::undo(&mut a.state);
-        assert!(track(&a.state.session, 5).unwrap().slots[0].is_none(), "undone");
-    }
-
     /// The plugin's name in slot `k` of track `t`.
     fn slot(a: &App, t: u16, k: usize) -> Option<String> {
         track(&a.state.session, t).unwrap().slots[k].as_ref().map(|p| p.name.clone())
-    }
-
-    /// Released on a slot row of the shown track, the copy goes into that slot, replacing what is there, in one undo
-    /// step.
-    #[test]
-    fn slot_dropped_on_a_slot_row_goes_into_that_slot() {
-        let Ok(mut c) = os_ui::Canvas::new(1920, 1080, 1.0) else { return };
-        let mut a = app();
-        effect_on_2(&mut a);
-        let name = slot(&a, 2, 0);
-        a.state.selected_mixer = 2;
-        paint(&mut a, &mut c);
-        let r = rect(&a, &Action::Mix(MHit::SlotName(4)));
-        a.mouse = (r.cx(), r.cy());
-        let steps = a.state.session.history.at();
-        assert_eq!(drop_slot(&mut a, 2, 0), None);
-        assert_eq!(created(&a), vec![(2, 4, Some(vec![1, 2, 3]))]);
-        let copy = slot(&a, 2, 4);
-        assert!(copy.is_some(), "the model holds the copy");
-        assert_eq!(a.state.session.history.at(), steps + 1);
-        // Again on the row, now holding another plugin: that one goes first, in the same one step.
-        let other = a.state.session.plugins.effects[1].desc.name.clone();
-        track_mut(&mut a.state.session, 2).unwrap().slots[4] =
-            Some(os_model::SlotPlugin { id: os_model::Id::NONE, name: other.clone(), state: Vec::new() });
-        a.state.session.fx_requests.clear();
-        paint(&mut a, &mut c);
-        a.mouse = (r.cx(), r.cy());
-        assert_eq!(drop_slot(&mut a, 2, 0), None);
-        assert!(
-            a.state.session.fx_requests.contains(&FxReq::Delete { track: 2, slot: 4 }),
-            "{:?}",
-            a.state.session.fx_requests
-        );
-        assert_eq!(created(&a), vec![(2, 4, Some(vec![1, 2, 3]))]);
-        assert_eq!(slot(&a, 2, 4), copy);
-        assert_eq!(a.state.session.history.at(), steps + 2, "one step for the replacement");
-        assert_eq!(a.state.session.history.newest_done(), Some("Add effect"));
-        crate::history_ui::undo(&mut a.state);
-        assert_eq!(slot(&a, 2, 4), Some(other), "one undo: the replaced plugin is back");
-        crate::history_ui::undo(&mut a.state);
-        assert_eq!(slot(&a, 2, 4), None);
-        assert_eq!(slot(&a, 2, 0), name, "the source stays");
     }
 
     /// A strip takes the drop only inside itself: the mixer's title bar above a strip's column is no strip.
@@ -291,36 +200,6 @@ mod tests {
         paint(&mut a, &mut c);
         let (s1, m) = (rect(&a, &Action::Mix(MHit::Strip(1))), rect(&a, &Action::Mix(MHit::Strip(0))));
         assert!(s1.x >= m.right() - 1.0, "clipped to the strips area: {s1:?} {m:?}");
-    }
-
-    /// Released on a strip of a multi-selection, every selected track gets a copy in its first free slot.
-    #[test]
-    fn slot_dropped_on_a_selection_goes_to_every_selected_track() {
-        let Ok(mut c) = os_ui::Canvas::new(1920, 1080, 1.0) else { return };
-        let mut a = app();
-        effect_on_2(&mut a);
-        track_mut(&mut a.state.session, 6).unwrap().slots[0] = track(&a.state.session, 2).unwrap().slots[0].clone();
-        select(&mut a.state, 3, false);
-        select(&mut a.state, 6, true);
-        paint(&mut a, &mut c);
-        let r = rect(&a, &Action::Mix(MHit::Strip(6)));
-        a.mouse = (r.cx(), r.cy());
-        let steps = a.state.session.history.at();
-        assert_eq!(drop_slot(&mut a, 2, 0), None);
-        let mut got = created(&a);
-        got.sort();
-        assert_eq!(got, vec![(3, 0, Some(vec![1, 2, 3])), (6, 1, Some(vec![1, 2, 3]))]);
-        assert_eq!(selected(&a.state), vec![6, 3], "the selection stays, the strip dropped on first");
-        assert_eq!(a.state.selected_mixer, 6);
-        assert_eq!(a.state.session.history.at(), steps + 1, "one step for every copy");
-        crate::history_ui::undo(&mut a.state);
-        assert_eq!((slot(&a, 3, 0), slot(&a, 6, 1)), (None, None), "one undo takes both");
-        assert!(slot(&a, 6, 0).is_some());
-        // Off the mixer, nothing happens.
-        a.state.session.fx_requests.clear();
-        a.mouse = (-50.0, -50.0);
-        assert_eq!(drop_slot(&mut a, 2, 0), None);
-        assert!(created(&a).is_empty());
     }
 
     /// A browser sample released on a strip: a new sampler channel named after the file, routed to that track, which

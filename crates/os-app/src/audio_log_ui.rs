@@ -44,11 +44,11 @@ impl App {
         if l.is_empty() {
             return "The audio logger has heard nothing yet".into();
         }
-        let sample = tesla::sample::Sample::from_channels(self.audio_log.rate.max(1), vec![l, r], tesla::sample::Format::Float32);
+        let bytes = wav_f32(self.audio_log.rate.max(1), &l, &r);
         let dir = crate::track_rec::folder(&self.state.session);
         let name = format!("Audio log_{}.wav", chrono::Local::now().format("%Y-%m-%d %H-%M-%S"));
         let path = dir.join(name);
-        let wrote = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, tesla::wav::write(&sample, tesla::wav::Depth::Own)));
+        let wrote = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, bytes));
         match wrote {
             Ok(()) => self.take_to_editor(&path),
             Err(e) => format!("{} could not be written: {e}", path.display()),
@@ -56,32 +56,32 @@ impl App {
     }
 }
 
+/// A stereo 32-bit float WAV file.
+fn wav_f32(rate: u32, l: &[f32], r: &[f32]) -> Vec<u8> {
+    let n = l.len().min(r.len());
+    let data = (n * 8) as u32;
+    let mut b = Vec::with_capacity(44 + n * 8);
+    b.extend_from_slice(b"RIFF");
+    b.extend_from_slice(&(36 + data).to_le_bytes());
+    b.extend_from_slice(b"WAVEfmt ");
+    b.extend_from_slice(&16u32.to_le_bytes());
+    b.extend_from_slice(&3u16.to_le_bytes()); // IEEE float
+    b.extend_from_slice(&2u16.to_le_bytes());
+    b.extend_from_slice(&rate.to_le_bytes());
+    b.extend_from_slice(&(rate * 8).to_le_bytes());
+    b.extend_from_slice(&8u16.to_le_bytes());
+    b.extend_from_slice(&32u16.to_le_bytes());
+    b.extend_from_slice(b"data");
+    b.extend_from_slice(&data.to_le_bytes());
+    for i in 0..n {
+        b.extend_from_slice(&l[i].to_le_bytes());
+        b.extend_from_slice(&r[i].to_le_bytes());
+    }
+    b
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Open capture in audio editor: off, a message; on, the log into a WAV in `Recorded` and into Tesla on the master track.
-    #[test]
-    fn a_dump_goes_into_the_audio_editor() {
-        use crate::mixer::FxReq;
-        let mut app = App::new(None);
-        app.state.session.project = crate::locked::Locked::new(crate::projects::test_project());
-        app.state.session.plugins.effects = crate::plugins::builtin_effects();
-        crate::settings_file::set_flag(ON, false);
-        assert!(app.dump_audio_log().contains("off"));
-        crate::settings_file::set_flag(ON, true);
-        assert!(app.dump_audio_log().contains("nothing"));
-        let tone: Vec<f32> = (0..9600).map(|i| if i % 2 == 0 { (i / 2) as f32 / 4800.0 } else { 0.5 }).collect();
-        app.audio_log.keep(&tone, 48000, 5);
-        let msg = app.dump_audio_log();
-        assert!(msg.starts_with("Recorded Audio log_") && msg.ends_with(" into the audio editor"), "{msg}");
-        let Some(FxReq::Create { track: 0, state: Some(st), .. }) = app.state.session.fx_requests.last().cloned() else {
-            panic!("{:?}", app.state.session.fx_requests)
-        };
-        let saved = tesla::state::from_plugin_state(&st).unwrap();
-        assert_eq!((saved.sample.frames(), saved.sample.rate), (4800, 48000));
-        let path = std::path::PathBuf::from(&saved.path);
-        assert!(path.exists() && path.parent().unwrap().ends_with("Recorded"), "{path:?}");
-        let _ = std::fs::remove_file(path);
-    }
 }

@@ -421,38 +421,8 @@ pub fn builtin() -> Vec<Available> {
 /// plugins/lemon-parametric-eq-2.md §8, plugins/lemon-pulp-filter.md §6, plugins/lemon-press.md §6). Then Lemon Studio's other effects (`LINKED_EFFECTS`), compiled in too, so
 /// they need no plugin file either.
 pub fn builtin_effects() -> Vec<Available> {
-    const N: usize = FILE_MAPPED.len() + LINKED_EFFECTS.len();
-    static LIBS: [OnceLock<Option<Arc<os_clap::Library>>>; N] = [const { OnceLock::new() }; N];
-    let entries: [Option<*const std::ffi::c_void>; N] = [
-        stock!("stock-parametric-eq-2", lemon_parametric_eq_2),
-        stock!("stock-pulp-filter", pulp_filter),
-        stock!("stock-press", press),
-        stock!("stock-limiter", lemon_limiter),
-        stock!("stock-reverb", lemon_reverb),
-        stock!("stock-delay", lemon_delay),
-        stock!("stock-soft-clipper", lemon_soft_clipper),
-        stock!("stock-fast-distortion", lemon_fast_distortion),
-        stock!("stock-balance", lemon_balance),
-        stock!("stock-stereo-enhancer", lemon_stereo_enhancer),
-        stock!("stock-transient-processor", lemon_transient_processor),
-        stock!("stock-chorus", lemon_chorus),
-        stock!("stock-stereo-shaper", lemon_stereo_shaper),
-        stock!("stock-filter", lemon_filter),
-        Some(&tesla::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void),
-        stock!("stock-flanger", lemon_flanger),
-        stock!("stock-phaser", lemon_phaser),
-        stock!("stock-peak-controller", lemon_peak_controller),
-        stock!("stock-formula-controller", lemon_formula_controller),
-        stock!("stock-vocoder", lemon_vocoder),
-        stock!("stock-drop", lemon_drop),
-    ];
-    let names = FILE_MAPPED.into_iter().chain(LINKED_EFFECTS);
-    LIBS.iter()
-        .zip(entries)
-        .zip(names)
-        .filter_map(|((lib, entry), name)| Some(linked(lib, entry?, name)))
-        .flatten()
-        .collect()
+    // This fork builds in Lemon Sampler only; there are no built-in effects.
+    Vec::new()
 }
 
 /// The plugins of a CLAP entry table linked into this program.
@@ -1030,7 +1000,7 @@ impl Plugins {
         if p.desc().name != TESLA {
             return None;
         }
-        tesla::edison_from_plugin_state(&p.save_state()?)
+        None
     }
 
     /// Love Philter's state (the project file's form) of the Pulp Filter hosted under `key`; `None` for any other
@@ -1437,60 +1407,14 @@ pub fn recreation_of(file: &str) -> Option<&'static str> {
 }
 
 /// Lemon effect `lemon`'s plugin state for an FL slot state of the effect it recreates (`FL_RECREATIONS`).
-pub fn recreation_state_from_fl(lemon: &str, fl: &[u8]) -> Option<Vec<u8>> {
-    use lemon_small_fx::params::plugin_state_from_fl as small;
-    Some(match lemon {
-        #[cfg(feature = "stock-limiter")]
-        "Lemon Limiter" => lemon_limiter::params::plugin_state_from_fl(fl),
-        #[cfg(feature = "stock-reverb")]
-        "Lemon Reverb" => lemon_reverb::params::plugin_state_from_fl(fl),
-        #[cfg(feature = "stock-delay")]
-        "Lemon Delay" => lemon_delay::params::plugin_state_from_fl(fl),
-        "Lemon Soft Clipper" => small(lemon_small_fx::soft_clipper::SPEC, fl),
-        "Lemon Fast Distortion" => small(lemon_small_fx::fast_distortion::SPEC, fl),
-        "Lemon Balance" => small(lemon_small_fx::balance::SPEC, fl),
-        "Lemon Stereo Enhancer" => small(lemon_small_fx::stereo_enhancer::SPEC, fl),
-        "Lemon Transient Processor" => small(lemon_small_fx::transient_processor::SPEC, fl),
-        "Lemon Chorus" => small(lemon_small_fx::chorus::SPEC, fl),
-        "Lemon Filter" => small(lemon_small_fx::filter::SPEC, fl),
-        "Lemon Flanger" => small(lemon_small_fx::flanger::SPEC, fl),
-        "Lemon Phaser" => small(lemon_small_fx::phaser::SPEC, fl),
-        LEMON_PEAK_CONTROLLER => small(lemon_small_fx::peak_controller::SPEC, fl),
-        LEMON_FORMULA_CONTROLLER => small(lemon_small_fx::formula_controller::SPEC, fl),
-        LEMON_VOCODER => small(lemon_small_fx::vocoder::SPEC, fl),
-        #[cfg(feature = "stock-drop")]
-        LEMON_DROP => lemon_drop::plugin_state_from_fl(fl),
-        _ => return None,
-    })
+pub fn recreation_state_from_fl(_lemon: &str, _fl: &[u8]) -> Option<Vec<u8>> {
+    None
 }
 
 /// The FL slot state (the project file's form) of Lemon effect `lemon`'s plugin state `blob`; `None` for another
 /// plugin or a blob that is not its state.
-pub fn fl_from_recreation_state(lemon: &str, blob: &[u8]) -> Option<Vec<u8>> {
-    use lemon_small_fx::params::fl_from_plugin_state as small;
-    match lemon {
-        #[cfg(feature = "stock-limiter")]
-        "Lemon Limiter" => lemon_limiter::params::fl_from_plugin_state(blob),
-        #[cfg(feature = "stock-reverb")]
-        "Lemon Reverb" => lemon_reverb::params::fl_from_plugin_state(blob),
-        #[cfg(feature = "stock-delay")]
-        "Lemon Delay" => lemon_delay::params::fl_from_plugin_state(blob),
-        "Lemon Soft Clipper" => small(lemon_small_fx::soft_clipper::SPEC, blob),
-        "Lemon Fast Distortion" => small(lemon_small_fx::fast_distortion::SPEC, blob),
-        "Lemon Balance" => small(lemon_small_fx::balance::SPEC, blob),
-        "Lemon Stereo Enhancer" => small(lemon_small_fx::stereo_enhancer::SPEC, blob),
-        "Lemon Transient Processor" => small(lemon_small_fx::transient_processor::SPEC, blob),
-        "Lemon Chorus" => small(lemon_small_fx::chorus::SPEC, blob),
-        "Lemon Filter" => small(lemon_small_fx::filter::SPEC, blob),
-        "Lemon Flanger" => small(lemon_small_fx::flanger::SPEC, blob),
-        "Lemon Phaser" => small(lemon_small_fx::phaser::SPEC, blob),
-        LEMON_PEAK_CONTROLLER => small(lemon_small_fx::peak_controller::SPEC, blob),
-        LEMON_FORMULA_CONTROLLER => small(lemon_small_fx::formula_controller::SPEC, blob),
-        LEMON_VOCODER => small(lemon_small_fx::vocoder::SPEC, blob),
-        #[cfg(feature = "stock-drop")]
-        LEMON_DROP => lemon_drop::fl_from_plugin_state(blob),
-        _ => None,
-    }
+pub fn fl_from_recreation_state(_lemon: &str, _blob: &[u8]) -> Option<Vec<u8>> {
+    None
 }
 
 /// What the mixer shows for a slot's stored plugin name.

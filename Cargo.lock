@@ -625,25 +625,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "citrus"
-version = "0.0.1"
-dependencies = [
- "miniz_oxide 0.8.9",
- "nih_plug",
- "os-dsp",
- "os-engine",
- "os-hostlink",
- "os-plugkit",
- "os-theme",
- "os-ui",
- "rfd",
- "serde",
- "serde_json",
- "tiny-skia",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "clang-sys"
 version = "1.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1893,196 +1874,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
-name = "lemon-3x-osc"
-version = "0.0.1"
-dependencies = [
- "nih_plug",
- "os-engine",
- "os-hostlink",
- "os-model",
- "os-plugkit",
- "os-theme",
- "os-ui",
- "rfd",
- "serde_json",
- "tiny-skia",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "lemon-balance"
-version = "0.0.1"
-dependencies = [
- "lemon-small-fx",
- "nih_plug",
- "os-plugkit",
-]
-
-[[package]]
-name = "lemon-chorus"
-version = "0.0.1"
-dependencies = [
- "lemon-small-fx",
- "nih_plug",
- "os-plugkit",
-]
-
-[[package]]
-name = "lemon-delay"
-version = "0.0.1"
-dependencies = [
- "nih_plug",
- "os-engine",
- "os-hostlink",
- "os-plugkit",
- "os-theme",
- "os-ui",
- "serde_json",
- "tiny-skia",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "lemon-drop"
-version = "0.0.1"
-dependencies = [
- "nih_plug",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "objc2-quartz-core 0.3.2",
- "os-hostlink",
- "os-plugkit",
- "os-theme",
- "os-ui",
- "serde",
- "serde_json",
- "tiny-skia",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "lemon-drum-sampler"
-version = "0.0.1"
-dependencies = [
- "lemon-sampler",
- "nih_plug",
- "os-dsp",
- "os-engine",
- "os-hostlink",
- "os-plugkit",
- "os-theme",
- "os-ui",
- "rfd",
- "serde_json",
- "tiny-skia",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "lemon-fast-distortion"
-version = "0.0.1"
-dependencies = [
- "lemon-small-fx",
- "nih_plug",
- "os-plugkit",
-]
-
-[[package]]
-name = "lemon-filter"
-version = "0.0.1"
-dependencies = [
- "lemon-small-fx",
- "nih_plug",
- "os-plugkit",
-]
-
-[[package]]
-name = "lemon-flanger"
-version = "0.0.1"
-dependencies = [
- "lemon-small-fx",
- "nih_plug",
- "os-plugkit",
-]
-
-[[package]]
-name = "lemon-formula-controller"
-version = "0.0.1"
-dependencies = [
- "lemon-small-fx",
- "nih_plug",
- "os-engine",
- "os-plugkit",
-]
-
-[[package]]
-name = "lemon-limiter"
-version = "0.0.1"
-dependencies = [
- "nih_plug",
- "os-engine",
- "os-hostlink",
- "os-plugkit",
- "os-theme",
- "os-ui",
- "serde_json",
- "tiny-skia",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "lemon-parametric-eq-2"
-version = "0.0.1"
-dependencies = [
- "nih_plug",
- "os-engine",
- "os-hostlink",
- "os-plugkit",
- "os-theme",
- "os-ui",
- "serde_json",
- "tiny-skia",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "lemon-peak-controller"
-version = "0.0.1"
-dependencies = [
- "lemon-small-fx",
- "nih_plug",
- "os-engine",
- "os-plugkit",
-]
-
-[[package]]
-name = "lemon-phaser"
-version = "0.0.1"
-dependencies = [
- "lemon-small-fx",
- "nih_plug",
- "os-plugkit",
-]
-
-[[package]]
-name = "lemon-reverb"
-version = "0.0.1"
-dependencies = [
- "nih_plug",
- "os-engine",
- "os-hostlink",
- "os-plugkit",
- "os-theme",
- "os-ui",
- "serde_json",
- "tiny-skia",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "lemon-sampler"
 version = "0.0.1"
 dependencies = [
@@ -2101,109 +1892,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "lemon-slicer"
-version = "0.0.1"
-dependencies = [
- "nih_plug",
- "os-dsp",
- "os-engine",
- "os-hostlink",
- "os-plugkit",
- "os-theme",
- "os-ui",
- "rfd",
- "serde_json",
- "tiny-skia",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "lemon-small-fx"
-version = "0.0.1"
-dependencies = [
- "nih_plug",
- "os-dsp",
- "os-engine",
- "os-hostlink",
- "os-plugkit",
- "os-theme",
- "os-ui",
- "serde_json",
- "tiny-skia",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "lemon-soft-clipper"
-version = "0.0.1"
-dependencies = [
- "lemon-small-fx",
- "nih_plug",
- "os-plugkit",
-]
-
-[[package]]
-name = "lemon-soundfont"
-version = "0.0.1"
-dependencies = [
- "nih_plug",
- "os-engine",
- "os-hostlink",
- "os-plugkit",
- "os-theme",
- "os-ui",
- "rfd",
- "serde_json",
- "tiny-skia",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "lemon-stereo-enhancer"
-version = "0.0.1"
-dependencies = [
- "lemon-small-fx",
- "nih_plug",
- "os-plugkit",
-]
-
-[[package]]
-name = "lemon-stereo-shaper"
-version = "0.0.1"
-dependencies = [
- "lemon-small-fx",
- "nih_plug",
- "os-plugkit",
-]
-
-[[package]]
-name = "lemon-transient-processor"
-version = "0.0.1"
-dependencies = [
- "lemon-small-fx",
- "nih_plug",
- "os-plugkit",
-]
-
-[[package]]
-name = "lemon-vocoder"
-version = "0.0.1"
-dependencies = [
- "lemon-small-fx",
- "nih_plug",
- "os-engine",
- "os-plugkit",
-]
-
-[[package]]
 name = "lemonstudio"
 version = "0.0.1"
 dependencies = [
  "block2 0.6.2",
  "chrono",
- "citrus",
- "lemon-3x-osc",
- "lemon-parametric-eq-2",
  "lemon-sampler",
  "libc",
  "objc2 0.6.5",
@@ -2226,7 +1919,6 @@ dependencies = [
  "os-ui",
  "os-vst3",
  "serde_json",
- "smith",
  "softbuffer",
  "tiny-skia",
  "windows-sys 0.61.2",
@@ -3005,33 +2697,9 @@ name = "os-app"
 version = "0.0.1"
 dependencies = [
  "chrono",
- "citrus",
  "crossbeam-queue",
  "jpeg-decoder",
- "lemon-3x-osc",
- "lemon-balance",
- "lemon-chorus",
- "lemon-delay",
- "lemon-drop",
- "lemon-drum-sampler",
- "lemon-fast-distortion",
- "lemon-filter",
- "lemon-flanger",
- "lemon-formula-controller",
- "lemon-limiter",
- "lemon-parametric-eq-2",
- "lemon-peak-controller",
- "lemon-phaser",
- "lemon-reverb",
  "lemon-sampler",
- "lemon-slicer",
- "lemon-small-fx",
- "lemon-soft-clipper",
- "lemon-soundfont",
- "lemon-stereo-enhancer",
- "lemon-stereo-shaper",
- "lemon-transient-processor",
- "lemon-vocoder",
  "libc",
  "midir",
  "objc2-app-kit 0.3.2",
@@ -3048,12 +2716,8 @@ dependencies = [
  "os-smf",
  "os-theme",
  "os-ui",
- "press",
- "pulp-filter",
  "serde",
  "serde_json",
- "smith",
- "tesla",
  "tiny-skia",
  "windows-sys 0.61.2",
  "x11rb",
@@ -3064,15 +2728,8 @@ dependencies = [
 name = "os-clap"
 version = "0.0.1"
 dependencies = [
- "citrus",
  "clap-sys 0.5.0 (registry+https://github.com/rust-lang/crates.io-index)",
- "lemon-3x-osc",
- "lemon-formula-controller",
- "lemon-limiter",
- "lemon-parametric-eq-2",
- "lemon-peak-controller",
  "lemon-sampler",
- "lemon-small-fx",
  "libloading 0.8.9",
  "os-engine",
  "os-host",
@@ -3201,34 +2858,10 @@ version = "0.0.1"
 dependencies = [
  "asio-sys",
  "chrono",
- "citrus",
  "cpal",
  "crossbeam-queue",
  "flacenc",
- "lemon-3x-osc",
- "lemon-balance",
- "lemon-chorus",
- "lemon-delay",
- "lemon-drop",
- "lemon-drum-sampler",
- "lemon-fast-distortion",
- "lemon-filter",
- "lemon-flanger",
- "lemon-formula-controller",
- "lemon-limiter",
- "lemon-parametric-eq-2",
- "lemon-peak-controller",
- "lemon-phaser",
- "lemon-reverb",
  "lemon-sampler",
- "lemon-slicer",
- "lemon-small-fx",
- "lemon-soft-clipper",
- "lemon-soundfont",
- "lemon-stereo-enhancer",
- "lemon-stereo-shaper",
- "lemon-transient-processor",
- "lemon-vocoder",
  "libc",
  "midir",
  "os-clap",
@@ -3242,14 +2875,10 @@ dependencies = [
  "os-paths",
  "os-vst2",
  "os-vst3",
- "press",
- "pulp-filter",
  "pulseaudio",
  "rusty_mp3",
  "serde",
  "serde_json",
- "smith",
- "tesla",
  "vorbis_rs",
  "windows 0.62.2",
  "windows-sys 0.61.2",
@@ -3467,23 +3096,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "press"
-version = "0.0.1"
-dependencies = [
- "nih_plug",
- "os-dsp",
- "os-engine",
- "os-hostlink",
- "os-plugkit",
- "os-theme",
- "os-ui",
- "serde",
- "serde_json",
- "tiny-skia",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "prettyplease"
 version = "0.2.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3519,23 +3131,6 @@ checksum = "f676f11eb0b3e2ea0fbaee218fa6b806689e2297b8c8adc5bf73df465c4f6171"
 dependencies = [
  "libc",
  "winapi",
-]
-
-[[package]]
-name = "pulp-filter"
-version = "0.0.1"
-dependencies = [
- "nih_plug",
- "os-dsp",
- "os-engine",
- "os-hostlink",
- "os-plugkit",
- "os-theme",
- "os-ui",
- "serde",
- "serde_json",
- "tiny-skia",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3965,25 +3560,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f9395f0f0eee849a9b707b2f06bb92a6a422090e2123bb2ef8e87a0e61892a8e"
 
 [[package]]
-name = "smith"
-version = "0.0.1"
-dependencies = [
- "citrus",
- "miniz_oxide 0.8.9",
- "nih_plug",
- "os-dsp",
- "os-engine",
- "os-hostlink",
- "os-plugkit",
- "os-theme",
- "os-ui",
- "serde",
- "serde_json",
- "tiny-skia",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "smithay-client-toolkit"
 version = "0.19.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4307,24 +3883,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06794f8f6c5c898b3275aebefa6b8a1cb24cd2c6c79397ab15774837a0bc5755"
 dependencies = [
  "winapi-util",
-]
-
-[[package]]
-name = "tesla"
-version = "0.0.1"
-dependencies = [
- "nih_plug",
- "os-dsp",
- "os-engine",
- "os-hostlink",
- "os-plugkit",
- "os-theme",
- "os-ui",
- "rfd",
- "serde",
- "serde_json",
- "tiny-skia",
- "windows-sys 0.61.2",
 ]
 
 [[package]]

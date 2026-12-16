@@ -15,11 +15,6 @@ path = "src/main.rs"
 [features]
 default = [
     "vst3", "vst2", "export-flac", "export-mp3", "export-ogg", "midi-io", "device", "fl-native", "rpc", "plugin-windows",
-    "stock-soft-clipper", "stock-fast-distortion", "stock-balance", "stock-stereo-enhancer",
-    "stock-transient-processor", "stock-chorus", "stock-stereo-shaper", "stock-filter", "stock-flanger",
-    "stock-phaser", "stock-peak-controller", "stock-formula-controller", "stock-vocoder", "stock-limiter",
-    "stock-reverb", "stock-delay", "stock-pulp-filter", "stock-press", "stock-parametric-eq-2", "stock-drop",
-    "stock-trio", "stock-citrus", "stock-smith", "stock-slicer", "stock-drum-sampler", "stock-soundfont",
 ]
 # Hosting VST 3 and VST 2 plugins (the session's features).
 vst3 = ["os-app/vst3"]
@@ -40,32 +35,6 @@ rpc = ["os-app/rpc"]
 plugin-windows = ["os-app/plugin-windows"]
 # Stock plugins (on by default: every build offers them; leaving one out is for forks). Off: it is not listed, and
 # a project's slot holding it opens as a missing plugin.
-stock-soft-clipper = ["os-app/stock-soft-clipper"]
-stock-fast-distortion = ["os-app/stock-fast-distortion"]
-stock-balance = ["os-app/stock-balance"]
-stock-stereo-enhancer = ["os-app/stock-stereo-enhancer"]
-stock-transient-processor = ["os-app/stock-transient-processor"]
-stock-chorus = ["os-app/stock-chorus"]
-stock-stereo-shaper = ["os-app/stock-stereo-shaper"]
-stock-filter = ["os-app/stock-filter"]
-stock-flanger = ["os-app/stock-flanger"]
-stock-phaser = ["os-app/stock-phaser"]
-stock-peak-controller = ["os-app/stock-peak-controller"]
-stock-formula-controller = ["os-app/stock-formula-controller"]
-stock-vocoder = ["os-app/stock-vocoder"]
-stock-limiter = ["os-app/stock-limiter"]
-stock-reverb = ["os-app/stock-reverb"]
-stock-delay = ["os-app/stock-delay"]
-stock-pulp-filter = ["os-app/stock-pulp-filter"]
-stock-press = ["os-app/stock-press"]
-stock-parametric-eq-2 = ["os-app/stock-parametric-eq-2"]
-stock-drop = ["os-app/stock-drop"]
-stock-trio = ["os-app/stock-trio"]
-stock-citrus = ["os-app/stock-citrus"]
-stock-smith = ["os-app/stock-smith"]
-stock-slicer = ["os-app/stock-slicer"]
-stock-drum-sampler = ["os-app/stock-drum-sampler"]
-stock-soundfont = ["os-app/stock-soundfont"]
 
 [dependencies]
 os-app = { path = "../os-app", default-features = false }
@@ -96,10 +65,6 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphic
 # The Windows window tests (`frames/win_tests.rs`) open the stock plugins' editors themselves.
 [target.'cfg(windows)'.dev-dependencies]
 lemon-sampler = { path = "../../plugins/lemon-sampler", default-features = false, features = ["linked"] }
-lemon-parametric-eq-2 = { path = "../../plugins/lemon-parametric-eq-2", default-features = false, features = ["linked"] }
-lemon-3x-osc = { path = "../../plugins/lemon-3x-osc", default-features = false, features = ["linked"] }
-citrus = { path = "../../plugins/citrus", default-features = false, features = ["linked"] }
-smith = { path = "../../plugins/smith", default-features = false, features = ["linked"] }
 os-vst3.workspace = true
 os-flp.workspace = true
 

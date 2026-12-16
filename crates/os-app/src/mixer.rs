@@ -2124,45 +2124,14 @@ impl App {
     /// (spec: plugins/tesla/README.md "Recording into Tesla from Lemon Studio"): records on the host's play, for 5
     /// minutes, appended, slaved to the transport, armed.
     pub fn audio_logger(&mut self, t: u16) {
-        self.tesla_for_recording(t, |s| {
-            s.rec.when = tesla::state::WHEN_ON_PLAY;
-            s.rec.max = AUDIO_LOG_5_MINUTES;
-            s.rec.append = true;
-            s.rec.slave = true;
-            s.rec.armed = true;
-        });
+        self.tesla_for_recording(t);
     }
 
-    /// A Tesla on track `t` to record into (spec: plugins/tesla/README.md "Recording into Tesla from Lemon Studio"):
-    /// the track's first Tesla when it holds no sample, else a new one in the first free slot, so no audio or undo
-    /// history is touched. `set` changes its state (the empty one is reloaded with it, a new one starts from it) and
-    /// its window is shown. False when there is no Tesla to use (the message says why).
-    pub fn tesla_for_recording(&mut self, t: u16, set: impl FnOnce(&mut tesla::state::Saved)) -> bool {
-        use tesla::state::{from_plugin_state, plugin_state, Saved};
-        let empty = first_tesla(&self.state.session, t).and_then(|k| {
-            let key = crate::plugins::fx_key(t, k);
-            let saved = self.state.session.plugins.state(key).and_then(|b| from_plugin_state(&b)).filter(|s| s.sample.is_empty())?;
-            Some((k, key, saved))
-        });
-        let saved = match empty {
-            Some((k, key, mut saved)) => {
-                set(&mut saved);
-                if self.state.session.plugins.set_state(key, &plugin_state(&saved)) {
-                    self.state.session.plugins.mark_edited(key);
-                    self.state.session.fx_requests.push(FxReq::Show { track: t, slot: k });
-                    changed(&mut self.state.session);
-                    self.invalidate();
-                    return true;
-                }
-                saved
-            }
-            None => {
-                let mut saved = Saved::default();
-                set(&mut saved);
-                saved
-            }
-        };
-        self.add_tesla(t, Some(plugin_state(&saved)))
+    /// The audio editor (Tesla) is not in this build (this fork builds in Lemon Sampler only): says so, and false.
+    pub fn tesla_for_recording(&mut self, _t: u16) -> bool {
+        self.state.message = Some("The audio editor is not in this build".into());
+        self.invalidate();
+        false
     }
 
     /// A new Tesla in track `t`'s first free slot, starting from `state` when given; false (with a message) when
@@ -3224,86 +3193,6 @@ mod tests {
         let slots = |t: u16| track(&opened.state.session, t).unwrap().slots.clone();
         assert_eq!((slots(2)[0].clone(), slots(3)[1].clone()), (fx("Test FX", 2), fx("Other FX", 4)));
         assert!(slots(4).iter().all(Option::is_none));
-    }
-
-    /// Open audio editor and record: a Tesla set up as an audio logger (On play, 5 minutes, Append, slaved, armed). An
-    /// empty Tesla on the track is used; one holding a sample is left alone for a new one (spec:
-    /// plugins/tesla/README.md "Recording into Tesla from Lemon Studio").
-    #[test]
-    fn open_audio_editor_and_record_sets_up_a_logger() {
-        use tesla::state::{from_plugin_state, plugin_state, Saved, WHEN_ON_PLAY};
-        let mut a = app();
-        a.state.session.plugins.effects = crate::plugins::builtin_effects();
-        let logger = |b: &[u8]| from_plugin_state(b).map(|s| (s.rec.when, s.rec.max, s.rec.append, s.rec.slave, s.rec.armed));
-        let want = Some((WHEN_ON_PLAY, 3, true, true, true));
-        assert!(track_items(&a.state, 2).iter().any(|i| i.label == "Open audio editor and record" && i.enabled));
-        run(&mut a, MCmd::AudioEditorRecord(2));
-        let Some(FxReq::Create { track: 2, slot: 0, index, state: Some(st) }) = a.state.session.fx_requests.first().cloned() else {
-            panic!("{:?}", a.state.session.fx_requests)
-        };
-        assert_eq!(logger(&st), want);
-        // An empty Tesla already there (hosted with its defaults) is set up in place and shown.
-        a.state.session.fx_requests.clear();
-        a.state.session.plugins.create_effect(2, 0, index, None).unwrap();
-        let key = crate::plugins::fx_key(2, 0);
-        assert_eq!(logger(&a.state.session.plugins.state(key).unwrap()).map(|r| r.4), Some(false));
-        run(&mut a, MCmd::AudioEditorRecord(2));
-        assert_eq!(a.state.session.fx_requests, vec![FxReq::Show { track: 2, slot: 0 }]);
-        assert_eq!(logger(&a.state.session.plugins.state(key).unwrap()), want);
-        // One holding a sample: a new Tesla in the next free slot.
-        a.state.session.fx_requests.clear();
-        let sample = tesla::sample::Sample::from_channels(44100, vec![vec![0.5; 100]], tesla::sample::Format::Int16);
-        assert!(a.state.session.plugins.set_state(key, &plugin_state(&Saved { sample, ..Saved::default() })));
-        run(&mut a, MCmd::AudioEditorRecord(2));
-        assert!(matches!(a.state.session.fx_requests.as_slice(), [FxReq::Create { track: 2, slot: 1, state: Some(_), .. }]));
-        assert_eq!(from_plugin_state(&a.state.session.plugins.state(key).unwrap()).map(|s| s.sample.frames()), Some(100), "left alone");
-    }
-
-    /// Open audio editor adds a Tesla as one step that undo takes away, as FL's adds Edison ("insert effect plugin",
-    /// measured on FL 24.1.1); showing the track's Tesla again is no step.
-    #[test]
-    fn an_added_audio_editor_is_an_undo_step() {
-        let mut a = app();
-        a.state.session.plugins.effects = crate::plugins::builtin_effects();
-        let steps = a.state.session.history.at();
-        run(&mut a, MCmd::AudioEditor(2));
-        assert_eq!(teslas(&a.state.session), [(2, 0)]);
-        assert_eq!(a.state.session.history.at(), steps + 1);
-        run(&mut a, MCmd::AudioEditor(2));
-        assert_eq!(a.state.session.history.at(), steps + 1, "shown again: no step");
-        run(&mut a, MCmd::AudioEditorRecord(3));
-        assert_eq!(a.state.session.history.at(), steps + 2);
-        crate::history_ui::undo(&mut a.state);
-        crate::history_ui::undo(&mut a.state);
-        assert!(teslas(&a.state.session).is_empty());
-    }
-
-    /// Remove all (audio editor) instances, in Mixer options and TOOLS > Macros: every Tesla (a project's Edison slots
-    /// too) goes after a question; with none, a message (spec: plugins/tesla/README.md "Recording into Tesla from
-    /// Lemon Studio").
-    #[test]
-    fn remove_all_audio_editors_asks_first() {
-        let mut a = app();
-        a.state.session.plugins.effects = crate::plugins::builtin_effects();
-        let label = "Remove all (audio editor) instances";
-        assert!(options_menu(&a.state, 0.0, 0.0).items.iter().any(|i| i.label == label && i.enabled));
-        assert_eq!(run(&mut a, MCmd::RemoveTeslas).as_deref(), Some("No audio editors in the mixer"));
-        a.audio_editor(0, false);
-        a.audio_editor(3, false);
-        track_mut(&mut a.state.session, 4).unwrap().slots[2] = Some(os_model::SlotPlugin { id: os_model::Id::NONE, name: crate::plugins::EDISON_FILE_NAME.into(), state: Vec::new() });
-        a.state.session.fx_requests.clear();
-        assert_eq!(run(&mut a, MCmd::RemoveTeslas), None);
-        let Some(Popup { items, .. }) = a.state.playlist.popup.clone() else { panic!("no question") };
-        let labels: Vec<&str> = items.iter().map(|i| i.label.as_ref()).collect();
-        assert_eq!(labels, ["Remove 3 audio editors? Their audio is lost.", "Remove", "Cancel"]);
-        assert_eq!(teslas(&a.state.session).len(), 3, "nothing goes before the answer");
-        assert_eq!(run(&mut a, MCmd::RemoveTeslasNow).as_deref(), Some("Removed 3 audio editors"));
-        assert!(teslas(&a.state.session).is_empty());
-        assert_eq!(a.state.session.fx_requests.iter().filter(|r| matches!(r, FxReq::Delete { .. })).count(), 3);
-        use crate::views::menus::{item_at, REMOVE_TESLAS_LABEL, TOOLS_MENU};
-        let i = (0..200).find(|&i| item_at(TOOLS_MENU, i).is_some_and(|it| it.label == REMOVE_TESLAS_LABEL)).expect("in TOOLS");
-        a.menu_item(TOOLS_MENU, i);
-        assert_eq!(a.state.message.as_deref(), Some("No audio editors in the mixer"));
     }
 
     /// Insert multiple... asks how many (a box opening on 2, selected) and inserts that many fresh tracks in front of

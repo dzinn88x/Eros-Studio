@@ -93,15 +93,7 @@ impl App {
     /// plugins/tesla/README.md "Recording into Tesla from Lemon Studio"). The file stays in `Recorded` either way.
     pub fn take_to_editor(&mut self, path: &std::path::Path) -> String {
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let sample = match std::fs::read(path).map_err(|e| e.to_string()).and_then(|b| tesla::wav::read(&b)) {
-            Ok(s) => s,
-            Err(e) => return format!("{name} could not be read: {e}"),
-        };
-        let text = path.to_string_lossy().into_owned();
-        if self.tesla_for_recording(0, |s| {
-            s.sample = sample;
-            s.path = text;
-        }) {
+        if self.tesla_for_recording(0) {
             format!("Recorded {name} into the audio editor")
         } else {
             let why = self.state.message.take().unwrap_or_default();
@@ -172,47 +164,6 @@ mod tests {
         capture::set_last_input(&crate::settings_file::store(), &Input { device: "Test ASIO".into(), asio: true, first: 1, stereo: false });
         let v = submenu(TOOLS_MENU, "Quick record").expect("TOOLS submenu")(&app.state);
         assert_eq!(v[5].mark, Mark::Radio(true), "In 2 dotted");
-    }
-
-    /// Into the audio editor: asks for the input, then the take goes into Tesla on the master track instead of the
-    /// playlist, and its file stays in the Recorded folder (spec §2 "Into the audio editor").
-    #[test]
-    fn a_take_goes_into_the_audio_editor() {
-        use crate::mixer::FxReq;
-        let _one = RECORDING.lock().unwrap_or_else(|e| e.into_inner());
-        let mut app = app();
-        app.state.session.plugins.effects = crate::plugins::builtin_effects();
-        crate::playlist::run(&mut app, Cmd::OneClickEditor);
-        let Some(Popup { items, .. }) = app.state.playlist.popup.take() else { panic!("no input menu") };
-        assert!(items.iter().any(|i| matches!(&i.cmd, Cmd::OneClick(_, true))));
-        assert!(items.iter().all(|i| !matches!(&i.cmd, Cmd::OneClick(_, false))));
-        let channels = app.state.session.project.channels.len();
-        let clips = app.state.session.project.arrangement().map_or(0, |a| a.clips.len());
-        app.one_click_begin(Input { device: "Test ASIO".into(), asio: true, first: 0, stereo: true }, None, true).unwrap();
-        app.state.session.transport.pretend_at(0.0, true);
-        app.state.session.rec.armed = true;
-        app.one_click_tick();
-        capture().push(4800, |ch, f| if ch == 0 { f as f32 / 4800.0 } else { 0.5 });
-        app.state.session.transport.stop();
-        for _ in 0..500 {
-            app.one_click_tick();
-            if app.state.session.audio_rec.is_none() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        let msg = app.state.message.clone().unwrap_or_default();
-        assert!(msg.starts_with("Recorded ") && msg.ends_with(" into the audio editor"), "{msg}");
-        assert_eq!(app.state.session.project.channels.len(), channels, "no channel");
-        assert_eq!(app.state.session.project.arrangement().map_or(0, |a| a.clips.len()), clips, "no clip");
-        let Some(FxReq::Create { track: 0, state: Some(st), .. }) = app.state.session.fx_requests.last().cloned() else {
-            panic!("{:?}", app.state.session.fx_requests)
-        };
-        let saved = tesla::state::from_plugin_state(&st).unwrap();
-        assert!(saved.sample.frames() > 0);
-        let path = std::path::PathBuf::from(&saved.path);
-        assert!(path.exists() && path.parent().unwrap().ends_with("Recorded"), "{path:?}");
-        let _ = std::fs::remove_file(&path);
     }
 
     /// A take from the song's start to stop: a WAV in the Recorded folder, a new audio clip channel and its clip at

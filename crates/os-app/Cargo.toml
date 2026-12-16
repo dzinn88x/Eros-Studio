@@ -11,11 +11,6 @@ workspace = true
 [features]
 default = [
     "vst3", "vst2", "export-flac", "export-mp3", "export-ogg", "midi-io", "device", "fl-native", "rpc", "plugin-windows",
-    "stock-soft-clipper", "stock-fast-distortion", "stock-balance", "stock-stereo-enhancer",
-    "stock-transient-processor", "stock-chorus", "stock-stereo-shaper", "stock-filter", "stock-flanger",
-    "stock-phaser", "stock-peak-controller", "stock-formula-controller", "stock-vocoder", "stock-limiter",
-    "stock-reverb", "stock-delay", "stock-pulp-filter", "stock-press", "stock-parametric-eq-2", "stock-drop",
-    "stock-trio", "stock-citrus", "stock-smith", "stock-slicer", "stock-drum-sampler", "stock-soundfont",
 ]
 # Hosting VST 3 and VST 2 plugins (the session's features).
 vst3 = ["os-session/vst3"]
@@ -36,32 +31,6 @@ rpc = ["os-session/rpc"]
 plugin-windows = []
 # Stock plugins (on by default: every build offers them; leaving one out is for forks). Off: it is not listed, and
 # a project's slot holding it opens as a missing plugin.
-stock-soft-clipper = ["os-session/stock-soft-clipper", "dep:lemon-soft-clipper"]
-stock-fast-distortion = ["os-session/stock-fast-distortion", "dep:lemon-fast-distortion"]
-stock-balance = ["os-session/stock-balance", "dep:lemon-balance"]
-stock-stereo-enhancer = ["os-session/stock-stereo-enhancer", "dep:lemon-stereo-enhancer"]
-stock-transient-processor = ["os-session/stock-transient-processor", "dep:lemon-transient-processor"]
-stock-chorus = ["os-session/stock-chorus", "dep:lemon-chorus"]
-stock-stereo-shaper = ["os-session/stock-stereo-shaper", "dep:lemon-stereo-shaper"]
-stock-filter = ["os-session/stock-filter", "dep:lemon-filter"]
-stock-flanger = ["os-session/stock-flanger", "dep:lemon-flanger"]
-stock-phaser = ["os-session/stock-phaser", "dep:lemon-phaser"]
-stock-peak-controller = ["os-session/stock-peak-controller", "dep:lemon-peak-controller"]
-stock-formula-controller = ["os-session/stock-formula-controller", "dep:lemon-formula-controller"]
-stock-vocoder = ["os-session/stock-vocoder", "dep:lemon-vocoder"]
-stock-limiter = ["os-session/stock-limiter", "dep:lemon-limiter"]
-stock-reverb = ["os-session/stock-reverb", "dep:lemon-reverb"]
-stock-delay = ["os-session/stock-delay", "dep:lemon-delay"]
-stock-pulp-filter = ["os-session/stock-pulp-filter", "dep:pulp-filter"]
-stock-press = ["os-session/stock-press", "dep:press"]
-stock-parametric-eq-2 = ["os-session/stock-parametric-eq-2", "dep:lemon-parametric-eq-2"]
-stock-drop = ["os-session/stock-drop", "dep:lemon-drop"]
-stock-trio = ["os-session/stock-trio", "dep:lemon-3x-osc"]
-stock-citrus = ["os-session/stock-citrus", "dep:citrus"]
-stock-smith = ["os-session/stock-smith", "dep:smith"]
-stock-slicer = ["os-session/stock-slicer", "dep:lemon-slicer"]
-stock-drum-sampler = ["os-session/stock-drum-sampler", "dep:lemon-drum-sampler"]
-stock-soundfont = ["os-session/stock-soundfont", "dep:lemon-soundfont"]
 # The test helpers and test-mode switches (per-thread settings: a test never reads or writes the user's settings file)
 # for the tests of a crate built on this one (`lemonstudio`'s).
 test-util = ["os-session/test-util"]
@@ -80,34 +49,6 @@ os-host.workspace = true
 os-paths.workspace = true
 os-smf.workspace = true
 lemon-sampler = { path = "../../plugins/lemon-sampler", features = ["linked", "editor"] }
-lemon-parametric-eq-2 = { path = "../../plugins/lemon-parametric-eq-2", optional = true, features = ["linked", "editor"] }
-lemon-3x-osc = { path = "../../plugins/lemon-3x-osc", optional = true, features = ["linked", "editor"] }
-citrus = { path = "../../plugins/citrus", optional = true, features = ["linked", "editor"] }
-smith = { path = "../../plugins/smith", optional = true, features = ["linked", "editor"] }
-lemon-drum-sampler = { path = "../../plugins/lemon-drum-sampler", optional = true, features = ["linked", "editor"] }
-lemon-soundfont = { path = "../../plugins/lemon-soundfont", optional = true, features = ["linked", "editor"] }
-lemon-limiter = { path = "../../plugins/lemon-limiter", optional = true, features = ["linked", "editor"] }
-lemon-reverb = { path = "../../plugins/lemon-reverb", optional = true, features = ["linked", "editor"] }
-lemon-delay = { path = "../../plugins/lemon-delay", optional = true, features = ["linked", "editor"] }
-lemon-soft-clipper = { path = "../../plugins/lemon-soft-clipper", optional = true, features = ["linked", "editor"] }
-lemon-fast-distortion = { path = "../../plugins/lemon-fast-distortion", optional = true, features = ["linked", "editor"] }
-lemon-balance = { path = "../../plugins/lemon-balance", optional = true, features = ["linked", "editor"] }
-lemon-stereo-enhancer = { path = "../../plugins/lemon-stereo-enhancer", optional = true, features = ["linked", "editor"] }
-lemon-transient-processor = { path = "../../plugins/lemon-transient-processor", optional = true, features = ["linked", "editor"] }
-lemon-chorus = { path = "../../plugins/lemon-chorus", optional = true, features = ["linked", "editor"] }
-lemon-small-fx = { path = "../../plugins/lemon-small-fx", features = ["editor"] }
-lemon-stereo-shaper = { path = "../../plugins/lemon-stereo-shaper", optional = true, features = ["linked", "editor"] }
-lemon-filter = { path = "../../plugins/lemon-filter", optional = true, features = ["linked", "editor"] }
-tesla = { path = "../../plugins/tesla", features = ["linked", "editor"] }
-pulp-filter = { path = "../../plugins/pulp-filter", optional = true, features = ["linked", "editor"] }
-press = { path = "../../plugins/press", optional = true, features = ["linked", "editor"] }
-lemon-flanger = { path = "../../plugins/lemon-flanger", optional = true, features = ["linked", "editor"] }
-lemon-phaser = { path = "../../plugins/lemon-phaser", optional = true, features = ["linked", "editor"] }
-lemon-peak-controller = { path = "../../plugins/lemon-peak-controller", optional = true, features = ["linked", "editor"] }
-lemon-formula-controller = { path = "../../plugins/lemon-formula-controller", optional = true, features = ["linked", "editor"] }
-lemon-slicer = { path = "../../plugins/lemon-slicer", optional = true, features = ["linked", "editor"] }
-lemon-vocoder = { path = "../../plugins/lemon-vocoder", optional = true, features = ["linked", "editor"] }
-lemon-drop = { path = "../../plugins/lemon-drop", optional = true, features = ["linked", "editor"] }
 crossbeam-queue = "0.3"
 midir = { version = "0.11", optional = true }
 tiny-skia = "0.11"

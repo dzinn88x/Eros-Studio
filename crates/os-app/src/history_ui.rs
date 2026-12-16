@@ -943,36 +943,6 @@ mod tests {
         assert_eq!(at(&app), [[OFF, DEFAULT], [DEFAULT, OFF], [OFF, OFF], [OFF, OFF]], "the step undoes that knob alone");
     }
 
-    /// A generator added to the rack is one step, "Add channel" (`control::edit_app`): undone, the channel goes and its
-    /// instance is kept; redone, the channel comes back with it (`control::host`).
-    #[test]
-    fn an_added_generator_is_one_step() {
-        let mut a = App::new(None);
-        a.state.session.plugins = crate::plugins::Plugins::default();
-        a.state.session.plugins.available = crate::plugins::builtin();
-        let n = a.state.session.project.channels.len();
-        let sampler = a.state.session.plugins.index_of(crate::plugins::LEMON_SAMPLER).unwrap();
-        let trio = a.state.session.plugins.index_of(crate::osc3::LEMON_TRIO).unwrap();
-        crate::plugin_menu::add_generator(&mut a, sampler, None);
-        crate::plugin_menu::add_generator(&mut a, trio, None);
-        assert_eq!(a.state.session.project.channels.len(), n + 2);
-        assert_eq!(names(&a.state), [LAST_RESET, ADD_CHANNEL, ADD_CHANNEL]);
-        a.plugin_tick();
-        assert!(a.state.session.plugins.hosted.contains_key(&(n + 1)), "the Trio is hosted");
-        assert_eq!(undo(&mut a.state).as_deref(), Some(ADD_CHANNEL));
-        a.plugin_tick();
-        assert_eq!((a.state.session.project.channels.len(), a.state.selected_channel), (n + 1, n), "the Trio channel went");
-        assert!(!a.state.session.plugins.hosted.contains_key(&(n + 1)), "and its instance");
-        assert_eq!(redo(&mut a.state).as_deref(), Some(ADD_CHANNEL));
-        a.plugin_tick();
-        assert_eq!(a.state.session.project.channels.len(), n + 2);
-        assert!(a.state.session.plugins.hosted.contains_key(&(n + 1)), "its instance is back");
-        assert_eq!(a.state.session.project.channels[n + 1].plugin, Some(crate::osc3::file_name(crate::osc3::LEMON_TRIO).to_string()));
-        undo(&mut a.state);
-        undo(&mut a.state);
-        assert_eq!(a.state.session.project.channels.len(), n, "both gone");
-    }
-
     /// A channel delete is one step, "Delete channel": undone, the channel is back in its row with its notes and the
     /// rows below move back down; redone, it goes again (OS). Its instrument follows (`control::host`).
     #[test]
@@ -1073,66 +1043,6 @@ mod tests {
         assert_eq!(app.state.session.project.info, start);
         ctrl_alt_z(&mut app);
         assert_eq!(app.state.session.project.info.title.as_deref(), Some("Song"));
-    }
-
-    /// A generator inserted higher up the rack is one step, "Add channel": undone, it goes and the rows under it move
-    /// back up with their notes; redone, it comes back in its row with its instance (`control::host`).
-    #[test]
-    fn an_inserted_generator_is_one_step() {
-        let mut a = App::new(None);
-        a.state.session.plugins = crate::plugins::Plugins::default();
-        a.state.session.plugins.available = crate::plugins::builtin();
-        let trio = a.state.session.plugins.index_of(crate::osc3::LEMON_TRIO).unwrap();
-        assert!(a.state.session.project.channels.len() >= 3);
-        a.state.session.project.get_mut().patterns[0].notes = vec![os_model::Note::step(1, 0), os_model::Note::step(2, 4)];
-        let (chans, pats) = (a.state.session.project.channels.clone(), a.state.session.project.patterns.clone());
-        crate::plugin_menu::add_generator(&mut a, trio, Some(0));
-        a.plugin_tick();
-        let trio_name = Some(crate::osc3::LEMON_TRIO.to_string());
-        assert_eq!(a.state.session.plugins.descriptor(1).map(|d| d.name), trio_name, "hosted in its row");
-        let (more, moved) = (a.state.session.project.channels.clone(), a.state.session.project.patterns.clone());
-        assert_eq!((more.len(), a.state.selected_channel), (chans.len() + 1, 1));
-        assert_ne!(moved, pats, "the notes follow their rows");
-        assert_eq!(names(&a.state), [LAST_RESET, ADD_CHANNEL]);
-        ctrl_z(&mut a);
-        a.plugin_tick();
-        assert_eq!((&a.state.session.project.channels, &a.state.session.project.patterns), (&chans, &pats), "all as before");
-        assert_ne!(a.state.session.plugins.descriptor(1).map(|d| d.name), trio_name, "the instance goes");
-        ctrl_alt_z(&mut a);
-        a.plugin_tick();
-        assert_eq!((&a.state.session.project.channels, &a.state.session.project.patterns), (&more, &moved), "inserted again");
-        assert_eq!(a.state.session.plugins.descriptor(1).map(|d| d.name), trio_name, "with its instance");
-    }
-
-    /// Replace is one step, "Replace channel": undone, the channel and its old instrument come back; redone, the new
-    /// one (`control::host`: the channel takes a new id, the old instrument is kept by the old one's).
-    #[test]
-    fn replace_is_one_step() {
-        let mut a = App::new(None);
-        a.state.session.plugins = crate::plugins::Plugins::default();
-        a.state.session.plugins.available = crate::plugins::builtin();
-        a.plugin_tick();
-        a.plugin_tick();
-        let ticks = |a: &mut App| (0..3).for_each(|_| a.plugin_tick());
-        let name = |a: &App| a.state.session.plugins.descriptor(0).map(|d| d.name);
-        let (old, old_name) = (a.state.session.project.channels[0].clone(), name(&a));
-        assert!(old_name.is_some());
-        let trio = a.state.session.plugins.index_of(crate::osc3::LEMON_TRIO).unwrap();
-        crate::plugin_menu::replace_generator(&mut a, trio, 0);
-        ticks(&mut a);
-        let new = a.state.session.project.channels[0].clone();
-        assert_ne!(new, old);
-        assert_eq!(names(&a.state), [LAST_RESET, REPLACE_CHANNEL]);
-        assert_eq!(name(&a), Some(crate::osc3::LEMON_TRIO.to_string()));
-        for _ in 0..2 {
-            ctrl_z(&mut a);
-            ticks(&mut a);
-            assert_eq!((&a.state.session.project.channels[0], name(&a)), (&old, old_name.clone()), "the old instrument back");
-            ctrl_alt_z(&mut a);
-            ticks(&mut a);
-            assert_eq!((&a.state.session.project.channels[0], name(&a)), (&new, Some(crate::osc3::LEMON_TRIO.to_string())));
-            assert_eq!(a.state.session.hosted_rows.iter().filter(|&&r| r == 0).count(), 1);
-        }
     }
 
 }

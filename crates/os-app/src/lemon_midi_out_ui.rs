@@ -155,56 +155,6 @@ mod tests {
         assert_eq!(again.channels[row], saved.channels[row]);
     }
 
-    /// TOOLS ▸ Set up for MIDI export (spec: ui/menus.md, plugins/midi-out.md §6.6): the question, then every sampler
-    /// and instrument channel is a MIDI Out channel on MIDI channel 1, 2, 3 … with its own cut group, its name kept;
-    /// an automation clip channel is left alone. One undo step brings the channels and their instruments back.
-    #[test]
-    fn set_up_for_midi_export() {
-        let mut a = app();
-        // The five samplers, then a Lemon Trio and an automation clip channel.
-        let trio = crate::projects::add_plugin_channel(a.state.session.project.get_mut(), crate::osc3::LEMON_TRIO);
-        let auto = crate::projects::add_channel(a.state.session.project.get_mut());
-        a.state.session.project.get_mut().channels[auto].kind = ChannelKind::Automation;
-        a.state.session.project.get_mut().channels[1].misc.cut = 4;
-        for _ in 0..4 {
-            a.plugin_tick();
-        }
-        assert!(a.state.session.hosted_rows.contains(&0) && a.state.session.hosted_rows.contains(&trio), "{:?}", a.state.session.hosted_rows);
-        let before = a.state.session.project.channels.clone();
-
-        a.ask_midi_export();
-        let Some(crate::dialog::Body::Msg(m)) = a.state.dialogs.last().map(|d| &d.body) else { panic!("the question") };
-        assert_eq!((m.title.as_str(), m.text[0].0.as_str(), &m.then), ("Confirm", PREP_CONFIRM, &crate::dialog::Then::MidiExportConfirm));
-        a.state.dialogs.clear();
-
-        let msg = a.prepare_midi_export();
-        assert_eq!(msg, "Set up for MIDI export: 6 channels now play Lemon MIDI Out");
-        let p = &a.state.session.project;
-        for (i, ch) in p.channels[..=trio].iter().enumerate() {
-            assert!(is_midi_out(ch), "row {i}");
-            assert_eq!(ch.name, before[i].name);
-            assert_eq!((ch.mixer_track, ch.color, ch.sample_path.as_deref()), (0, Some(COLOR), None));
-            assert_eq!(row_settings(p, i), Some(Settings { channel: i as u8, ..Settings::default() }));
-        }
-        let groups: Vec<u32> = p.channels[..=trio].iter().map(|c| c.misc.cut).collect();
-        assert_eq!(groups, vec![1, 4, 2, 3, 5, 6]);
-        assert_eq!(p.channels[auto], before[auto]);
-        assert!(!a.state.session.hosted_rows.iter().any(|&r| r <= trio), "the instruments went");
-        assert_eq!(a.state.session.plugins.midi_outs.len(), 6);
-        assert!(a.state.shown(crate::app::Win::Plugin) && a.state.plugin_channel == 0);
-        assert_eq!(a.state.session.history.entries(&crate::settings_file::store()).last().map(|e| e.1), Some(PREP_LABEL));
-
-        a.undo_key(false);
-        for _ in 0..4 {
-            a.plugin_tick();
-        }
-        for (i, ch) in a.state.session.project.channels.iter().enumerate() {
-            assert_eq!(ch, &before[i], "row {i} back");
-        }
-        assert!(a.state.session.hosted_rows.contains(&0) && a.state.session.hosted_rows.contains(&trio), "the instruments back: {:?}", a.state.session.hosted_rows);
-        assert!(a.state.session.plugins.midi_outs.is_empty());
-    }
-
     /// Sampler channels of an opened file, set up for MIDI export and saved: the file's channels are MIDI Out channels
     /// with their states, their names and their notes, no sample, on the master track.
     #[test]
