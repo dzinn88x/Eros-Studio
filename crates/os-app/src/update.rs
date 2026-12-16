@@ -27,10 +27,7 @@ use std::sync::mpsc;
 
 use crate::version::{CHANNEL, VERSION};
 
-/// The updater built into this program, from `LEMON_UPDATER` at build time (release builds only).
-#[cfg(lemon_updater)]
-const UPDATER: Option<&[u8]> = Some(include_bytes!(env!("LEMON_UPDATER_FILE")));
-#[cfg(not(lemon_updater))]
+/// This fork carries no updater (it needs the network and a TLS stack), so the update plumbing stays switched off.
 const UPDATER: Option<&[u8]> = None;
 
 const UPDATER_NAME: &str = if cfg!(windows) { "lemonstudio-updater.exe" } else { "lemonstudio-updater" };
@@ -423,7 +420,7 @@ impl crate::app::App {
             match e {
                 Event::Progress(done, total) => {
                     if asked {
-                        let pct = if total > 0 { done * 100 / total } else { 0 };
+                        let pct = (done * 100).checked_div(total).unwrap_or(0);
                         self.state.message = Some(format!("Downloading the update: {pct}%"));
                     }
                 }

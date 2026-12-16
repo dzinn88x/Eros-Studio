@@ -128,10 +128,6 @@ jobs:
         with:
           key: release
 
-      # First, so that Lemon Studio is built carrying it (crates/os-app/build.rs reads LEMON_UPDATER).
-      - name: Build the updater
-        run: cargo build --release --locked -p updater
-
       # Windows: the 32-bit bridge's helper, built for 32-bit Windows, which Lemon Studio carries to run 32-bit
       # plugins (crates/os-vst2/build.rs reads LEMON_BRIDGE32).
       - name: Build the 32-bit bridge
@@ -144,7 +140,6 @@ jobs:
         run: |
           set -euo pipefail
           ext=""; [ "$RUNNER_OS" = Windows ] && ext=.exe
-          export LEMON_UPDATER="$GITHUB_WORKSPACE/target/release/lemonstudio-updater$ext"
           if [ "$RUNNER_OS" = Windows ]; then
             export LEMON_BRIDGE32="$GITHUB_WORKSPACE/target/i686-pc-windows-msvc/release/lemonstudio-bridge32.exe"
           fi
