@@ -386,12 +386,11 @@ impl Shell {
             canvas.resize(size.width, size.height, k);
         }
         self.app.paint_detached(d.win, canvas);
-        if d.surface.resize(w, h).is_ok() {
-            if let Ok(mut buf) = d.surface.buffer_mut() {
+        if d.surface.resize(w, h).is_ok()
+            && let Ok(mut buf) = d.surface.buffer_mut() {
                 canvas.copy_region_to_xrgb_at(&mut buf, size.width as usize, (0, 0, size.width as usize, size.height as usize), (0, 0));
                 let _ = buf.present();
             }
-        }
     }
 }
 

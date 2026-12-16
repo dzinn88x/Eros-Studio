@@ -112,11 +112,10 @@ impl Cpu {
     /// The panel with the settings kept in the user folder (`cpu_panel.txt`).
     pub fn saved() -> Cpu {
         let mut c = Cpu::default();
-        if !cfg!(test) {
-            if let Some(t) = os_paths::user_file(SETTINGS).and_then(|f| std::fs::read_to_string(f).ok()) {
+        if !cfg!(test)
+            && let Some(t) = os_paths::user_file(SETTINGS).and_then(|f| std::fs::read_to_string(f).ok()) {
                 c.parse(&t);
             }
-        }
         c
     }
 
@@ -329,7 +328,7 @@ pub fn memory_mb() -> Option<u64> {
 pub fn memory_mb() -> Option<u64> {
     let s = std::fs::read_to_string("/proc/self/statm").ok()?;
     let pages: u64 = s.split_whitespace().nth(1)?.parse().ok()?;
-    Some(pages * 4096 >> 20)
+    Some((pages * 4096) >> 20)
 }
 
 /// Memory the program uses (resident size), MB.

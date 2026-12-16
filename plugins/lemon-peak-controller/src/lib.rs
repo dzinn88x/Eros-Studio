@@ -12,7 +12,6 @@
 //! with; the settings, the parameters and the editor are `lemon_small_fx::peak_controller`.
 //!
 // spec: plugins/lemon-peak-controller.md, plugins/fruity-peak-controller.md
-#![allow(semicolon_in_expressions_from_non_local_macros)]
 
 use std::num::NonZeroU32;
 use std::sync::atomic::Ordering;
@@ -67,12 +66,11 @@ impl LemonPeakController {
     /// play as stored).
     fn settings(&mut self) -> [i32; MAX] {
         let v = self.params.raw_version.load(Ordering::Acquire);
-        if v != self.raw_seen {
-            if let Ok(b) = self.params.raw.try_read() {
+        if v != self.raw_seen
+            && let Ok(b) = self.params.raw.try_read() {
                 self.raw.clone_from(&b);
                 self.raw_seen = v;
             }
-        }
         self.params.settings(&self.raw)
     }
 

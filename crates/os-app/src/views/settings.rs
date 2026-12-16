@@ -326,8 +326,6 @@ fn update_lines() -> Vec<Row> {
 pub const REFRESH_MIDI: &str = "Refresh device list";
 pub const UPDATE_SCRIPTS: &str = "Update MIDI scripts";
 const NO_SCRIPTS: &str = "Lemon Studio has no MIDI scripts";
-/// MIDI: Performance mode MIDI channel stays greyed with its reason.
-
 /// `LIVE`, and the checks declared in `crate::prefs`.
 fn live(key: &str) -> bool {
     LIVE.contains(&key) || crate::prefs::find_check(key).is_some()
@@ -1871,12 +1869,11 @@ fn info_box(ui: &mut Ui, s: &State, field: InfoField, b: Rect) {
                 ui.c.fill_rect(Rect::new(inner.x - 1.0, y, w + 2.0, lh), sel);
             }
             ui.c.text(f, inner.x, y, t.text, line);
-            if let (Some(c), Some(l)) = (caret, at) {
-                if l == i && !all {
+            if let (Some(c), Some(l)) = (caret, at)
+                && l == i && !all {
                     let cx = ui.c.text_width(f, &text[byte_at(text, start)..byte_at(text, c)]);
                     ui.c.fill_rect(Rect::new((inner.x + cx).round(), y, 1.0, lh), t.text);
                 }
-            }
         }
     }
     ui.c.pop_clip();

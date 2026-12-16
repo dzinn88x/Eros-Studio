@@ -697,11 +697,10 @@ impl Played {
         }
         self.aim(feed, x.saturating_sub(BEFORE));
         let noted = self.learned.len() + self.missed.iter().filter(|m| m.load(Ordering::Relaxed) > 0).count();
-        if learn && noted < LEARN && !self.missed.iter().any(|m| m.load(Ordering::Relaxed) == x + 1) {
-            if self.missed.iter().any(|m| m.compare_exchange(0, x + 1, Ordering::AcqRel, Ordering::Relaxed).is_ok()) {
+        if learn && noted < LEARN && !self.missed.iter().any(|m| m.load(Ordering::Relaxed) == x + 1)
+            && self.missed.iter().any(|m| m.compare_exchange(0, x + 1, Ordering::AcqRel, Ordering::Relaxed).is_ok()) {
                 self.news.store(true, Ordering::Release);
             }
-        }
     }
 
     /// Frames held in memory.
@@ -735,8 +734,8 @@ impl Played {
             if let Some(i) = feed.slot {
                 let slot = &self.disk.inner.slots[usize::from(i)];
                 let (g, filled) = unpack(slot.have.load(Ordering::Acquire));
-                if g == feed.req && lo >= feed.start + feed.released && hi < feed.start + filled {
-                    if let Some(ring) = slot.ring.get() {
+                if g == feed.req && lo >= feed.start + feed.released && hi < feed.start + filled
+                    && let Some(ring) = slot.ring.get() {
                         let rel = lo.saturating_sub(KEEP).saturating_sub(feed.start);
                         if rel > feed.released {
                             feed.released = rel;
@@ -745,7 +744,6 @@ impl Played {
                         let s = feed.start;
                         return Some(resample::read_by(n, pos, ratio, quality, |x| ring.at(x - s)));
                     }
-                }
             }
             // Held frames; the ring is started near their end, ready for when the voice leaves them.
             if let Some(h) = self.held.iter().find(|h| h.start <= lo && hi < h.end()) {

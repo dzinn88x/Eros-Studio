@@ -93,7 +93,10 @@ pub fn load() -> Split {
     #[cfg(any(test, feature = "test-util"))]
     return Split::default();
     #[cfg(not(any(test, feature = "test-util")))]
-    os_paths::user_file("pianoroll.txt").and_then(|f| std::fs::read_to_string(f).ok()).map(|t| parse(&t)).unwrap_or_default()
+    os_paths::user_file("pianoroll.txt")
+        .and_then(|f| std::fs::read_to_string(f).ok())
+        .map(|t| parse(&t))
+        .unwrap_or_default()
 }
 
 /// Keeps the split for the next run (tests: nothing is written).

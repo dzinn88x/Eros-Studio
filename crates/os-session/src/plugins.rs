@@ -10,7 +10,6 @@
 // spec: plugins/plugin-formats.md (hosting, Lemon Sampler state), ui/plugin-manager.md §4 (scan results, loading for
 // use), ui/plugin-window.md, plugins/host-link.md (Lemon plugins join the window strip)
 
-
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
@@ -18,7 +17,6 @@ use std::time::{Duration, Instant};
 
 use os_host::{Descriptor, Library, SharedPlugin};
 use os_engine::{SharedEffect, SharedInstrument};
-
 
 /// A plugin the host knows (offered in the plugin menus unless hidden or combined away).
 #[derive(Clone)]
@@ -76,7 +74,6 @@ impl Look {
 /// An instance whose count did not move is still looked at this often (anything a plugin did not report).
 const LOOK_EVERY: Duration = Duration::from_millis(250);
 
-
 /// How long a whole-state read waits for its moment (`lock_between_blocks`): two blocks of 256 frames and more.
 pub const STATE_WAIT: Duration = Duration::from_millis(12);
 /// How long the UI's per-tick work may wait for such moments, all instances together, per `TICK_WINDOW`: the wait is on
@@ -92,12 +89,16 @@ thread_local! {
 /// Locks `m` for the UI's per-tick work on an instance (its idle, its parameters), `None` to skip
 /// the tick. One whose holds are short (`Meter::holds_long`) is taken if free, with no wait; a long one waits for the
 /// moment between two blocks (`lock_between_blocks`), out of `TICK_BUDGET`.
-pub fn lock_for_tick<'a, T: ?Sized>(m: &'a std::sync::Mutex<T>, meter: Option<&os_host::Meter>) -> Option<std::sync::MutexGuard<'a, T>> {
+pub fn lock_for_tick<'a, T: ?Sized>(
+    m: &'a std::sync::Mutex<T>,
+    meter: Option<&os_host::Meter>,
+) -> Option<std::sync::MutexGuard<'a, T>> {
     if !meter.is_some_and(os_host::Meter::holds_long) {
         return m.try_lock().ok();
     }
     let t0 = Instant::now();
-    let (start, waited) = TICK_WAITED.get().filter(|(s, _)| t0.duration_since(*s) < TICK_WINDOW).unwrap_or((t0, Duration::ZERO));
+    let (start, waited) =
+        TICK_WAITED.get().filter(|(s, _)| t0.duration_since(*s) < TICK_WINDOW).unwrap_or((t0, Duration::ZERO));
     let got = lock_between_blocks(m, meter, TICK_BUDGET.saturating_sub(waited));
     TICK_WAITED.set(Some((start, waited + t0.elapsed())));
     got
@@ -106,7 +107,11 @@ pub fn lock_for_tick<'a, T: ?Sized>(m: &'a std::sync::Mutex<T>, meter: Option<&o
 /// Locks `m` for a UI call that may hold it a few ms: right after the audio thread processed it (`meter`), when it will
 /// not need it again for most of a block (it gives up on an instance it waits for over 2 ms: a late plugin), else at
 /// once when nothing is processing it. Waits up to `wait` for that moment; `None` when it did not come.
-pub fn lock_between_blocks<'a, T: ?Sized>(m: &'a std::sync::Mutex<T>, meter: Option<&os_host::Meter>, wait: Duration) -> Option<std::sync::MutexGuard<'a, T>> {
+pub fn lock_between_blocks<'a, T: ?Sized>(
+    m: &'a std::sync::Mutex<T>,
+    meter: Option<&os_host::Meter>,
+    wait: Duration,
+) -> Option<std::sync::MutexGuard<'a, T>> {
     const JUST: Duration = Duration::from_millis(1);
     const IDLE: Duration = Duration::from_millis(50);
     let t0 = Instant::now();
@@ -129,7 +134,8 @@ pub fn lock_between_blocks<'a, T: ?Sized>(m: &'a std::sync::Mutex<T>, meter: Opt
 impl Hosted {
     /// A newly hosted instance, without a window.
     pub fn new(plugin: SharedPlugin) -> Hosted {
-        let (meter, attention, name) = plugin.lock().map(|p| (p.meter(), p.attention(), p.desc().name.clone())).unwrap_or_default();
+        let (meter, attention, name) =
+            plugin.lock().map(|p| (p.meter(), p.attention(), p.desc().name.clone())).unwrap_or_default();
         Hosted {
             plugin,
             owner: os_model::Id::NONE,
@@ -179,7 +185,6 @@ impl Hosted {
     pub fn stopped(&self) -> bool {
         self.stop_told
     }
-
 }
 
 /// What happened to an instance that its editor window follows: recorded by the host, replayed in order by the
@@ -290,7 +295,13 @@ impl Plugins {
     /// idle, a crash told once, and what its editor shows. `menu_at` places a menu the plugin asks for (`None`: no
     /// window to show it over, closed at once); `size` takes the editor size the plugin asks for. Returns what to tell
     /// the user of a crash and the menu to show.
-    pub fn tick_row(h: &mut Hosted, row: usize, open: bool, menu_at: impl FnOnce(&os_host::Menu) -> Option<(i32, i32)>, size: impl FnOnce((u32, u32))) -> (Option<String>, Option<(os_host::Menu, (i32, i32))>) {
+    pub fn tick_row(
+        h: &mut Hosted,
+        row: usize,
+        open: bool,
+        menu_at: impl FnOnce(&os_host::Menu) -> Option<(i32, i32)>,
+        size: impl FnOnce((u32, u32)),
+    ) -> (Option<String>, Option<(os_host::Menu, (i32, i32))>) {
         let look = h.due(h.seen, open);
         let mut stopped = None;
         let mut menu = None;
@@ -387,9 +398,21 @@ pub fn builtin() -> Vec<Available> {
     v.extend(stock!("stock-trio", lemon_3x_osc).map(|e| linked(&OSC3, e, crate::osc3::LEMON_TRIO)).unwrap_or_default());
     v.extend(stock!("stock-citrus", citrus).map(|e| linked(&CITRUS, e, crate::citrus::CITRUS)).unwrap_or_default());
     v.extend(stock!("stock-smith", smith).map(|e| linked(&SMITH, e, crate::smith::SMITH)).unwrap_or_default());
-    v.extend(stock!("stock-slicer", lemon_slicer).map(|e| linked(&SLICER, e, crate::slicer::LEMON_SLICER)).unwrap_or_default());
-    v.extend(stock!("stock-drum-sampler", lemon_drum_sampler).map(|e| linked(&DRUMS, e, crate::drums::LEMON_DRUMS)).unwrap_or_default());
-    v.extend(stock!("stock-soundfont", lemon_soundfont).map(|e| linked(&SOUNDFONT, e, crate::soundfont::LEMON_SOUNDFONT)).unwrap_or_default());
+    v.extend(
+        stock!("stock-slicer", lemon_slicer)
+            .map(|e| linked(&SLICER, e, crate::slicer::LEMON_SLICER))
+            .unwrap_or_default(),
+    );
+    v.extend(
+        stock!("stock-drum-sampler", lemon_drum_sampler)
+            .map(|e| linked(&DRUMS, e, crate::drums::LEMON_DRUMS))
+            .unwrap_or_default(),
+    );
+    v.extend(
+        stock!("stock-soundfont", lemon_soundfont)
+            .map(|e| linked(&SOUNDFONT, e, crate::soundfont::LEMON_SOUNDFONT))
+            .unwrap_or_default(),
+    );
     v
 }
 
@@ -424,11 +447,20 @@ pub fn builtin_effects() -> Vec<Available> {
         stock!("stock-drop", lemon_drop),
     ];
     let names = FILE_MAPPED.into_iter().chain(LINKED_EFFECTS);
-    LIBS.iter().zip(entries).zip(names).filter_map(|((lib, entry), name)| Some(linked(lib, entry?, name))).flatten().collect()
+    LIBS.iter()
+        .zip(entries)
+        .zip(names)
+        .filter_map(|((lib, entry), name)| Some(linked(lib, entry?, name)))
+        .flatten()
+        .collect()
 }
 
 /// The plugins of a CLAP entry table linked into this program.
-fn linked(cell: &OnceLock<Option<Arc<os_clap::Library>>>, entry: *const std::ffi::c_void, name: &str) -> Vec<Available> {
+fn linked(
+    cell: &OnceLock<Option<Arc<os_clap::Library>>>,
+    entry: *const std::ffi::c_void,
+    name: &str,
+) -> Vec<Available> {
     let lib = cell.get_or_init(|| {
         let path = std::env::current_exe().unwrap_or_default();
         // SAFETY: `entry` is a linked plugin's static CLAP entry table.
@@ -462,7 +494,8 @@ pub fn load_file(path: &Path, format: os_host::Format) -> Result<Arc<dyn Library
             os_host::Format::Native => Err(format!("{}: native plugins are not in this build", path.display())),
         }
     };
-    os_host::guard::catch(load).unwrap_or_else(|c| Err(format!("{}: crashed while loading ({})", path.display(), os_host::guard::describe(c))))
+    os_host::guard::catch(load)
+        .unwrap_or_else(|c| Err(format!("{}: crashed while loading ({})", path.display(), os_host::guard::describe(c))))
 }
 
 /// The installed native plugin files (generators and effects), when the experimental native host is opted into
@@ -522,7 +555,8 @@ impl Plugins {
             effects: builtin_effects(),
             scale: 1.0,
             #[cfg(feature = "fl-native")]
-            native_checks: (!cfg!(any(test, feature = "test-util"))).then(|| os_native::check::Checks::load(os_paths::user_file(NATIVE_CHECKS))),
+            native_checks: (!cfg!(any(test, feature = "test-util")))
+                .then(|| os_native::check::Checks::load(os_paths::user_file(NATIVE_CHECKS))),
             ..Plugins::default()
         }
     }
@@ -532,13 +566,20 @@ impl Plugins {
     /// lazily loaded library; plugins no longer found are marked missing (not listed). The first file wins for a
     /// plugin id. Built-in plugins are never replaced.
     pub fn merge(&mut self, cache: &crate::plugin_db::Cache) {
-        let builtin: HashSet<String> = self.available.iter().chain(&self.effects).filter(|a| crate::project_plugins::is_builtin(&a.desc)).map(|a| a.desc.uid()).collect();
+        let builtin: HashSet<String> = self
+            .available
+            .iter()
+            .chain(&self.effects)
+            .filter(|a| crate::project_plugins::is_builtin(&a.desc))
+            .map(|a| a.desc.uid())
+            .collect();
         let mut seen: HashSet<String> = builtin.clone();
         for f in cache.files.iter().filter(|f| f.status == crate::plugin_db::Status::Ok) {
             let Some(format) = os_host::Format::parse(&f.format) else { continue };
             let path = PathBuf::from(&f.path);
             let descs: Vec<Descriptor> = f.plugins.iter().map(|r| r.descriptor(format, &path)).collect();
-            let lib: Arc<dyn Library> = Arc::new(LazyLibrary { path: path.clone(), format, plugins: descs.clone(), real: OnceLock::new() });
+            let lib: Arc<dyn Library> =
+                Arc::new(LazyLibrary { path: path.clone(), format, plugins: descs.clone(), real: OnceLock::new() });
             for d in descs {
                 let uid = d.uid();
                 let list = match d.kind {
@@ -558,9 +599,15 @@ impl Plugins {
                 self.stamps.insert(uid, stamp);
             }
         }
-        self.missing = self.available.iter().chain(&self.effects).map(|a| a.desc.uid()).filter(|u| !seen.contains(u)).collect();
+        self.missing =
+            self.available.iter().chain(&self.effects).map(|a| a.desc.uid()).filter(|u| !seen.contains(u)).collect();
         if std::env::var_os("OS_DEBUG").is_some() {
-            eprintln!("[plugins] {} instruments, {} effects, {} missing", self.available.len(), self.effects.len(), self.missing.len());
+            eprintln!(
+                "[plugins] {} instruments, {} effects, {} missing",
+                self.available.len(),
+                self.effects.len(),
+                self.missing.len()
+            );
         }
     }
 
@@ -585,13 +632,15 @@ impl Plugins {
     /// Whether effect `index` can be created without waiting: anything but a native effect whose check has not run
     /// yet. That check is started in the background; ask again on a later tick.
     pub fn effect_ready(&mut self, index: usize) -> bool {
-        let path = self.effects.get(index).filter(|a| a.desc.format == os_host::Format::Native).map(|a| a.desc.path.clone());
+        let path =
+            self.effects.get(index).filter(|a| a.desc.format == os_host::Format::Native).map(|a| a.desc.path.clone());
         path.is_none_or(|p| self.native_ready(&p))
     }
 
     /// `effect_ready` for instrument `index` (of `available`).
     pub fn instrument_ready(&mut self, index: usize) -> bool {
-        let path = self.available.get(index).filter(|a| a.desc.format == os_host::Format::Native).map(|a| a.desc.path.clone());
+        let path =
+            self.available.get(index).filter(|a| a.desc.format == os_host::Format::Native).map(|a| a.desc.path.clone());
         path.is_none_or(|p| self.native_ready(&p))
     }
 
@@ -682,7 +731,13 @@ impl Plugins {
     }
 
     /// Creates effect `index` (of `effects`) in mixer track `track`'s slot `slot`, replacing what was there.
-    pub fn create_effect(&mut self, track: u16, slot: u8, index: usize, state: Option<&[u8]>) -> Result<String, String> {
+    pub fn create_effect(
+        &mut self,
+        track: u16,
+        slot: u8,
+        index: usize,
+        state: Option<&[u8]>,
+    ) -> Result<String, String> {
         self.drop_key(fx_key(track, slot));
         let (plugin, name) = self.instantiate_effect(index, state)?;
         self.hosted.insert(fx_key(track, slot), Hosted::new(plugin));
@@ -715,10 +770,10 @@ impl Plugins {
         if !p.activate(self.rate) {
             return Err(format!("{name} could not start"));
         }
-        if let Some(st) = state {
-            if !p.load_state(st) {
-                eprintln!("[plugins] {name} did not take its starting state");
-            }
+        if let Some(st) = state
+            && !p.load_state(st)
+        {
+            eprintln!("[plugins] {name} did not take its starting state");
         }
         Ok(())
     }
@@ -752,8 +807,10 @@ impl Plugins {
     /// next tick as a channel back from an undo is: `control::host::follow_apply`).
     pub fn stash_copy(&mut self, key: usize, owner: os_model::Id) {
         let Some(h) = self.hosted.get(&key).filter(|h| !h.stopped()) else { return };
-        let Some((uid, state)) = h.lock_for_state().and_then(|p| Some((p.desc().uid(), p.save_state()?))) else { return };
-        self.stash.retain(|e| e.0 .0 != owner.0);
+        let Some((uid, state)) = h.lock_for_state().and_then(|p| Some((p.desc().uid(), p.save_state()?))) else {
+            return;
+        };
+        self.stash.retain(|e| e.0.0 != owner.0);
         self.stash.push((owner, key >= FX_KEY, uid, state));
         if self.stash.len() > STASH_MAX {
             self.stash.remove(0);
@@ -765,9 +822,11 @@ impl Plugins {
         if h.owner.is_none() || h.stopped() {
             return;
         }
-        let Some((uid, state)) = h.lock_for_state().and_then(|p| Some((p.desc().uid(), p.save_state()?))) else { return };
+        let Some((uid, state)) = h.lock_for_state().and_then(|p| Some((p.desc().uid(), p.save_state()?))) else {
+            return;
+        };
         let owner = h.owner;
-        self.stash.retain(|e| e.0 .0 != owner.0);
+        self.stash.retain(|e| e.0.0 != owner.0);
         self.stash.push((owner, fx, uid, state));
         if self.stash.len() > STASH_MAX {
             self.stash.remove(0);
@@ -875,7 +934,6 @@ impl Plugins {
         self.hosted.get(&key)?.lock_for_state()?.save_state()
     }
 
-
     /// Marks the instance under `key`, just created, as a copy standing in for a plugin in another format
     /// (`Hosted::stand_in`).
     pub fn mark_stand_in(&mut self, key: usize) {
@@ -907,7 +965,9 @@ impl Plugins {
     /// False when the instance or the parameter is missing.
     pub fn set_param_named(&self, key: usize, name: &str, plain: f64) -> bool {
         let Some(mut p) = self.hosted.get(&key).and_then(|h| h.plugin.lock().ok()) else { return false };
-        let Some(info) = (0..p.param_count()).filter_map(|i| p.param_info(i)).find(|i| i.name == name) else { return false };
+        let Some(info) = (0..p.param_count()).filter_map(|i| p.param_info(i)).find(|i| i.name == name) else {
+            return false;
+        };
         let n = if info.max > info.min { (plain - info.min) / (info.max - info.min) } else { 0.0 };
         p.set_param(info.id, n.clamp(0.0, 1.0))
     }
@@ -934,7 +994,10 @@ impl Plugins {
         }
         let mut missing = Vec::new();
         for (name, plain) in list {
-            let found = infos.iter().find(|i| &i.name == name).or_else(|| infos.iter().find(|i| i.name.eq_ignore_ascii_case(name)));
+            let found = infos
+                .iter()
+                .find(|i| &i.name == name)
+                .or_else(|| infos.iter().find(|i| i.name.eq_ignore_ascii_case(name)));
             match found {
                 Some(i) => {
                     let n = if i.max > i.min { (plain - i.min) / (i.max - i.min) } else { 0.0 };
@@ -1078,10 +1141,10 @@ impl Plugins {
         }
         self.rate = rate;
         for h in self.hosted.values() {
-            if let Ok(mut p) = h.plugin.lock() {
-                if !p.activate(rate) {
-                    eprintln!("[plugins] an instance did not restart at {rate} Hz");
-                }
+            if let Ok(mut p) = h.plugin.lock()
+                && !p.activate(rate)
+            {
+                eprintln!("[plugins] an instance did not restart at {rate} Hz");
             }
         }
     }
@@ -1114,9 +1177,14 @@ impl Plugins {
     /// Rack rows were renumbered (`m(old) = new`; `None` drops the instance and its window). The presets the instances
     /// hold go with them.
     pub fn remap(&mut self, m: &dyn Fn(usize) -> Option<usize>) {
-        self.midi_outs = std::mem::take(&mut self.midi_outs).into_iter().filter_map(|(r, i)| Some((m(r)?, i))).collect();
+        self.midi_outs =
+            std::mem::take(&mut self.midi_outs).into_iter().filter_map(|(r, i)| Some((m(r)?, i))).collect();
         let rows: Vec<usize> = self.presets.range(..FX_KEY).map(|(&r, _)| r).collect();
-        let presets: Vec<(usize, PathBuf)> = rows.into_iter().filter_map(|r| Some((r, self.presets.remove(&r)?))).filter_map(|(r, p)| Some((m(r)?, p))).collect();
+        let presets: Vec<(usize, PathBuf)> = rows
+            .into_iter()
+            .filter_map(|r| Some((r, self.presets.remove(&r)?)))
+            .filter_map(|(r, p)| Some((m(r)?, p)))
+            .collect();
         self.presets.extend(presets);
         // The editors go with their instances (`EditorEvent::Remap`); one whose instance goes closes first.
         let mut map = Vec::new();
@@ -1136,13 +1204,15 @@ impl Plugins {
         }
         self.editor_events.push(EditorEvent::Remap(map));
     }
-
 }
 
 /// What the user is told when instance `name` stopped after exception `code`.
 pub fn stopped_message(name: &str, code: u32, effect: bool) -> String {
     let now = if effect { "its slot passes the sound through" } else { "its channel is silent" };
-    format!("{}: {now}. Save your project and restart Lemon Studio to use it again", os_host::guard::stopped_text(name, code))
+    format!(
+        "{}: {now}. Save your project and restart Lemon Studio to use it again",
+        os_host::guard::stopped_text(name, code)
+    )
 }
 
 impl Drop for Hosted {
@@ -1272,7 +1342,9 @@ pub fn canonical_uid(uid: &str) -> std::borrow::Cow<'_, str> {
         Some(Cow::Borrowed("org.lemonstudio.lemon-parametric-eq"))
     } else if rest.eq_ignore_ascii_case("org.openstudio.open-3x-osc") {
         Some(Cow::Borrowed("org.lemonstudio.lemon-trio"))
-    } else if rest.len() > "org.openstudio.".len() && rest[.."org.openstudio.".len()].eq_ignore_ascii_case("org.openstudio.") {
+    } else if rest.len() > "org.openstudio.".len()
+        && rest[.."org.openstudio.".len()].eq_ignore_ascii_case("org.openstudio.")
+    {
         Some(Cow::Owned(format!("org.lemonstudio.{}", &rest["org.openstudio.".len()..])))
     } else if rest.eq_ignore_ascii_case("4F70656E53747564696F53616D706C72") {
         // Legacy VST3 FUID for "OpenStudioSamplr" -> "LemonStudioSmplr"
@@ -1438,12 +1510,24 @@ pub fn slot_label(name: &str) -> &str {
 pub fn new_slot(name: &str) -> os_model::SlotPlugin {
     #[cfg(feature = "stock-parametric-eq-2")]
     if name == LEMON_EQ {
-        return os_model::SlotPlugin { id: os_model::Id::NONE, name: EQ_FILE_NAME.into(), state: lemon_parametric_eq_2::params::default_state() };
+        return os_model::SlotPlugin {
+            id: os_model::Id::NONE,
+            name: EQ_FILE_NAME.into(),
+            state: lemon_parametric_eq_2::params::default_state(),
+        };
     }
     if name == PULP_FILTER {
-        os_model::SlotPlugin { id: os_model::Id::NONE, name: LOVE_PHILTER_FILE_NAME.into(), state: os_engine::effects::love_philter::state::State::new_default().to_bytes() }
+        os_model::SlotPlugin {
+            id: os_model::Id::NONE,
+            name: LOVE_PHILTER_FILE_NAME.into(),
+            state: os_engine::effects::love_philter::state::State::new_default().to_bytes(),
+        }
     } else if name == PRESS {
-        os_model::SlotPlugin { id: os_model::Id::NONE, name: MAXIMUS_FILE_NAME.into(), state: os_engine::effects::maximus::state::State::new_default().to_bytes() }
+        os_model::SlotPlugin {
+            id: os_model::Id::NONE,
+            name: MAXIMUS_FILE_NAME.into(),
+            state: os_engine::effects::maximus::state::State::new_default().to_bytes(),
+        }
     } else {
         os_model::SlotPlugin { id: os_model::Id::NONE, name: name.into(), state: Vec::new() }
     }
@@ -1552,14 +1636,24 @@ pub fn store_sampler(st: &crate::settings_file::SettingsStore, ch: &mut os_model
         let amt_knob = |c: i32| c.clamp(-scale, scale) as f32 / scale as f32;
         let amt_units = |k: f32| (k * scale as f32).round() as i32;
         e.enabled = b(&id("on")).unwrap_or(e.enabled);
-        for (val, s) in [(&mut e.delay, "delay"), (&mut e.attack, "att"), (&mut e.hold, "hold"), (&mut e.decay, "dec"), (&mut e.release, "rel")] {
+        for (val, s) in [
+            (&mut e.delay, "delay"),
+            (&mut e.attack, "att"),
+            (&mut e.hold, "hold"),
+            (&mut e.decay, "dec"),
+            (&mut e.release, "rel"),
+        ] {
             *val = keep(*val, f(&id(s)), &time_knob, &field);
         }
-        for (val, s) in [(&mut e.lfo_delay, "lfo_delay"), (&mut e.lfo_attack, "lfo_att"), (&mut e.lfo_speed, "lfo_speed")] {
+        for (val, s) in
+            [(&mut e.lfo_delay, "lfo_delay"), (&mut e.lfo_attack, "lfo_att"), (&mut e.lfo_speed, "lfo_speed")]
+        {
             *val = keep(*val, f(&id(s)), &time_knob, &field);
         }
         e.sustain = keep(e.sustain, f(&id("sus")), &sus_knob, &units);
-        for (val, s) in [(&mut e.attack_tension, "att_t"), (&mut e.decay_tension, "dec_t"), (&mut e.release_tension, "rel_t")] {
+        for (val, s) in
+            [(&mut e.attack_tension, "att_t"), (&mut e.decay_tension, "dec_t"), (&mut e.release_tension, "rel_t")]
+        {
             *val = keep(*val, f(&id(s)), &unit_knob, &units);
         }
         for (val, s) in [(&mut e.amount, "amt"), (&mut e.lfo_amount, "lfo_amt")] {
@@ -1708,7 +1802,10 @@ fn loop_frame(k: f32, n: u64) -> i64 {
 /// Lemon Sampler's parameters for what a channel stores outside its sound settings: the root note page (root note,
 /// fine tune, main pitch, add to key, key zone), the start offset, the sampler flags' switches and the loop points
 /// (`frames` gives the sample's length; it is read only for loop points).
-fn channel_params(ch: &os_model::Channel, frames: impl FnOnce() -> Option<u64>) -> Vec<(&'static str, serde_json::Value)> {
+fn channel_params(
+    ch: &os_model::Channel,
+    frames: impl FnOnce() -> Option<u64>,
+) -> Vec<(&'static str, serde_json::Value)> {
     use lemon_sampler::params::KEY_MAX;
     use serde_json::json;
     let (m, s) = (&ch.misc, &ch.sound);
@@ -1723,13 +1820,18 @@ fn channel_params(ch: &os_model::Channel, frames: impl FnOnce() -> Option<u64>) 
     ];
     let flags = s.sampler_flags.unwrap_or(os_model::ChannelSound::DEFAULT_FLAGS);
     // "Use loop points" only when the file has the flags (`sample_params`).
-    out.extend(SAMPLER_FLAGS.iter().filter(|(_, id)| *id != "loop_use").map(|&(bit, id)| (id, json!({ "bool": flags & bit != 0 }))));
-    if s.loop_points.is_some() {
-        if let Some(n) = frames() {
-            let (ls, le) = loop_knobs(s.loop_points, n);
-            out.push(("loop_start", json!({ "f32": ls })));
-            out.push(("loop_end", json!({ "f32": le })));
-        }
+    out.extend(
+        SAMPLER_FLAGS
+            .iter()
+            .filter(|(_, id)| *id != "loop_use")
+            .map(|&(bit, id)| (id, json!({ "bool": flags & bit != 0 }))),
+    );
+    if s.loop_points.is_some()
+        && let Some(n) = frames()
+    {
+        let (ls, le) = loop_knobs(s.loop_points, n);
+        out.push(("loop_start", json!({ "f32": ls })));
+        out.push(("loop_end", json!({ "f32": le })));
     }
     out
 }
@@ -1915,8 +2017,8 @@ pub fn sample_path_of(blob: &[u8]) -> Option<String> {
     serde_json::from_str::<String>(field).ok()
 }
 
-/// Opens the bundled Lemon Sampler in a real plugin window, clicks through the strip and captures the window
-/// (`OS_SHOT_DIR=<dir> OS_CLAP=<Lemon Sampler.clap> cargo test -p os-session plugin_window_shots -- --ignored`).
+// Opens the bundled Lemon Sampler in a real plugin window, clicks through the strip and captures the window
+// (`OS_SHOT_DIR=<dir> OS_CLAP=<Lemon Sampler.clap> cargo test -p os-session plugin_window_shots -- --ignored`).
 
 #[cfg(test)]
 mod slot_tests {
@@ -2030,7 +2132,8 @@ mod slot_tests {
             }
             let t0 = Instant::now();
             while t0.elapsed() < Duration::from_secs(3) {
-                let g = if between { lock_between_blocks(&plugin, Some(&meter), STATE_WAIT) } else { plugin.lock().ok() };
+                let g =
+                    if between { lock_between_blocks(&plugin, Some(&meter), STATE_WAIT) } else { plugin.lock().ok() };
                 if let Some(_g) = g {
                     std::thread::sleep(Duration::from_millis(3));
                 }

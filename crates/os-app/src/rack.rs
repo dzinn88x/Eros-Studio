@@ -505,8 +505,7 @@ impl RackUi {
 
     /// Follow a channel renumbering (`m(old row) = new row`, `None` = removed).
     fn remap(&mut self, m: &dyn Fn(usize) -> Option<usize>) {
-        let set = |s: &BTreeSet<usize>| s.iter().filter_map(|&r| m(r)).collect::<BTreeSet<usize>>();
-        self.sel = set(&self.sel);
+        self.sel = self.sel.iter().filter_map(|&r| m(r)).collect::<BTreeSet<usize>>();
         self.soloed = self.soloed.and_then(m);
         self.pre_solo = None; // rows renumbered: unsolo turns everything on
         for l in &mut self.note_lock {
@@ -655,11 +654,10 @@ pub fn zip_rows(s: &mut State, rows: &BTreeSet<usize>) {
     crate::mixer::track_ids(s);
     let changes: Vec<(usize, bool)> = s.session.project.channels.iter().enumerate().filter(|(r, c)| c.rack.zipped != rows.contains(r)).map(|(r, _)| (r, rows.contains(&r))).collect();
     let commands: Vec<Command> = changes.into_iter().filter_map(|(r, on)| set_channel!(s, r, zipped: on)).collect();
-    if !commands.is_empty() {
-        if let Err(e) = crate::control_ui::run(s, commands) {
+    if !commands.is_empty()
+        && let Err(e) = crate::control_ui::run(s, commands) {
             s.message = Some(e);
         }
-    }
 }
 
 /// Delete filter group: the rack's group `g` goes, its channels to "Unsorted"; the filter shows All.
@@ -939,13 +937,12 @@ impl App {
             autosize(s);
             self.invalidate();
         }
-        if crate::prefs::check(&crate::prefs::SELECT_FIRST_CHANNEL) {
-            if let Some(r) = used.iter().position(|&u| u) {
+        if crate::prefs::check(&crate::prefs::SELECT_FIRST_CHANNEL)
+            && let Some(r) = used.iter().position(|&u| u) {
                 self.state.rack.select_only(r);
                 self.focus_channel(r);
                 self.invalidate();
             }
-        }
     }
 }
 
@@ -1319,11 +1316,10 @@ pub fn box_accept(s: &mut State, b: RBox, text: &str) {
         }
         // The range the dots drag gives.
         RBox::NameWidth => {
-            if let Ok(v) = text.trim_end_matches('%').trim().parse::<f32>() {
-                if v.is_finite() {
+            if let Ok(v) = text.trim_end_matches('%').trim().parse::<f32>()
+                && v.is_finite() {
                     relayout(s, |s| s.rack.name_pct = v.round().clamp(NAME_PCT_MIN as f32, NAME_PCT_MAX as f32) as u32);
                 }
-            }
         }
         _ => {}
     }
@@ -2374,7 +2370,7 @@ fn restretch_all(app: &mut App) -> Option<String> {
         app.damage_win(Win::Playlist);
     }
     for &r in &rows {
-        let sound = app.state.session.project.channels[r].sound.clone();
+        let sound = app.state.session.project.channels[r].sound;
         app.state.session.plugins.set_sampler_stretch(r, &sound);
     }
     app.state.session.dirty = true;
@@ -3117,12 +3113,12 @@ mod tests {
     fn options_burn_selected_loops() {
         let mut app = App::new(None);
         let burn = |app: &App| options_menu(&app.state, 0.0, 0.0).items.iter().find(|i| i.label == "Burn selected loops to pattern").map(|i| (i.enabled, i.cmd.clone())).unwrap();
-        assert_eq!(burn(&app).0, false);
+        assert!(!burn(&app).0);
         set_loop_mode(&mut app.state.session, true);
         put_loop(&mut app.state.session, 0, Some(3));
         put_loop(&mut app.state.session, 1, Some(5));
         app.state.rack.sel = BTreeSet::from([2]);
-        assert_eq!(burn(&app).0, false, "no selected channel loops");
+        assert!(!burn(&app).0, "no selected channel loops");
         app.state.rack.sel = BTreeSet::from([1, 2]);
         let (on, c) = burn(&app);
         assert!(on);
@@ -3169,7 +3165,7 @@ mod tests {
     #[test]
     fn live_options_tick_and_always_show_loop_boxes() {
         let mut app = App::new(None);
-        let find = |m: Popup, label: &str| m.items.iter().find(|i| i.label == label).map(|i| (i.enabled, i.mark.clone())).unwrap();
+        let find = |m: Popup, label: &str| m.items.iter().find(|i| i.label == label).map(|i| (i.enabled, i.mark)).unwrap();
         for label in [FOCUS_ON_PLAY, MUTE_REMOVED, COMPLETE_PREVIEW, PREVIEW_MUTE, AUTO_FILTER] {
             let tick = app.state.rack.opts.contains(label);
             assert_eq!(find(options_menu(&app.state, 0.0, 0.0), label), (true, Mark::Check(tick)), "{label}");
@@ -3228,7 +3224,7 @@ mod tests {
         let custom = |app: &App| {
             let m = options_menu(&app.state, 0.0, 0.0);
             let w = m.items.iter().find(|i| i.label == "Channel button width").unwrap();
-            w.children.iter().find(|i| i.label.starts_with("Custom")).map(|i| (i.label.to_string(), i.enabled, i.mark.clone())).unwrap()
+            w.children.iter().find(|i| i.label.starts_with("Custom")).map(|i| (i.label.to_string(), i.enabled, i.mark)).unwrap()
         };
         assert_eq!(custom(&app), ("Custom".to_string(), true, Mark::Radio(false)));
         let typed = |app: &mut App, text: &str| {
@@ -3256,7 +3252,7 @@ mod tests {
     #[test]
     fn advanced_looping_loop_points() {
         let mut app = App::new(None);
-        let item = |app: &App| loop_menu(&app.state, 0.0, 0.0).items.iter().find(|i| i.label == "Advanced looping").map(|i| (i.enabled, i.mark.clone())).unwrap();
+        let item = |app: &App| loop_menu(&app.state, 0.0, 0.0).items.iter().find(|i| i.label == "Advanced looping").map(|i| (i.enabled, i.mark)).unwrap();
         assert_eq!(item(&app), (true, Mark::Radio(false)));
         run(&mut app, RCmd::LoopType(2));
         assert_eq!(item(&app), (true, Mark::Radio(true)));

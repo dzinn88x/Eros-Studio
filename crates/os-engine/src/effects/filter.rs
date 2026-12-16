@@ -127,7 +127,7 @@ pub fn response(v: &[i32; PARAMS], hz: f64, rate: f64) -> f64 {
         let num = add(add(scale(u, f * f * gl), scale(d, f * gb)), scale(mul(d, d), gh));
         div(num, den)
     };
-    let mut h = section(f64::from(q));
+    let mut h = section(q);
     if v[X2] == 1 {
         h = mul(h, section(1.0));
     }

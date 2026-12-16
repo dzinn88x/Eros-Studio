@@ -764,7 +764,7 @@ fn text_enc(events: &[Event], version: Option<usize>) -> TextEnc {
 fn list_clip_len(data: &[u8]) -> Option<usize> {
     [CLIP_LEN, CLIP_LEN_25, CLIP_LEN_21, CLIP_LEN_20]
         .into_iter()
-        .find(|&n| !data.is_empty() && data.len() % n == 0 && data.chunks_exact(n).all(|r| r[4..6] == [0x00, 0x50]))
+        .find(|&n| !data.is_empty() && data.len().is_multiple_of(n) && data.chunks_exact(n).all(|r| r[4..6] == [0x00, 0x50]))
 }
 
 /// The clip record length of a file: the one its clip lists fit, else the one its version suggests (spec:
@@ -857,11 +857,10 @@ pub fn load(file: &FlpFile) -> Result<Project, ProjectError> {
     for (pos, loc) in l.channels.iter().enumerate() {
         let mut ch = load_channel(events, loc, enc);
         ch.rack.origin = Some(pos as u16);
-        if let Some(d) = loc.auto.and_then(|i| events[i].data()) {
-            if let Some(a) = decode_automation(ch.index, d) {
+        if let Some(d) = loc.auto.and_then(|i| events[i].data())
+            && let Some(a) = decode_automation(ch.index, d) {
                 p.automations.push(a);
             }
-        }
         p.channels.push(ch);
     }
     for &i in &l.links {
@@ -1202,11 +1201,10 @@ fn write_misc(block: &mut [Event], ch: &Channel, old: &ChannelMisc) -> Vec<Event
     }
     let find = |block: &[Event], id: u8| block.iter().position(|e| e.id == id);
     // The plugin's CPU switches, in its window record (a channel without one keeps the defaults).
-    if m.cpu != n.cpu {
-        if let Some(i) = find(block, id::PLUGIN_REC) {
+    if m.cpu != n.cpu
+        && let Some(i) = find(block, id::PLUGIN_REC) {
             patch_cpu(&mut block[i], m.cpu);
         }
-    }
     let ints = |v: &[i32]| v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>();
     // Level adjustments (229): pan offset, volume multiplier, -, mod X offset, mod Y offset.
     let adjust = |l: &[f32; 4]| {
@@ -1621,7 +1619,7 @@ pub fn clip_file_order(clips: &[Clip]) -> Vec<(usize, u32)> {
 fn encode_clips(clips: &[Clip], len: usize) -> Vec<u8> {
     let mut out = Vec::with_capacity(clips.len() * len);
     for (i, id) in clip_file_order(clips) {
-        let mut c = clips[i].clone();
+        let mut c = clips[i];
         c.set_id(id);
         let mut r = encode_clip(&c);
         if len < CLIP_LEN {
@@ -2483,13 +2481,12 @@ fn set_data(e: &mut Event, data: Vec<u8>) {
 }
 
 fn patch_bytes(e: &mut Event, offset: usize, bytes: &[u8]) {
-    if let Some(d) = e.data() {
-        if d.len() >= offset + bytes.len() && &d[offset..offset + bytes.len()] != bytes {
+    if let Some(d) = e.data()
+        && d.len() >= offset + bytes.len() && &d[offset..offset + bytes.len()] != bytes {
             let mut d = d.to_vec();
             d[offset..offset + bytes.len()].copy_from_slice(bytes);
             e.value = Value::var(d);
         }
-    }
 }
 
 /// Beats per bar or steps per beat as their one-byte event holds them (17, 18; spec: flp/engine-events.md).
@@ -2992,8 +2989,8 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
                 (None, None) => {}
             }
         }
-        if ch.color != old.color {
-            if let (Some(ci), Some(fi)) = (loc.color, loc.color_flag) {
+        if ch.color != old.color
+            && let (Some(ci), Some(fi)) = (loc.color, loc.color_flag) {
                 match ch.color {
                     Some(c) => {
                         set_int(&mut events[ci], bgr_from_rgb(clamp_channel_color(c), 0));
@@ -3002,12 +2999,10 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
                     None => set_int(&mut events[fi], 0),
                 }
             }
-        }
-        if ch.enabled != old.enabled {
-            if let Some(i) = loc.enabled {
+        if ch.enabled != old.enabled
+            && let Some(i) = loc.enabled {
                 set_int(&mut events[i], u32::from(ch.enabled));
             }
-        }
         if let Some(i) = loc.levels {
             if ch.pan != old.pan {
                 let v = ((ch.pan + 1.0) * 6400.0).round() as i32;
@@ -3021,11 +3016,10 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
                 patch_bytes(&mut events[i], 8, &ch.pitch_cents.to_le_bytes());
             }
         }
-        if ch.mixer_track != old.mixer_track {
-            if let Some(i) = loc.target {
+        if ch.mixer_track != old.mixer_track
+            && let Some(i) = loc.target {
                 set_int(&mut events[i], ch.mixer_track.into());
             }
-        }
         // Rack state (spec: flp/events/channels.md, events 15 / 32 / 145).
         if ch.rack.locked != old.rack.locked {
             match loc.locked {
@@ -3067,11 +3061,10 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
         // that had none goes after the colour flag (41), where FL keeps it.
         // A channel that changed type (a sampler turned into a plugin channel: Set up for MIDI export, Replace) has its
         // type event rewritten; a plugin name the block lacks goes right after it, where FL writes it.
-        if ch.kind != old.kind {
-            if let Some(i) = loc.kind {
+        if ch.kind != old.kind
+            && let Some(i) = loc.kind {
                 set_int(&mut events[i], channel_type_code(ch.kind).into());
             }
-        }
         if ch.kind == ChannelKind::Plugin && ch.plugin != old.plugin {
             match (loc.plugin_name, &ch.plugin, loc.kind) {
                 (Some(i), Some(n), _) => set_data(&mut events[i], encode_text(n, enc)),
@@ -3079,8 +3072,8 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
                 _ => {}
             }
         }
-        if ch.plugin_state != old.plugin_state {
-            if let Some(st) = &ch.plugin_state {
+        if ch.plugin_state != old.plugin_state
+            && let Some(st) = &ch.plugin_state {
                 match loc.state {
                     Some(i) => set_data(&mut events[i], st.clone()),
                     None if ch.kind == ChannelKind::Plugin => {
@@ -3090,7 +3083,6 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
                     None => {}
                 }
             }
-        }
     }
 
     // New channels go after the last channel block (spec: flp/events/channels.md; automation.md for type 5).
@@ -3133,13 +3125,11 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
     // Automation data of existing automation channels, and the links of every automation clip.
     for a in &project.automations {
         let old = current.automation(a.channel);
-        if let Some(pos) = current.channels.iter().position(|c| c.index == a.channel) {
-            if old != Some(a) {
-                if let Some(i) = l.channels[pos].auto {
+        if let Some(pos) = current.channels.iter().position(|c| c.index == a.channel)
+            && old != Some(a)
+                && let Some(i) = l.channels[pos].auto {
                     set_data(&mut events[i], encode_automation(a));
                 }
-            }
-        }
         // One link per target (spec: flp/events/automation.md "Event 227"): the clip's k-th link takes its k-th
         // target, targets beyond its links get new links after its last one (before the first channel block when it
         // has none), links beyond its targets go. Controller links are not among `l.links` and stay as they are.
@@ -3339,16 +3329,14 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
     // Playlist clips, time markers and tracks.
     for (old_arr, loc) in current.arrangements.iter().zip(&l.arrangements) {
         let Some(arr) = project.arrangements.iter().find(|a| a.number == old_arr.number) else { continue };
-        if arr.name != old_arr.name {
-            if let Some(i) = loc.name {
+        if arr.name != old_arr.name
+            && let Some(i) = loc.name {
                 set_data(&mut events[i], encode_text(arr.name.as_deref().unwrap_or("Arrangement"), enc));
             }
-        }
-        if arr.clips != old_arr.clips {
-            if let Some(i) = loc.clips {
+        if arr.clips != old_arr.clips
+            && let Some(i) = loc.clips {
                 set_data(&mut events[i], encode_clips(&arr.clips, clen));
             }
-        }
         if arr.markers != old_arr.markers {
             let Some(ci) = loc.clips else {
                 return Err(ProjectError::Structure("arrangement without a clip list".into()));
@@ -3472,11 +3460,10 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
         }
         // spec: flp/events/mixer.md "Slot sub-block": a plugin kept in its slot gets its new state (213).
         for ((new, prev), &at) in m.slots.iter().zip(&old.slots).zip(states).filter(|_| !rewritten) {
-            if let (Some(new), Some(prev), Some(i)) = (new, prev, at) {
-                if new.name == prev.name && new.state != prev.state {
+            if let (Some(new), Some(prev), Some(i)) = (new, prev, at)
+                && new.name == prev.name && new.state != prev.state {
                     set_data(&mut events[i], new.state.clone());
                 }
-            }
         }
         // Slot LED and mix level (spec: flp/events/plugins.md §5): kind 0x1F records ID 0 / 1 at the slot's location.
         if let Some(data) = params.as_mut() {
@@ -3494,8 +3481,8 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
         let latency = (m.latency_out, m.latency_in);
         let relatency = latency != (old.latency_out, old.latency_in);
         let switches = |m: &MixerTrack| (m.enabled, m.polarity, m.swap, m.slots_enabled, m.threaded, m.dock, m.separator, m.mute_lock, m.delay_output, m.adjust_recorded);
-        if relatency || switches(m) != switches(old) {
-            if let Some(i) = ml.flags {
+        if (relatency || switches(m) != switches(old))
+            && let Some(i) = ml.flags {
                 match (track_flags(events[i].data()), track_flags5(events[i].data())) {
                     (Some(b), Some(b5)) if !relatency => patch_bytes(&mut events[i], 4, &[with_flags(b, m, last), with_flags5(b5, m)]),
                     (Some(_), _) => {
@@ -3519,7 +3506,6 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
                     }
                 }
             }
-        }
         if m.name != old.name {
             match (ml.name, &m.name) {
                 (Some(i), Some(n)) => set_data(&mut events[i], encode_text(n, enc)),
@@ -3586,8 +3572,8 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
             }
         }
         // spec: flp/events/mixer.md "Kind 0x20, route level": records right after the source track's own records.
-        if m.send_levels != old.send_levels {
-            if let Some(data) = params.as_mut() {
+        if m.send_levels != old.send_levels
+            && let Some(data) = params.as_mut() {
                 let loc = mixer_location(record_track(m.index, project.mixer.len()), 0);
                 let mut recs: Vec<[u8; MIXER_REC_LEN]> = data.chunks_exact(MIXER_REC_LEN).map(|r| r.try_into().unwrap()).collect();
                 // Files with sends in the old form (kind 0x1F, id 64 + destination) keep that form.
@@ -3608,7 +3594,6 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
                 }
                 *data = recs.concat();
             }
-        }
         if let Some(data) = params.as_mut() {
             for (pid, new, prev, scale) in [
                 (MX_VOLUME, m.volume, old.volume, 16000.0),
@@ -3662,22 +3647,20 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
     // The header counts the channels (container.md).
     if project.channels.len() != current.channels.len() {
         for c in &mut file.chunks {
-            if let ChunkBody::Header(h) = &mut c.body {
-                if h.raw.len() >= 4 {
+            if let ChunkBody::Header(h) = &mut c.body
+                && h.raw.len() >= 4 {
                     h.raw[2..4].copy_from_slice(&(project.channels.len() as u16).to_le_bytes());
                 }
-            }
         }
     }
     // And holds the timebase (Settings > Project ▸ Timebase; spec: flp/engine-events.md "The project settings,
     // measured"): the tick counts written above are the model's, already at this PPQ.
     if project.ppq != current.ppq {
         for c in &mut file.chunks {
-            if let ChunkBody::Header(h) = &mut c.body {
-                if h.raw.len() >= 6 {
+            if let ChunkBody::Header(h) = &mut c.body
+                && h.raw.len() >= 6 {
                     h.raw[4..6].copy_from_slice(&project.ppq.max(1).to_le_bytes());
                 }
-            }
         }
     }
     Ok(())
@@ -3901,11 +3884,10 @@ fn restructure(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError
     }
     // The header counts the channels (container.md).
     for c in &mut file.chunks {
-        if let ChunkBody::Header(h) = &mut c.body {
-            if h.raw.len() >= 4 {
+        if let ChunkBody::Header(h) = &mut c.body
+            && h.raw.len() >= 4 {
                 h.raw[2..4].copy_from_slice(&(project.channels.len() as u16).to_le_bytes());
             }
-        }
     }
     Ok(())
 }
@@ -4914,7 +4896,7 @@ mod tests {
         for (ch, want) in back.channels.iter().zip(&again.channels).skip(1) {
             assert_eq!(ch.misc, want.misc, "{:?}", ch.kind);
         }
-        let d = events_of(&file).unwrap().iter().filter(|e| e.id == id::CH_POLY).last().unwrap().data().unwrap().to_vec();
+        let d = events_of(&file).unwrap().iter().rfind(|e| e.id == id::CH_POLY).unwrap().data().unwrap().to_vec();
         assert_eq!(d[8], 0x10 | 2);
     }
 
@@ -5935,7 +5917,7 @@ mod tests {
             ev[start..start + 9].iter().map(|e| e.id).collect()
         };
         assert_eq!(ids, [64, 21, 201, 212, 203, 155, 128, 41, 213]);
-        let rec = events_of(&file).unwrap().iter().filter(|e| e.id == id::PLUGIN_REC).last().unwrap().data().unwrap().to_vec();
+        let rec = events_of(&file).unwrap().iter().rfind(|e| e.id == id::PLUGIN_REC).unwrap().data().unwrap().to_vec();
         assert_eq!((rec.len(), rec[8], rec[16]), (52, 2, 0x50));
         let back = load(&file).unwrap();
         assert_eq!(back.channels[2].plugin, ch.plugin);
@@ -6416,7 +6398,7 @@ mod tests {
         let a = Clip::new(384, 288, 2, ClipSource::Pattern(1));
         let b = Clip::new(768, 96, 0, ClipSource::Pattern(2));
         for len in [CLIP_LEN_21, CLIP_LEN_20] {
-            let d = encode_clips(&[a.clone(), b.clone()], len);
+            let d = encode_clips(&[a, b], len);
             assert_eq!(d.len(), 2 * len);
             assert_eq!(list_clip_len(&d), Some(len));
             let back = decode_clips(&d, len);
@@ -6998,7 +6980,7 @@ mod tests {
         assert_eq!(of(id::MARKER_FLAG)[n - 2..], [1, 0]);
         assert_eq!(of(id::MARKER_SCALE_INDEX)[n - 2..], [0xFFFF_FFFF, 15]);
         let pos: Vec<u32> = ev.iter().filter(|e| e.id == id::MARKER_POS).map(int).collect();
-        assert!(pos.contains(&(u32::from(TimeMarker::PUNCH_OUT) << 24 | 96 * 9)), "{pos:x?}");
+        assert!(pos.contains(&((u32::from(TimeMarker::PUNCH_OUT) << 24) | (96 * 9))), "{pos:x?}");
 
         // A changed action rewrites every group; the key marker keeps its scale.
         let mut edited = back.clone();

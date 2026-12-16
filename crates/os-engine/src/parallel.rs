@@ -112,7 +112,7 @@ pub fn global() -> Option<Arc<Pool>> {
 /// guess at hyper-threading).
 pub fn default_workers(physical: Option<usize>) -> usize {
     let logical = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let cores = physical.unwrap_or(if logical > 4 && logical % 2 == 0 { logical / 2 } else { logical });
+    let cores = physical.unwrap_or(if logical > 4 && logical.is_multiple_of(2) { logical / 2 } else { logical });
     (cores.clamp(1, logical) / 2).max(1)
 }
 
@@ -346,11 +346,10 @@ impl Pool {
         unsafe { *sh.batch.get() = batch };
         sh.generation.fetch_add(1, Ordering::SeqCst);
         for s in sh.sleepers.iter() {
-            if s.asleep.load(Ordering::SeqCst) {
-                if let Some(t) = s.thread.get() {
+            if s.asleep.load(Ordering::SeqCst)
+                && let Some(t) = s.thread.get() {
                     t.unpark();
                 }
-            }
         }
         work(sh, graph, batch, 0);
         sh.generation.fetch_add(1, Ordering::SeqCst);
@@ -436,11 +435,10 @@ fn work(sh: &Shared, graph: &Graph, batch: Batch, lane: usize) {
 /// Runs job `j`, then queues its successors that were waiting for it alone.
 fn run_job(sh: &Shared, graph: &Graph, batch: Batch, j: usize, lane: usize) {
     // SAFETY: the job function and its context live until the run is over (`Pool::run` waits for every job).
-    if let Err(p) = catch_unwind(AssertUnwindSafe(|| unsafe { (batch.call)(batch.ctx, j, lane) })) {
-        if let Ok(mut slot) = sh.panic.lock() {
+    if let Err(p) = catch_unwind(AssertUnwindSafe(|| unsafe { (batch.call)(batch.ctx, j, lane) }))
+        && let Ok(mut slot) = sh.panic.lock() {
             slot.get_or_insert(p);
         }
-    }
     for &s in graph.successors(j) {
         if graph.pending[s as usize].fetch_sub(1, Ordering::AcqRel) == 1 {
             graph.push(s as usize);
@@ -465,7 +463,7 @@ fn worker(sh: &Shared, w: usize) {
                 break g;
             }
             spins += 1;
-            if spins % 64 != 0 || started.elapsed() < sh.spin {
+            if !spins.is_multiple_of(64) || started.elapsed() < sh.spin {
                 std::hint::spin_loop();
                 continue;
             }

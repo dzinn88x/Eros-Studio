@@ -247,14 +247,13 @@ pub fn band_limited(table: &Table, hz: f32, rate: u32, smooth: bool, live: bool)
     // a unison's voices share their limits, and a table costs milliseconds.
     let key = (lo, hi, smooth);
     let mut kept = table.limited.lock().ok();
-    if let Some(list) = kept.as_mut() {
-        if let Some(i) = list.iter().position(|k| k.0 == key) {
+    if let Some(list) = kept.as_mut()
+        && let Some(i) = list.iter().position(|k| k.0 == key) {
             let hit = list.remove(i);
             let t = hit.1.clone();
             list.insert(0, hit);
             return Some(t);
         }
-    }
     let q = s(-1.0 / (hi as f64 - lo as f64 + 1.0));
     let mut spec = table.spectrum.clone();
     let mut weights = vec![0f32; spec.len()];

@@ -1062,12 +1062,11 @@ pub fn pump() {
             }
             continue;
         }
-        if let Event::Expose(x) = &e {
-            if x.window == conn.owner.get() {
+        if let Event::Expose(x) = &e
+            && x.window == conn.owner.get() {
                 expose();
                 continue;
             }
-        }
         if lift_event(&conn, &e) {
             continue;
         }

@@ -12,7 +12,6 @@
 
 use std::path::{Path, PathBuf};
 
-use os_model::DataFolder;
 use crate::keys::{Key, NamedKey};
 
 use crate::app::{App, State};
@@ -421,6 +420,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use os_model::DataFolder;
     use crate::app::Action;
     use crate::dialog::DHit;
 

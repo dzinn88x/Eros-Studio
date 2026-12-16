@@ -17,7 +17,7 @@
 
 use os_ui::Rect;
 
-use crate::app::{App, State, Win, WinState};
+use crate::app::{App, State, WinState};
 use crate::playlist::{Cmd, PItem};
 use crate::views;
 
@@ -149,6 +149,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::Win;
 
     /// Desktop (alternate) floats the three windows over the workspace without overlap; Save custom layout enables
     /// Custom, which brings that layout back; Realign restores the new-install layout.

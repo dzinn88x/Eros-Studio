@@ -300,7 +300,7 @@ mod tests {
     }
 
     /// 240 ticks at 130 BPM and PPQ 96 (the spec's measured crossfade).
-    const XF: f32 = 1153.846_2;
+    const XF: f32 = 1_153.846_2;
 
     #[test]
     fn two_overlapping_clips_crossfade() {

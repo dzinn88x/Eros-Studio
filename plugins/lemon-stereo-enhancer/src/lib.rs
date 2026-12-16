@@ -6,7 +6,6 @@
 //! `lemon_small_fx::stereo_enhancer` (shared with the other small effects); this crate gives it its own module file.
 //!
 // spec: plugins/lemon-stereo-enhancer.md, plugins/fruity-stereo-enhancer.md
-#![allow(semicolon_in_expressions_from_non_local_macros)]
 
 #[cfg(not(feature = "linked"))]
 use nih_plug::prelude::*;

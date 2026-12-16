@@ -98,11 +98,10 @@ fn log_once(entry: String) {
     if trace_enabled() {
         eprintln!("[host] {entry}");
     }
-    if let Ok(mut l) = CALL_LOG.lock() {
-        if !l.contains(&entry) {
+    if let Ok(mut l) = CALL_LOG.lock()
+        && !l.contains(&entry) {
             l.push(entry);
         }
-    }
 }
 
 fn ctx<'a>(this: *mut HostObject) -> Option<&'a mut HostContext> {
@@ -196,18 +195,17 @@ impl Drop for HostObject {
 // Implemented methods
 
 unsafe extern "system" fn dispatcher(this: *mut HostObject, _sender: IntPtr, id: IntPtr, index: IntPtr, value: IntPtr) -> IntPtr {
-    if let Some(hook) = dispatch_hook() {
-        if let Some(r) = hook(id, index, value) {
+    if let Some(hook) = dispatch_hook()
+        && let Some(r) = hook(id, index, value) {
             return r;
         }
-    }
     match id {
         // GetProgPath / GetProjDataPath: data path
         29 | 47 => ctx(this).map_or(0, |c| c.prog_path.as_ptr() as IntPtr),
         // LocateDataFile / PackDataFile: give the name back unchanged
         14 | 28 => value,
         // GetMixingTime / GetPlaybackTime / GetSelTime: zero time (no selection)
-        36 | 37 | 38 => {
+        36..=38 => {
             if let Some(t) = (value as *mut [f64; 2]).as_mut() {
                 *t = [0.0, 0.0];
             }
@@ -256,11 +254,10 @@ unsafe extern "system" fn voice_release(this: *mut HostObject, sender: IntPtr) {
     if trace_enabled() {
         eprintln!("[host] Voice_Release tag {sender}");
     }
-    if let Some(mut b) = book(this) {
-        if !b.release.contains(&sender) {
+    if let Some(mut b) = book(this)
+        && !b.release.contains(&sender) {
             b.release.push(sender);
         }
-    }
 }
 
 unsafe extern "system" fn voice_kill(this: *mut HostObject, sender: IntPtr, kill_handle: i32) {
@@ -269,11 +266,10 @@ unsafe extern "system" fn voice_kill(this: *mut HostObject, sender: IntPtr, kill
     }
     // KillHandle is a 32-bit boolean from some plugins (1 or -1) and a byte from others: only its low byte counts.
     let free = kill_handle & 0xFF != 0;
-    if let Some(mut b) = book(this) {
-        if !b.kill.iter().any(|k| k.0 == sender) {
+    if let Some(mut b) = book(this)
+        && !b.kill.iter().any(|k| k.0 == sender) {
             b.kill.push((sender, free));
         }
-    }
 }
 
 /// Voice_ProcessEvent (public SDK ids): 1 GetLength, 2 GetColor, 3 GetVelocity, 4 GetRelVelocity, 5 GetRelTime (floats

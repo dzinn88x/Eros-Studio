@@ -71,7 +71,7 @@ pub fn url(base: &str, channel: &str) -> Result<String, String> {
 /// The manifest in `body`, once its minisign signature `sig` checks out against the public key `key` (base64, the last
 /// line of a `minisign.pub`), and it is for `channel`.
 pub fn verified(body: &[u8], sig: &str, key: &str, channel: &str) -> Result<Manifest, String> {
-    let key = key.lines().map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("");
+    let key = key.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("");
     let pk = minisign_verify::PublicKey::from_base64(key).map_err(|e| format!("update key: {e}"))?;
     let sig = minisign_verify::Signature::decode(sig).map_err(|e| format!("manifest signature: {e}"))?;
     pk.verify(body, &sig, false).map_err(|e| format!("manifest signature does not match: {e}"))?;

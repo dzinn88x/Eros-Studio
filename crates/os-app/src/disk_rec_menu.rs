@@ -28,7 +28,7 @@ pub fn items(s: &State) -> Vec<PItem> {
         PItem::head("Options"),
     ];
     let check = |c: &Check, cmd| PItem::new(c.label, mx(cmd)).mark(Mark::Check(prefs::check(c)));
-    v.push(check(&CHECKS[0], MCmd::RecCheck(0)));
+    v.push(check(CHECKS[0], MCmd::RecCheck(0)));
     v.push(check(&prefs::AUTO_AUDIO_CLIPS, MCmd::AutoClips));
     for (i, c) in CHECKS.iter().enumerate().skip(1) {
         v.push(check(c, MCmd::RecCheck(i as u8)));

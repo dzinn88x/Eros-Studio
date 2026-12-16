@@ -280,8 +280,8 @@ impl FilterRun {
             }
         }
         // 3. Wave shaper.
-        if shaper_on {
-            if let Some(sh) = shaper {
+        if shaper_on
+            && let Some(sh) = shaper {
                 let m = (inp.shaper_mix * (self.header[8] as f32 * (1.0 / 128.0))).clamp(0.0, 1.0);
                 if self.first {
                     self.shaper_mix.value = m;
@@ -302,7 +302,6 @@ impl FilterRun {
                     }
                 }
             }
-        }
         self.first = false;
     }
 

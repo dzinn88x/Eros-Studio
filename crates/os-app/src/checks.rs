@@ -205,7 +205,7 @@ fn report(rec: &Recording, presses: &[Press], fixed: usize) -> String {
     // The plugins that took the most time in block `b`'s interval (what the feeder rendered for it).
     let top = |b: usize, k: usize| {
         let mut v: Vec<(u64, &str)> = (fixed..rec.probes.len()).map(|p| (rec.moved(b, p), rec.probes[p].as_str())).filter(|(ns, _)| *ns > 0).collect();
-        v.sort_by(|a, b| b.0.cmp(&a.0));
+        v.sort_by_key(|e| std::cmp::Reverse(e.0));
         v.truncate(k);
         v.iter().map(|(ns, name)| format!("{name} {:.2} ms", *ns as f64 * 1e-6)).collect::<Vec<_>>().join(", ")
     };

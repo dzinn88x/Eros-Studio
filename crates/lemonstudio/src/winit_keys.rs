@@ -210,6 +210,7 @@ pub fn code(c: w::KeyCode) -> KeyCode {
 }
 
 /// A physical key.
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 pub fn physical(k: w::PhysicalKey) -> KeyCode {
     match k {
         w::PhysicalKey::Code(c) => code(c),
@@ -419,6 +420,7 @@ pub fn to_winit(c: KeyCode) -> Option<w::KeyCode> {
 }
 
 /// The key with this scancode (the plugin frames' keys).
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 pub fn scancode(s: u32) -> KeyCode {
     use winit::platform::scancode::PhysicalKeyExtScancode;
     physical(w::PhysicalKey::from_scancode(s))

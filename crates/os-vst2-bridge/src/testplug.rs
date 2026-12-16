@@ -36,6 +36,9 @@ fn write(ptr: *mut c_void, s: &str) {
 }
 
 /// The entry point.
+///
+/// # Safety
+/// `callback` must be a valid host callback; the returned effect is owned by the caller.
 pub unsafe extern "C" fn main(callback: HostCallback) -> *mut Effect {
     // A plugin asks the host's version while it starts, before it has an effect.
     unsafe { callback(std::ptr::null_mut(), host_op::VERSION, 0, 0, std::ptr::null_mut(), 0.0) };

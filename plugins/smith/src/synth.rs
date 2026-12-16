@@ -286,7 +286,7 @@ fn line_table(c: &Curve, natural: bool) -> Vec<f32> {
     let last = c.points.len() - 1;
     let level = |i: usize| c.level(i, 0.0, 0.0, true) as f32;
     // The segment ending on point `i`, from `start` to `end`.
-    let (mut i, mut start, mut end) = (0usize, 0.0f32, c.points[0].dist as f32);
+    let (mut i, mut start, mut end) = (0usize, 0.0f32, c.points[0].dist);
     let mut t = Vec::with_capacity(LINE_END + 1);
     t.push(level(0));
     for k in 1..=LINE_END {
@@ -296,7 +296,7 @@ fn line_table(c: &Curve, natural: bool) -> Vec<f32> {
         while i < last && end <= x as f32 {
             i += 1;
             start = end;
-            end += c.points[i].dist as f32;
+            end += c.points[i].dist;
         }
         t.push(if i == 0 || end <= x as f32 {
             level(i)
@@ -333,9 +333,7 @@ fn fx_state(st: &State) -> cs::State {
     let mut f = cs::State::default();
     let i = &st.ints;
     f.switches[1] = 0;
-    for k in 0..7 {
-        f.s[16 + k] = i[CHORUS + k];
-    }
+    f.s[16..23].copy_from_slice(&i[CHORUS..CHORUS + 7]);
     // Smith's chorus crossfades: its volume sets the wet path by the law the dry path reads backwards. Below 0 the wet
     // path flips and the crossfade is that of the same volume above 0.
     let volume = f64::from(i[CHORUS + 6]) / 128.0;
@@ -740,7 +738,7 @@ impl Note {
         let pre_floor = PRE_FLOOR * pre;
 
         // Where each line reads the maps.
-        let shift = f64::from(value(A_SHIFT)) * (lines_n + 1) as f64;
+        let shift = value(A_SHIFT) * (lines_n + 1) as f64;
 
         let [comb_forced, comb_impulse, comb_decay, _] = st.combs;
         let forced_flat = st.finals[M_FORCED].points.iter().all(|p| p.level == 0.0);
@@ -837,8 +835,8 @@ impl Note {
 
         // The live articulators.
         let mut arts: Vec<ArtRun> = (0..=A_U_PITCH).map(|i| ArtRun::new(ctx, &patch, i, kmap, vel)).collect();
-        if st.porta && st.arts[A_PITCH].env.enabled && st.arts[A_PITCH].env.decay >= 0 {
-            if let Some(prev) = previous {
+        if st.porta && st.arts[A_PITCH].env.enabled && st.arts[A_PITCH].env.decay >= 0
+            && let Some(prev) = previous {
                 let mut d = f64::from(prev) - f64::from(n.levels.pitch);
                 match st.porta_limit {
                     1 => {
@@ -859,7 +857,6 @@ impl Note {
                 }
                 run.env.reset(c, (d / 1200.0) as f32);
             }
-        }
 
         // The first table.
         let len = table_len(top, quality);
@@ -2287,7 +2284,7 @@ mod tests {
     #[test]
     fn a_note_starts_where_ogun_starts_it() {
         let mut spare = Spare::default();
-        assert_eq!(start_place(9, 255, |_| 1.0, &mut spare), 938 as f64 / 1024.0);
+        assert_eq!(start_place(9, 255, |_| 1.0, &mut spare), 938_f64 / 1024.0);
         for (seed, want) in [(7, 37), (1000, 486), (8506, 993)] {
             let mut g = Vec::new();
             pattern(seed_word(seed), 255, &mut g);

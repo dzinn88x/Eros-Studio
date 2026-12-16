@@ -1134,13 +1134,12 @@ impl State {
             }
             if self.misc_ui.drag.is_some() {
                 let ay = self.area_y();
-                if let Some((m, v)) = crate::misc_page::drag_value(&self.misc_ui, x - BORDER, y - ay, fine) {
-                    if self.info.misc.is_some_and(|vals| vals.get(m) != v) {
+                if let Some((m, v)) = crate::misc_page::drag_value(&self.misc_ui, x - BORDER, y - ay, fine)
+                    && self.info.misc.is_some_and(|vals| vals.get(m) != v) {
                         misc_set(self, m, v);
                         os_clap::wake();
                         return Reply::Repaint;
                     }
-                }
                 return Reply::None;
             }
             if let Some(old) = self.misc_ui.held {
@@ -1228,11 +1227,10 @@ impl State {
     /// The wheel turned `notches` (up positive) over (x, y).
     pub fn wheel(&mut self, x: f32, y: f32, notches: f32) -> Reply {
         let part = part_at(self, x, y);
-        if part.is_none() {
-            if let Some(r) = self.misc_wheel(x, y, notches) {
+        if part.is_none()
+            && let Some(r) = self.misc_wheel(x, y, notches) {
                 return r;
             }
-        }
         if matches!(part, Some(Part::Presets | Part::PresetPrev | Part::PresetNext)) && notches != 0.0 {
             // Wheel down = next preset.
             self.events.push(FrameEvent::PresetStep(if notches < 0.0 { 1 } else { -1 }));
@@ -1650,7 +1648,7 @@ mod tests {
             let mut st = state(true, "Bus 1");
             st.editor = editor;
             st.resize_min = Some((200.0, 100.0));
-            let at = |st: &State, i: usize| (tab_rect(i).cx(), tab_rect(i).cy());
+            let at = |_st: &State, i: usize| (tab_rect(i).cx(), tab_rect(i).cy());
             let (x, y) = at(&st, st.pages.len());
             assert_eq!(st.left_down(x, y, false, &screen), Reply::Relayout);
             assert_eq!(st.size(), (PAGE_W + 2.0 * BORDER, st.area_y() + PAGE_H + BORDER));

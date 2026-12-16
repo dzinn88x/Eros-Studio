@@ -10,8 +10,6 @@ use os_theme::{FlTheme, Palette};
 #[allow(unused_imports)]
 use crate::clip_colors::*;
 
-/// The face the Classic rack draws for stored colour `c` in its default palette.
-
 /// The rule of the applied `.flstheme` `fl`.
 pub fn of(fl: &FlTheme) -> ClipColors {
     ClipColors { note_colors: fl.override_clips, list: fl.note_colors.iter().map(|c| Rgb::new(c.r, c.g, c.b)).collect() }

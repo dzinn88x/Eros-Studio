@@ -55,7 +55,15 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Config {
-        Config { sync: Vec::new(), ports: Vec::new(), kind: SyncKind::Clock, offset_ms: 0, ports_off: Vec::new(), ppq: 96, tempo: 120.0 }
+        Config {
+            sync: Vec::new(),
+            ports: Vec::new(),
+            kind: SyncKind::Clock,
+            offset_ms: 0,
+            ports_off: Vec::new(),
+            ppq: 96,
+            tempo: 120.0,
+        }
     }
 }
 
@@ -253,15 +261,15 @@ fn run(rx: Receiver<Cmd>, watch: Watch) {
         }
         (was, generation) = (state, g);
         // A change of tempo: the line goes on from where it is.
-        if let Some(r) = running.as_mut() {
-            if (r.line.tempo - tempo).abs() > 1e-6 {
-                let tick = r.line.tick_now(now);
-                if let SyncKind::Mtc(..) = cfg.kind {
-                    r.secs += now.saturating_duration_since(r.line.at).as_secs_f64();
-                    r.next = 0;
-                }
-                r.line = Line { at: now, tick, tempo, ppq };
+        if let Some(r) = running.as_mut()
+            && (r.line.tempo - tempo).abs() > 1e-6
+        {
+            let tick = r.line.tick_now(now);
+            if let SyncKind::Mtc(..) = cfg.kind {
+                r.secs += now.saturating_duration_since(r.line.at).as_secs_f64();
+                r.next = 0;
             }
+            r.line = Line { at: now, tick, tempo, ppq };
         }
         if let Some(r) = running.as_mut() {
             match cfg.kind {
@@ -274,7 +282,9 @@ fn run(rx: Receiver<Cmd>, watch: Watch) {
                 }
                 SyncKind::Mtc(fps, code) => {
                     let quarter = 1.0 / (fps * 4.0);
-                    while later(r.line.at + Duration::from_secs_f64(r.next as f64 * quarter)) <= now + Duration::from_millis(1) {
+                    while later(r.line.at + Duration::from_secs_f64(r.next as f64 * quarter))
+                        <= now + Duration::from_millis(1)
+                    {
                         let at = later(r.line.at + Duration::from_secs_f64(r.next as f64 * quarter));
                         // The 8 pieces carry the time at the first piece's frame.
                         let secs = r.secs + (r.next - u64::from(r.piece)) as f64 * quarter;

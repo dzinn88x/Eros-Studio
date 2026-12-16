@@ -197,11 +197,10 @@ pub fn paint(c: &mut Canvas, t: &Palette, items: &[MenuItem], l: &MenuLayout, st
         if matches!(items[i], MenuItem::Column) {
             continue;
         }
-        if let Some(px) = last_x {
-            if row.x > px {
+        if let Some(px) = last_x
+            && row.x > px {
                 c.fill_rect(Rect::new(ox + row.x - 1.0, oy + m.border, 1.0, l.h - 2.0 * m.border), head);
             }
-        }
         last_x = Some(row.x);
     }
     let lit = hover.or(current);

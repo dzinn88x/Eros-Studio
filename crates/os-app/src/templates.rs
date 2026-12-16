@@ -183,14 +183,13 @@ impl App {
         if choice == 0 {
             return;
         }
-        if choice == 2 {
-            if let Some(p) = last_project().filter(|p| p.is_file()) {
+        if choice == 2
+            && let Some(p) = last_project().filter(|p| p.is_file()) {
                 self.open(p.clone());
                 if self.state.session.path.as_deref() == Some(p.as_path()) {
                     return;
                 }
             }
-        }
         self.new_from_template();
     }
 }

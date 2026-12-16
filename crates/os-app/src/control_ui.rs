@@ -33,11 +33,10 @@ pub fn edit<R>(s: &mut State, name: &'static str, region: command::Region, f: im
     crate::history::settle(&mut s.session);
     let before = command::Taken::of(&s.session, region);
     let r = f(s);
-    if let Some(before) = before {
-        if command::Taken::of(&s.session, region).as_ref() != Some(&before) {
+    if let Some(before) = before
+        && command::Taken::of(&s.session, region).as_ref() != Some(&before) {
             record_edit(&mut s.session, name, before);
         }
-    }
     r
 }
 
@@ -121,11 +120,10 @@ pub fn edit_app<R>(app: &mut crate::app::App, name: &'static str, region: comman
     let before = command::Taken::of(&app.state.session, region);
     let r = f(app);
     let s = &mut app.state;
-    if let Some(before) = before {
-        if command::Taken::of(&s.session, region).as_ref() != Some(&before) {
+    if let Some(before) = before
+        && command::Taken::of(&s.session, region).as_ref() != Some(&before) {
             record_edit(&mut s.session, name, before);
         }
-    }
     r
 }
 

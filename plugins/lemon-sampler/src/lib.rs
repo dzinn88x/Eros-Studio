@@ -5,7 +5,6 @@
 //! Lemon Sampler: Lemon Studio's sampler instrument as a VST3 / CLAP plugin (nih-plug).
 //!
 // spec: plugins/lemon-sampler.md, plugins/plugin-formats.md
-#![allow(semicolon_in_expressions_from_non_local_macros)]
 
 pub mod dsp;
 #[cfg(feature = "editor")]
@@ -460,11 +459,10 @@ impl Shared {
         if let Some((l, lp)) = stream {
             let start = (dk.start_offset() * l.frames as f64).floor() as usize;
             let mut points = vec![0, start];
-            if let (true, Some((a, b))) = (dk.loop_on, lp) {
-                if b > a {
+            if let (true, Some((a, b))) = (dk.loop_on, lp)
+                && b > a {
                     points.push(a);
                 }
-            }
             let points = stream::points(&points, l.frames);
             let old = now.as_ref().and_then(|n| n.2.clone());
             if old.as_ref().is_some_and(|d| d.named() == points.as_slice() && !missed) && now.as_ref().is_some_and(|n| n.3 == lp) {
@@ -588,11 +586,10 @@ impl Shared {
         drop(played);
         std::thread::spawn(move || {
             let made = stream::Summary::read(Path::new(&path), &layout).map(Arc::new);
-            if let Ok(mut slot) = me.summary.lock() {
-                if slot.version == version {
+            if let Ok(mut slot) = me.summary.lock()
+                && slot.version == version {
                     slot.summary = made;
                 }
-            }
             me.processed_version.fetch_add(1, Ordering::AcqRel);
         });
         None
@@ -727,14 +724,12 @@ impl LemonSampler {
         if self.engine.disk().is_some_and(|d| d.news()) {
             ctx.execute_background(Task::Precompute);
         }
-        if let Ok(p) = self.shared.processed.try_lock() {
-            if let Some(p) = p.as_ref() {
-                if self.current != Some(p.serial) {
+        if let Ok(p) = self.shared.processed.try_lock()
+            && let Some(p) = p.as_ref()
+                && self.current != Some(p.serial) {
                     self.current = Some(p.serial);
                     take(&mut self.engine, p);
                 }
-            }
-        }
     }
 
     /// One note event (between the block's renders): `blk` follows a pitch bend.

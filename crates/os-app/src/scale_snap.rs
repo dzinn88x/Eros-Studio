@@ -105,7 +105,7 @@ pub fn typed(s: &crate::app::State, key: i32) -> i32 {
     if !s.piano.scale_snap.midi_typing {
         return key;
     }
-    snap_key_in(key, keys_at(s, s.session.pat_pos as u32), true, 0, 127)
+    snap_key_in(key, keys_at(s, s.session.pat_pos), true, 0, 127)
 }
 
 thread_local! {
@@ -125,7 +125,7 @@ pub fn devices(s: &crate::app::State, evs: &mut [crate::midi_in::Ev]) {
                 Msg::On { ch, key, .. } => {
                     held.retain(|h| !(h.0 == e.dev && h.1 == *ch && h.2 == *key));
                     if on {
-                        let to = snap_key_in(i32::from(*key), keys_at(s, s.session.pat_pos as u32), true, 0, 127).clamp(0, 127) as u8;
+                        let to = snap_key_in(i32::from(*key), keys_at(s, s.session.pat_pos), true, 0, 127).clamp(0, 127) as u8;
                         if to != *key {
                             held.push((e.dev.clone(), *ch, *key, to));
                             *key = to;

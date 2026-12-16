@@ -340,8 +340,8 @@ impl Voice {
                         env.rescale(&art.env);
                     }
                     // Portamento: the operators' pitch envelopes start with the interval as their offset.
-                    if m < OPERATORS && a == OP_PITCH && st.switch(4) != 0 && art.env.decay >= 0 && module.header[2] != 0 {
-                        if let Some(prev) = note.previous {
+                    if m < OPERATORS && a == OP_PITCH && st.switch(4) != 0 && art.env.decay >= 0 && module.header[2] != 0
+                        && let Some(prev) = note.previous {
                             let mut d = f64::from(prev) - f64::from(note.levels.pitch);
                             match st.switch(7) {
                                 1 => {
@@ -360,7 +360,6 @@ impl Voice {
                             }
                             env.reset(&art.env, s(d * f64::from(s(1.0 / 2400.0))));
                         }
-                    }
                     if opts & 2 != 0 && art.env.decay >= 0 {
                         let dt = (art.env.time_to(art.env.decay as usize) * f64::from(env.scales[0]) * f64::from(vel)) / env.step;
                         env.advance(&art.env, dt);
@@ -587,7 +586,7 @@ impl Voice {
             let host = if k == 0 { self.levels.mod_x } else { self.levels.mod_y };
             let knob = ctx.knobs[k] as f32;
             if st.s32(0) {
-                let blk = ((big_b * 8) as f64 / ((8.0 * f64::from(ctx.rate) / 44100.0) * 96.0)) as f64;
+                let blk = (big_b * 8) as f64 / ((8.0 * f64::from(ctx.rate) / 44100.0) * 96.0);
                 let c = s((0.01f64.ln() * blk / 96.0).exp());
                 self.mod_m[k] = knob + (self.mod_m[k] - knob) * c;
             } else {
@@ -687,18 +686,17 @@ impl Voice {
             }
             let mut inc = s(r.freq * f64::from(r.factor));
             if global && o > 0 {
-                inc = inc * f1;
+                inc *= f1;
             }
             r.inc_cycles = inc;
             r.inc = s(f64::from(s(f64::from(inc) + f64::from(r.dphase))) * nn).min((N / 2) as f32);
             if !r.started {
                 r.started = true;
                 let op = &st.modules[o].op;
-                if op.flags[BAND_LIMIT] != 0 && op.flags[PLUCKED] == 0 {
-                    if let Some(t) = &p.tables[o] {
+                if op.flags[BAND_LIMIT] != 0 && op.flags[PLUCKED] == 0
+                    && let Some(t) = &p.tables[o] {
                         r.table = wave::band_limited(t, s(f64::from(inc) * f64::from(ctx.rate)), ctx.rate, st.switch(2) != 0, !ctx.offline);
                     }
-                }
                 r.phase *= nn;
             }
             let c = if r.per_sample { 64.0 } else { 1.0 };
@@ -753,7 +751,7 @@ impl Voice {
                         let dpt = r.depth;
                         y *= (1.0 + f64::from(r.ring)) - f64::from(dpt);
                         r.ring = dpt;
-                        r.depth = r.depth + r.depth_step;
+                        r.depth += r.depth_step;
                         (y, dpt)
                     };
                     let _ = depth_before;
@@ -848,7 +846,7 @@ impl Voice {
                     c += inc;
                 }
                 r.smooth_y = y;
-                r.smooth_c = r.smooth_c + inc * m as f32;
+                r.smooth_c += inc * m as f32;
                 r.smooth_done += m;
             }
         }

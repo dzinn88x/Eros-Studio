@@ -76,11 +76,7 @@ impl TrackRing {
 
     /// Passes begun so far.
     fn begun(&self) -> usize {
-        if self.first.load(Ordering::Acquire) == u64::MAX {
-            0
-        } else {
-            1 + self.passes.load(Ordering::Acquire)
-        }
+        if self.first.load(Ordering::Acquire) == u64::MAX { 0 } else { 1 + self.passes.load(Ordering::Acquire) }
     }
 
     /// Pass `k`'s first frame in the file and its first tick, once it has begun.
@@ -617,8 +613,7 @@ mod tests {
     fn latency_compensation_off_keeps_the_tracks_own_latency() {
         let settings = crate::settings_file::SettingsStore::memory();
         let dir = crate::factory_folder::dir(&settings);
-        let mut s =
-            Session::new(crate::projects::test_project(), crate::transport::Transport::new(dir), settings);
+        let mut s = Session::new(crate::projects::test_project(), crate::transport::Transport::new(dir), settings);
         let m = s.project.get_mut().mixer.iter_mut().find(|m| m.index == 1).unwrap();
         m.audio_in = 0;
         m.latency_in = 10.0;
@@ -636,8 +631,7 @@ mod tests {
     fn adjust_position_leaves_out_the_plugins_delay() {
         let settings = crate::settings_file::SettingsStore::memory();
         let dir = crate::factory_folder::dir(&settings);
-        let mut s =
-            Session::new(crate::projects::test_project(), crate::transport::Transport::new(dir), settings);
+        let mut s = Session::new(crate::projects::test_project(), crate::transport::Transport::new(dir), settings);
         s.settings.set_check(&crate::prefs::REC_LATENCY_COMP, false);
         let m = s.project.get_mut().mixer.iter_mut().find(|m| m.index == 1).unwrap();
         m.audio_in = 0;

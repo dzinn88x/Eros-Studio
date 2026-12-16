@@ -843,13 +843,12 @@ fn wave(ui: &mut Ui, l: &Look, lay: &Layout) {
                 while x < lane.right() {
                     let a = start + (x - lane.x) as f64 * per_px;
                     let b = a + per_px;
-                    if b > 0.0 && (a as usize) < n {
-                        if let Some((lo, hi)) = l.shown.minmax(c, a.max(0.0) as usize, (b.ceil() as usize).max(a as usize + 1)) {
+                    if b > 0.0 && (a as usize) < n
+                        && let Some((lo, hi)) = l.shown.minmax(c, a.max(0.0) as usize, (b.ceil() as usize).max(a as usize + 1)) {
                             let (y0, y1) = (y_of(hi), y_of(lo));
                             // Adjacent columns: cells, so they tile at any scale (spec: ui/ui-scaling.md §4).
                             ui.c.fill_cell(Rect::new(x, y0, 1.0, (y1 - y0).max(1.0)), col.with_alpha(((if c == 1 { 200.0 } else { 230.0 }) * dim) as u8));
                         }
-                    }
                     x += 1.0;
                 }
             } else {
@@ -897,8 +896,8 @@ fn wave(ui: &mut Ui, l: &Look, lay: &Layout) {
             ui.hit(fr, Target::Flag(q.id));
         }
     }
-    if doc.view.looped {
-        if let Some((a, b)) = doc.sample.looped {
+    if doc.view.looped
+        && let Some((a, b)) = doc.sample.looped {
             let (x0, x1) = (fx(a as f64).round(), fx(b as f64 + 1.0).round());
             let y = wr.bottom() - LOOP_H;
             if x1 >= lane.x && x0 <= lane.right() {
@@ -911,7 +910,6 @@ fn wave(ui: &mut Ui, l: &Look, lay: &Layout) {
                 ui.hit(fr, Target::LoopFlag);
             }
         }
-    }
     // The envelope of the edit mode: an orange line with its points.
     if let Some(k) = doc.env_shown() {
         let n = doc.frames();

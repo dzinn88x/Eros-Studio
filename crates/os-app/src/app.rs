@@ -2002,11 +2002,10 @@ impl App {
                 }
                 self.state.message = Some(match r {
                     Ok((secs, files)) => {
-                        if self.export_reveal {
-                            if let Some(f) = files.first() {
+                        if self.export_reveal
+                            && let Some(f) = files.first() {
                                 crate::theme_library::show_in_folder(f);
                             }
-                        }
                         let more = if files.len() > 1 { format!(" + {} more", files.len() - 1) } else { String::new() };
                         format!("Exported {}:{:02} to {name}{more}", (secs / 60.0) as u32, (secs % 60.0) as u32)
                     }
@@ -2629,8 +2628,8 @@ impl App {
             self.invalidate();
         }
         #[cfg(plugin_windows)]
-        if let Some(row) = self.state.session.pending_open.take().filter(|r| self.state.session.hosted_rows.contains(r)) {
-            if let Some(info) = channel_info(&self.state.session.project, row) {
+        if let Some(row) = self.state.session.pending_open.take().filter(|r| self.state.session.hosted_rows.contains(r))
+            && let Some(info) = channel_info(&self.state.session.project, row) {
                 match self.state.editor_host.open_window(&mut self.state.session.plugins, row, info) {
                     Ok(()) => {
                         self.state.raise(Win::Hosted(row));
@@ -2642,7 +2641,6 @@ impl App {
                     }
                 }
             }
-        }
         // Plugin housekeeping on every platform (callbacks, parameter flushes, restarts, rate changes); the plugin
         // windows' requests come with it.
         #[cfg(plugin_windows)]
@@ -2688,13 +2686,12 @@ impl App {
         }
         // X11 gives a key let go of over a docked editor to the editor: its typed note ends once the key is up.
         #[cfg(all(plugin_windows, target_os = "linux"))]
-        if !self.typing_held.is_empty() || !self.perf_typed.is_empty() {
-            if let Some(map) = self.state.editor_host.frames.keys_down() {
+        if (!self.typing_held.is_empty() || !self.perf_typed.is_empty())
+            && let Some(map) = self.state.editor_host.frames.keys_down() {
                 let frames = &self.state.editor_host.frames;
                 let down: Vec<crate::keys::KeyCode> = self.typing_held.iter().map(|h| h.0).chain(self.perf_typed.iter().map(|h| h.0)).filter(|&c| frames.in_keymap(&map, c)).collect();
                 self.release_keys_up(|code| down.contains(&code));
             }
-        }
         // A plugin's menu closed without a pick since the last tick.
         self.plugin_menu_tick();
         #[cfg(plugin_windows)]
@@ -3279,11 +3276,10 @@ impl App {
                 paint.push(Rect::new(r.x, y, r.w, sy.abs()));
             }
             // The hovered control's look moved off the mouse.
-            if let (Some(a), Some(h)) = (&self.hover, self.hover_rect) {
-                if hover_is_visible(a) {
+            if let (Some(a), Some(h)) = (&self.hover, self.hover_rect)
+                && hover_is_visible(a) {
                     paint.push(moved_by(h.outset(3.0), f64::from(sx), f64::from(sy)).intersect(&r));
                 }
-            }
             for k in &keep {
                 let kept = os_ui::inner_rect(*k, self.px_scale);
                 paint = paint.into_iter().flat_map(|p| rect_minus(p, kept)).collect();
@@ -3297,7 +3293,6 @@ impl App {
         self.damage_rect(parts.vbar);
     }
 
-    /// Repaint window `w` only (with its resize zones), or everything when it is not shown.
     // ---------------------------------------------------------------- CPU panel and Plugin performance monitor
 
     /// The CPU panel's right-click menu (spec: ui/main-window.md §13).
@@ -3818,11 +3813,10 @@ impl App {
             }
             // Turning Apply tempo on writes the tempo on the pad to the project at once (§5).
             TapAct::Apply => {
-                if crate::tapper::toggle_apply() {
-                    if let Some(bpm) = self.state.tapper.count.tempo() {
+                if crate::tapper::toggle_apply()
+                    && let Some(bpm) = self.state.tapper.count.tempo() {
                         self.tempo_edit(bpm, None);
                     }
-                }
             }
             // Held while playing (§6): the engine runs 2 % slower / faster until the release; stopped, it does nothing.
             TapAct::Nudge(n) => {
@@ -3965,8 +3959,8 @@ impl App {
         if now.tick != old.tick {
             self.damage_live(Live::Clock);
             let (pl, piano, rack) = (self.state.shown(Win::Playlist), self.state.shown(Win::PianoRoll), self.state.shown(Win::ChannelRack));
-            if now.song && pl {
-                if let Some(g) = self.pl_grid {
+            if now.song && pl
+                && let Some(g) = self.pl_grid {
                     let pg = crate::playlist::PGeom::new(&self.state, g);
                     // The playhead line and the ruler's song-position triangle (and the marker lane between them).
                     let top = g.y - 22.0 - crate::playlist::MARKER_H;
@@ -3976,9 +3970,8 @@ impl App {
                         self.damage_rect(Rect::new(x - 8.0, top, 20.0, g.bottom() - top));
                     }
                 }
-            }
-            if piano {
-                if let Some(g) = self.piano_geom() {
+            if piano
+                && let Some(g) = self.piano_geom() {
                     let grid = g.grid;
                     // In song mode the piano roll's playhead is where its pattern plays, while a clip of it does.
                     let at = |t: f64| if now.song { piano::pattern_tick_in_song(&self.state.session, t) } else { Some(t) };
@@ -3993,7 +3986,6 @@ impl App {
                         self.damage_rect(Rect::new(a.min(b) - 2.0, grid.y, (a - b).abs() + 5.0, grid.h));
                     }
                 }
-            }
             if !now.song && rack {
                 for r in views::rack::step_columns(&self.state, old.tick, now.tick) {
                     self.damage_rect(r);
@@ -4372,12 +4364,11 @@ impl App {
             }
             return;
         }
-        if let Some(d) = s.detached.iter_mut().find(|d| d.0 == w) {
-            if d.1 != size {
+        if let Some(d) = s.detached.iter_mut().find(|d| d.0 == w)
+            && d.1 != size {
                 d.1 = size;
                 self.mark_detached(Some(w));
             }
-        }
     }
 
     /// The native window for `w` sits at `frame` (outer x, y and inner w, h in window-system px), kept for `layout`.
@@ -4506,11 +4497,10 @@ impl App {
         self.state.note_closed_menus();
         let dragging = self.drag.is_some();
         self.state.motion.get_mut().before_paint(canvas, Some(w), dragging);
-        if w != Win::ChannelRack {
-            if let Some(d) = self.state.detached.iter_mut().find(|d| d.0 == w) {
+        if w != Win::ChannelRack
+            && let Some(d) = self.state.detached.iter_mut().find(|d| d.0 == w) {
                 d.1 = canvas.size();
             }
-        }
         let info = self.frame_info();
         self.state.motion.get_mut().begin_frame(Some(w));
         // Its opacity fades between paints, and goes on asking for them.
@@ -4847,7 +4837,7 @@ impl App {
         #[cfg(feature = "stock-slicer")]
         {
             let stem = std::path::Path::new(&path).file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            let path = crate::data_folder_ui::adopt(&mut self.state, &path);
+            let path = crate::data_folder_ui::adopt(&self.state, &path);
             let st = match lemon_slicer::file_state(&path, lemon_slicer::state::State::default()) {
                 Ok((st, _)) => st,
                 Err(e) => {
@@ -5001,7 +4991,7 @@ impl App {
         }
         let stem = std::path::Path::new(path).file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         // With Copy used samples to the project folder: the sample's copy in the data folder (`data_folder::adopt`).
-        let path = crate::data_folder_ui::adopt(&mut self.state, path);
+        let path = crate::data_folder_ui::adopt(&self.state, path);
         self.state.message = Some(match self.state.session.plugins.slicer_loop_state(row, &path) {
             // One undo step, the state the plugin had before as its undo.
             Some(Ok((state, n))) => {
@@ -6043,15 +6033,14 @@ impl App {
                     self.damage_band(HINT_RECT);
                 }
                 Drag::RackPaint { row, on, last } => {
-                    if let Some(k) = views::rack::step_at(&self.state, x) {
-                        if k != last {
+                    if let Some(k) = views::rack::step_at(&self.state, x)
+                        && k != last {
                             for j in last.min(k)..=last.max(k) {
                                 crate::rack::set_step(&mut self.state, row, j, on);
                             }
                             self.drag = Some(Drag::RackPaint { row, on, last: k });
                             self.invalidate();
                         }
-                    }
                 }
                 Drag::RackSel { from } => {
                     if let Some(r) = views::rack::row_at(&self.state, y) {
@@ -6310,11 +6299,10 @@ impl App {
             // regions have no hover look.
             let mut dirty = Vec::new();
             for (a, r) in [(&self.hover, self.hover_rect), (&hover, rect)] {
-                if let (Some(a), Some(r)) = (a, r) {
-                    if hover_is_visible(a) {
+                if let (Some(a), Some(r)) = (a, r)
+                    && hover_is_visible(a) {
                         dirty.push(r.outset(3.0));
                     }
-                }
             }
             for r in dirty {
                 self.damage_rect(r);
@@ -6473,7 +6461,7 @@ impl App {
                 return;
             }
             if let Some(Action::Dlg(h)) = action {
-                if self.acts_on_release(&Action::Dlg(h.clone())) {
+                if self.acts_on_release(&Action::Dlg(h)) {
                     self.armed = Some(Action::Dlg(h));
                 } else {
                     self.dialog_click(h);
@@ -6797,16 +6785,14 @@ impl App {
         self.raise_under_mouse();
         let (x, y) = self.mouse;
         let action = self.top_hit(x, y).map(|h| h.action.clone());
-        if let Some(Action::Mix(h)) = action {
-            if crate::mixer::middle(self, h) {
+        if let Some(Action::Mix(h)) = action
+            && crate::mixer::middle(self, h) {
                 return self.invalidate();
             }
-        }
-        if let Some(Action::BrowserRow(i)) = action {
-            if self.browser_row_middle(i) {
+        if let Some(Action::BrowserRow(i)) = action
+            && self.browser_row_middle(i) {
                 return;
             }
-        }
         // Knobs, faders and sliders go back to their default (spec: ui/knobs.md "Owner decisions").
         if let Some(c) = action.as_ref().and_then(crate::knobs::Control::of) {
             return self.reset_control(c);
@@ -6932,11 +6918,10 @@ impl App {
                 self.armed_right = toolbar_right(a).map(|run| (a.clone(), run));
                 return self.invalidate();
             }
-            Some(Action::BrowserRow(i)) => {
-                if self.params_browser_right(*i, x, y) || self.browser_row_menu(*i, x, y) {
+            Some(Action::BrowserRow(i))
+                if (self.params_browser_right(*i, x, y) || self.browser_row_menu(*i, x, y)) => {
                     return;
                 }
-            }
             _ => {}
         }
         if self.state.playlist.popup.is_some() && !matches!(action, Some(Action::PlPopup(_) | Action::PlPopupSub(_))) {
@@ -6953,16 +6938,14 @@ impl App {
         if let Some(Action::Scrollbar(t)) = action {
             return self.scrollbar_press(t, true);
         }
-        if let Some(a) = action.as_ref() {
-            if self.rack_right(a) || self.container_right(a) {
+        if let Some(a) = action.as_ref()
+            && (self.rack_right(a) || self.container_right(a)) {
                 return self.invalidate();
             }
-        }
-        if let Some(Action::Mix(h)) = action {
-            if crate::mixer::right(self, h) {
+        if let Some(Action::Mix(h)) = action
+            && crate::mixer::right(self, h) {
                 return self.invalidate();
             }
-        }
         // The tempo display (spec: ui/tempo-menu.md).
         if action == Some(Action::Tempo) {
             let auto = self.automation_target(&Action::Tempo);
@@ -7780,11 +7763,10 @@ impl App {
         }
         if let Some(Action::Settings(views::settings::SAct::Number(label))) = area {
             let n = self.notch(area.as_ref(), dy + dx);
-            if n != 0 {
-                if let Some(m) = self.settings_number(label, n) {
+            if n != 0
+                && let Some(m) = self.settings_number(label, n) {
                     self.state.message = Some(m);
                 }
-            }
             return None;
         }
         if matches!(area, Some(Action::Settings(_) | Action::Scrollbar(Scroll::Settings))) {
@@ -7845,13 +7827,13 @@ impl App {
         // like the grid (scroll, Ctrl = time zoom); the keys zoom with Ctrl+middle-drag.
         // A time zoom by the wheel eases (`crate::smooth`): a notch during its ease zooms on from where it is going.
         if matches!(area, Some(Action::PianoRuler)) && self.alt {
-            let Some(g) = self.piano_geom() else { return None };
+            let g = self.piano_geom()?;
             let from = self.zoom_from(crate::smooth::TimeZoom::Piano);
             piano::zoom_time(&mut self.state, &g, x, from, dy + dx);
             return Some(Win::PianoRoll);
         }
         if matches!(area, Some(Action::PianoGrid | Action::PianoNote(_) | Action::PianoKeys | Action::PianoVelocity)) {
-            let Some(g) = self.piano_geom() else { return None };
+            let g = self.piano_geom()?;
             if ctrl {
                 // Zoom time around the mouse.
                 let from = self.zoom_from(crate::smooth::TimeZoom::Piano);
@@ -11499,7 +11481,7 @@ mod tests {
         // The menu: FL's two choices, the current one marked.
         let r = app.hits.iter().rev().find(|h| matches!(&h.action, Action::Settings(SAct::Combo(l, ..)) if *l == SET_AS)).map(|h| h.rect).expect("Set as works");
         click(&mut app, &mut c, r);
-        let items: Vec<_> = app.state.playlist.popup.as_ref().expect("a menu").items.iter().map(|it| (it.label.to_string(), it.mark.clone())).collect();
+        let items: Vec<_> = app.state.playlist.popup.as_ref().expect("a menu").items.iter().map(|it| (it.label.to_string(), it.mark)).collect();
         assert_eq!(items, vec![(SET_AS_DIVISION.to_string(), Mark::Radio(false)), (SET_AS_SIGNATURE.to_string(), Mark::Radio(true))]);
         app.state.playlist.popup = None;
         frame(&mut app, &mut c, None);
@@ -11986,7 +11968,7 @@ mod tests {
         assert!(!app.hits.iter().any(|h| h.action == Action::Placeholder(PANNING_LAW)), "not greyed");
         let r = app.hits.iter().rev().find(|h| matches!(&h.action, Action::Settings(SAct::Combo(l, ..)) if *l == PANNING_LAW)).map(|h| h.rect).expect("Panning law works");
         click(&mut app, &mut c, r);
-        let items: Vec<_> = app.state.playlist.popup.as_ref().expect("a menu").items.iter().map(|it| (it.label.to_string(), it.mark.clone())).collect();
+        let items: Vec<_> = app.state.playlist.popup.as_ref().expect("a menu").items.iter().map(|it| (it.label.to_string(), it.mark)).collect();
         assert_eq!(items, vec![("Circular".to_string(), Mark::Radio(true)), ("Triangular".to_string(), Mark::Radio(false))], "a project without event 23");
         app.state.playlist.popup = None;
         frame(&mut app, &mut c, None);
@@ -12852,7 +12834,7 @@ mod tests {
         // A zoom off the drawing grid, a start between device pixels (on the 1/256 px lattice: whole steps from it stay
         // exact in f32; a step that is not exact repaints, see "off-grid step"), a track height as a user leaves them.
         app.state.playlist_bar_w = 37.37;
-        app.state.playlist_scroll = (123.457_031_25, 0.0);
+        app.state.playlist_scroll = (123.457_03, 0.0);
         app.state.playlist.row_h = 46.0;
         let ws = &mut app.state.wins[Win::Playlist.slot().unwrap()];
         ws.maxed = false;
@@ -12947,7 +12929,7 @@ mod tests {
         full(&mut app, &mut a);
         app.wheel(1.0, 0.0, false, false);
         check(&mut app, &mut a, &mut b, "off-grid step", Some(false), false);
-        app.state.playlist_scroll.0 = 123.457_031_25;
+        app.state.playlist_scroll.0 = 123.457_03;
         full(&mut app, &mut a);
         // Song playback: the playhead moves between steps.
         let pg = pl::PGeom::new(&app.state, g);
@@ -16053,7 +16035,7 @@ mod tests {
         let _ = std::fs::remove_file(&out);
         let _ = std::fs::remove_file(&wav);
         let left: Vec<f32> = bytes[44..].chunks_exact(8).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
-        let at = |t: u32| os_engine::Clock::frame_of_tick(48000, p.ppq, f64::from(a.state.tempo()), u64::from(t)) as usize;
+        let at = |t: u32| os_engine::Clock::frame_of_tick(48000, p.ppq, a.state.tempo(), u64::from(t)) as usize;
         let level = left[at(first.length / 4)];
         assert!(level > 0.1, "the first clip sounds: {level}");
         // From the first clip's start to the second's end.
@@ -18582,7 +18564,7 @@ mod tests {
             };
             let text = if mods & SHIFT != 0 { l.to_ascii_uppercase() } else { l };
             for i in 0..n {
-                press(app, code, Key::Character(text.to_string().into()), mods, i > 0);
+                press(app, code, Key::Character(text.to_string()), mods, i > 0);
             }
         }
 
@@ -22709,7 +22691,7 @@ mod tests {
         // Types `label` into the search and clicks its row.
         let pick = |app: &mut App, c: &mut Canvas, label: &str| {
             for ch in label.chars() {
-                let k = if ch == ' ' { Key::Named(NamedKey::Space) } else { Key::Character(ch.to_string().into()) };
+                let k = if ch == ' ' { Key::Named(NamedKey::Space) } else { Key::Character(ch.to_string()) };
                 app.key(&k, false, false);
             }
             frame(app, c, None);
@@ -24748,7 +24730,7 @@ mod tests {
             let r = hit_rect(&a, &Action::Settings(SAct::Plug(Plug::Find)));
             click(&mut a, &mut c, r);
             for ch in "-vst".chars() {
-                a.key(&Key::Character(ch.to_string().into()), false, false);
+                a.key(&Key::Character(ch.to_string()), false, false);
             }
             frame(&mut a, &mut c, None);
             c.pixmap.save_png(d.join("vst2_settings_plugins_vst.png")).unwrap();
@@ -24804,7 +24786,7 @@ mod tests {
             x.points[0].value = 0.0;
             x.points[1].value = 1.0;
         }
-        let tempo = f64::from(a.state.tempo());
+        let tempo = a.state.tempo();
         let export = |a: &mut App, tag: &str| -> Vec<f32> {
             let path = std::env::temp_dir().join(format!("lemon-vst2-{tag}-{}.wav", std::process::id()));
             a.state.session.transport.export(&a.state.session.project, os_engine::PlayMode::Song, rate, crate::export::Job::wav(&path));
@@ -25468,7 +25450,7 @@ mod detach_tests {
         let r = app.state.float_rect(Win::Mixer);
         let entry = |app: &App| {
             let m = crate::mixer::options_menu(&app.state, 0.0, 0.0);
-            m.items.iter().find(|i| i.label == "Detached").map(|i| (i.enabled, i.mark.clone(), i.cmd.clone())).expect("the entry")
+            m.items.iter().find(|i| i.label == "Detached").map(|i| (i.enabled, i.mark, i.cmd.clone())).expect("the entry")
         };
         let (enabled, mark, cmd) = entry(&app);
         assert_eq!((enabled, mark), (true, crate::playlist::Mark::Check(false)));

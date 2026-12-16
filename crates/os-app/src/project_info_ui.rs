@@ -310,7 +310,7 @@ mod tests {
 
     fn typed(app: &mut App, text: &str) {
         for c in text.chars() {
-            let key = if c == ' ' { Key::Named(NamedKey::Space) } else { Key::Character(c.to_string().into()) };
+            let key = if c == ' ' { Key::Named(NamedKey::Space) } else { Key::Character(c.to_string()) };
             app.key(&key, false, false);
         }
     }

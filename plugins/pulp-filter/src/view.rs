@@ -530,7 +530,7 @@ pub fn pattern_index(st: &State) -> usize {
 }
 
 /// A part's curve.
-pub fn part<'a>(st: &'a State, f: usize, t: usize, p: usize) -> &'a Curve {
+pub fn part(st: &State, f: usize, t: usize, p: usize) -> &Curve {
     let a = &st.filters[f].arts[t];
     match p {
         0 => &a.patterns[pattern_index(st)],

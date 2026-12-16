@@ -95,11 +95,10 @@ pub type Slot = Arc<Mutex<Option<Waker>>>;
 
 /// A parameter changed: the open editor (if any) looks again.
 pub fn notify(slot: &Slot) {
-    if let Ok(s) = slot.lock() {
-        if let Some(w) = s.as_ref() {
+    if let Ok(s) = slot.lock()
+        && let Some(w) = s.as_ref() {
             w.wake();
         }
-    }
 }
 
 /// The editor's GUI thread. Dropping it closes the window and ends the thread.
@@ -860,11 +859,10 @@ impl Window {
                         continue;
                     }
                     let cur = (i32::from(e.root_x), i32::from(e.root_y));
-                    if let Some(i) = inside(&rect, cur).then(|| item_at(cur)).flatten() {
-                        if def.items[i].clickable() && def.sub(i).is_none() {
+                    if let Some(i) = inside(&rect, cur).then(|| item_at(cur)).flatten()
+                        && def.items[i].clickable() && def.sub(i).is_none() {
                             break PopRes::Pick(def.cmds[i].clone());
                         }
-                    }
                 }
                 Event::KeyPress(e) => {
                     let sym = self.keys.sym(e.detail, u16::from(e.state));
@@ -1068,7 +1066,6 @@ fn put(c: &RustConnection, win: u32, gc: u32, depth: u8, lsb_first: bool, max_re
 #[cfg(test)]
 mod tests {
     use super::*;
-    use x11rb::wrapper::ConnectionExt as _;
 
     /// A new editor window shows the plugin look's background before its first frame, not black. Opens a window: a
     /// private X server only (`DISPLAY=:78 cargo test -p os-plugkit -- --ignored`).

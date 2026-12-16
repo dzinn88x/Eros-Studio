@@ -6,7 +6,6 @@
 //! `lemon_small_fx::balance` (shared with the other small effects); this crate gives it its own module file.
 //!
 // spec: plugins/lemon-balance.md, plugins/fruity-balance.md
-#![allow(semicolon_in_expressions_from_non_local_macros)]
 
 #[cfg(not(feature = "linked"))]
 use nih_plug::prelude::*;

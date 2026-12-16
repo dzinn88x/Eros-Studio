@@ -94,12 +94,11 @@ fn start(app: &mut App, dir: PathBuf, over: bool) -> String {
         app.tell(Kind::Error, "Error", spans(&[&text]));
         return "Export track groups: a file is in use".into();
     }
-    if !over {
-        if let Some(m) = crate::export_safety::replace_msg(&targets, Then::GroupReplace(dir.clone())) {
+    if !over
+        && let Some(m) = crate::export_safety::replace_msg(&targets, Then::GroupReplace(dir.clone())) {
             app.show_msg(m);
             return "Export track groups: some files are there already".into();
         }
-    }
     if let Err(e) = std::fs::create_dir_all(&dir) {
         return format!("Export track groups: {e}");
     }

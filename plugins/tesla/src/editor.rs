@@ -99,11 +99,10 @@ impl Editor for TeslaEditor {
 /// OGG...); a decoded file whose channels are equal comes in mono.
 pub fn load_file(path: &str) -> Result<Sample, String> {
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-    if wav::is_wav(&bytes) {
-        if let Ok(s) = wav::read(&bytes) {
+    if wav::is_wav(&bytes)
+        && let Ok(s) = wav::read(&bytes) {
             return Ok(s);
         }
-    }
     let s = os_engine::sample::load(Path::new(path)).map_err(|e| e.to_string())?;
     let ch = if s.left == s.right { vec![s.left] } else { vec![s.left, s.right] };
     Ok(Sample::from_channels(s.rate, ch, Format::Float32))
@@ -921,11 +920,10 @@ impl Logic {
         if self.doc(|d| d.frames()) == 0 {
             return vec![Act::Open];
         }
-        if let Some(k) = self.doc(|d| d.env_shown()) {
-            if let Some(acts) = self.env_down(k, x, y, dbl, m.alt) {
+        if let Some(k) = self.doc(|d| d.env_shown())
+            && let Some(acts) = self.env_down(k, x, y, dbl, m.alt) {
                 return acts;
             }
-        }
         if dbl {
             // Double-click: the region under the pointer, or the whole sample.
             self.doc(|d| {
@@ -1215,13 +1213,12 @@ impl Logic {
             ToolCmd::Normalize => {
                 let mut changed = false;
                 let r = d.range();
-                if let Some((a, b)) = r {
-                    if d.sample.peak(a, b) > 0.0 {
+                if let Some((a, b)) = r
+                    && d.sample.peak(a, b) > 0.0 {
                         changed = d.tool("Normalize", |s, a, b| {
                             tools::normalize(s, a, b);
                         });
                     }
-                }
                 changed
             }
             ToolCmd::FadeIn => d.tool("Fade in", tools::fade_in),
@@ -1564,11 +1561,10 @@ impl Logic {
     fn set_amp_value(&mut self, c: AmpCtl, v: f32) {
         if let Some(ui) = &mut self.view.amp {
             let h = (v + 1.0) / 2.0;
-            if let Some(e) = &mut ui.eq {
-                if c == AmpCtl::Mix {
+            if let Some(e) = &mut ui.eq
+                && c == AmpCtl::Mix {
                     e.mix = h;
                 }
-            }
             if let Some(b) = &mut ui.blur {
                 match c {
                     AmpCtl::Mix => b.mix = h,
@@ -1594,16 +1590,14 @@ impl Logic {
                     _ => {}
                 }
             }
-            if let Some(i) = &mut ui.voice {
-                if c == AmpCtl::VoiceMix {
+            if let Some(i) = &mut ui.voice
+                && c == AmpCtl::VoiceMix {
                     i.mix = v;
                 }
-            }
-            if let Some(dv) = &mut ui.deverb {
-                if c == AmpCtl::DeverbMix {
+            if let Some(dv) = &mut ui.deverb
+                && c == AmpCtl::DeverbMix {
                     dv.mix = h;
                 }
-            }
             if let Some(e) = &mut ui.env {
                 match c {
                     AmpCtl::EnvA => e.a = v,

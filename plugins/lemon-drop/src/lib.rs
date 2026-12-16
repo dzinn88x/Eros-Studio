@@ -8,7 +8,6 @@
 //! the original stores it, and the editor edits that state.
 //!
 // spec: plugins/lemon-drop.md, plugins/wave-candy.md, plugins/plugin-formats.md
-#![allow(semicolon_in_expressions_from_non_local_macros)]
 
 pub mod analysis;
 pub mod display;
@@ -57,7 +56,7 @@ impl<'de> serde::Deserialize<'de> for StateBytes {
 
 fn from_hex(t: &str) -> Option<Vec<u8>> {
     let t = t.as_bytes();
-    if t.len() % 2 != 0 {
+    if !t.len().is_multiple_of(2) {
         return None;
     }
     t.chunks(2).map(|c| u8::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok()).collect()

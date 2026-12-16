@@ -8,7 +8,6 @@
 //! parameter output of the processor, restart requests, context menus and the teardown order.
 // spec: plugins/vst3-hosting.md
 // The binding's COM macros end statements with `;` inside expressions.
-#![allow(semicolon_in_expressions_from_non_local_macros)]
 
 use std::cell::{Cell, RefCell};
 use std::ffi::CStr;

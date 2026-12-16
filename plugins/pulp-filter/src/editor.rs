@@ -1626,7 +1626,7 @@ mod tests {
         let c = &mut l.st.filters[0].arts[T_CUT].patterns[0];
         c.enabled = true;
         c.points[0].level = 0.955;
-        let mut p = c.points[0].clone();
+        let mut p = c.points[0];
         p.dist = 1.0;
         c.points.push(p);
         c.sustain = 1;

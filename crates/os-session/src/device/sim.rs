@@ -118,7 +118,12 @@ struct Rec {
     out: Recording,
 }
 
-static REC: Mutex<Rec> = Mutex::new(Rec { on: false, probes: Vec::new(), last: Vec::new(), out: Recording { probes: Vec::new(), blocks: Vec::new(), moved: Vec::new(), config: None, started: None } });
+static REC: Mutex<Rec> = Mutex::new(Rec {
+    on: false,
+    probes: Vec::new(),
+    last: Vec::new(),
+    out: Recording { probes: Vec::new(), blocks: Vec::new(), moved: Vec::new(), config: None, started: None },
+});
 
 /// Starts recording every block from the next one on, with `probes` read after each (a recording running is replaced).
 pub fn record(probes: Vec<Probe>) {
@@ -233,10 +238,11 @@ pub(super) fn open(c: Config, xruns: &Arc<std::sync::atomic::AtomicU64>) -> Resu
                     }
                     let done = Instant::now();
                     let xrun = done > at + period;
-                    if CAPTURE.load(Ordering::Relaxed) && let Ok(mut a) = AUDIO.lock() {
-                        if a.len() < MAX_AUDIO {
-                            a.extend_from_slice(&out);
-                        }
+                    if CAPTURE.load(Ordering::Relaxed)
+                        && let Ok(mut a) = AUDIO.lock()
+                        && a.len() < MAX_AUDIO
+                    {
+                        a.extend_from_slice(out);
                     }
                     keep(at, Block { due: Duration::ZERO, late: woke - at, took: done - woke, peak, xrun, step });
                     if xrun {
@@ -265,7 +271,17 @@ pub(super) fn open(c: Config, xruns: &Arc<std::sync::atomic::AtomicU64>) -> Resu
         instead: None,
     };
     let sim = SimOut { stop, thread: Some(thread) };
-    Ok(Open { _stream: Stream::Sim(sim), inbox, outbox, info, note: None, failed: errors.failed, fault: errors.fault, input: None, input_failed: false })
+    Ok(Open {
+        _stream: Stream::Sim(sim),
+        inbox,
+        outbox,
+        info,
+        note: None,
+        failed: errors.failed,
+        fault: errors.fault,
+        input: None,
+        input_failed: false,
+    })
 }
 
 #[cfg(test)]

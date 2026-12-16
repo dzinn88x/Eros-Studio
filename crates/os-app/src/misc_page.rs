@@ -350,12 +350,11 @@ pub fn hit(ui: &MiscUi, x: f32, y: f32) -> Option<Hit> {
     if (fx - TOUCH.0).abs() <= 10.0 && (fy - TOUCH.1).abs() <= 10.0 {
         return Some(Hit::Touch);
     }
-    if fx >= KB_X0 && fx <= KB_X1 && fy >= KB_RULER && fy <= KB_BAR {
-        if (KB_KEYS..=KB_BOTTOM).contains(&fy) {
-            if let Some(k) = key_at(ui, fx, fy) {
+    if (KB_X0..=KB_X1).contains(&fx) && (KB_RULER..=KB_BAR).contains(&fy) {
+        if (KB_KEYS..=KB_BOTTOM).contains(&fy)
+            && let Some(k) = key_at(ui, fx, fy) {
                 return Some(Hit::Key(k));
             }
-        }
         return Some(if fy > KB_BOTTOM { Hit::ScrollBar } else { Hit::Keyboard });
     }
     None
@@ -396,7 +395,7 @@ pub fn drag_value(ui: &MiscUi, x: f32, y: f32, fine: bool) -> Option<(M, f32)> {
             let (x0, x1) = if m == M::Fine { (FINE_SLIDER.0, FINE_SLIDER.1) } else { (MID_SLIDER.0, MID_SLIDER.1) };
             let per = (hi - lo) / (x1 - x0 - 12.0);
             let v = v0 + (x - start) * per * f;
-            (m, if m == M::Fine { v.round() } else { v.round() }.clamp(lo, hi))
+            (m, v.round().clamp(lo, hi))
         }
         _ => return None,
     })

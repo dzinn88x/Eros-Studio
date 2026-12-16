@@ -283,14 +283,13 @@ impl Voices {
         if v.state != State::Held {
             return;
         }
-        if let Some((s, own)) = self.sounding {
-            if s == v.sent {
+        if let Some((s, own)) = self.sounding
+            && s == v.sent {
                 self.sounding = None;
                 if let Some(i) = self.list.iter().position(|&k| k == own) {
                     self.list.remove(i);
                 }
             }
-        }
     }
 
     /// Releases voice `i` (a cut): what the release is depends on the channel (spec "Cut groups").
@@ -534,11 +533,10 @@ fn note_start(v: &mut Voices, r: &Rules, e: &Event, out: &mut Vec<(usize, u32, N
                     candidate = Some(i);
                 }
             }
-            if counted >= r.max as usize {
-                if let Some(i) = candidate {
+            if counted >= r.max as usize
+                && let Some(i) = candidate {
                     v.close(i, r, e.ch, e.off, out);
                 }
-            }
         }
     }
     if v.pool.len() >= POOL_CAP {

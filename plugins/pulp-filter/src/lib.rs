@@ -7,7 +7,6 @@
 //! as it is stored, and the editor edits that state.
 //!
 // spec: plugins/lemon-pulp-filter.md, plugins/fruity-love-philter.md, plugins/plugin-formats.md
-#![allow(semicolon_in_expressions_from_non_local_macros)]
 
 pub mod ctl;
 pub mod edit;
@@ -42,7 +41,7 @@ impl<'de> serde::Deserialize<'de> for StateBytes {
 
 fn from_hex(t: &str) -> Option<Vec<u8>> {
     let t = t.as_bytes();
-    if t.len() % 2 != 0 {
+    if !t.len().is_multiple_of(2) {
         return None;
     }
     t.chunks(2).map(|c| u8::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok()).collect()
@@ -163,13 +162,11 @@ impl PulpFilter {
     }
 
     fn pick_up_edits(&mut self) {
-        if let Ok(mut e) = self.params.edit.try_lock() {
-            if let Some((v, st)) = e.take() {
-                if v == self.seen {
+        if let Ok(mut e) = self.params.edit.try_lock()
+            && let Some((v, st)) = e.take()
+                && v == self.seen {
                     self.dsp.edit(st);
                 }
-            }
-        }
     }
 
     /// The host's transport: starting, stopping and jumps reposition the patterns.

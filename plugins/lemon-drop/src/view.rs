@@ -596,11 +596,10 @@ mod tests {
         for m in Mode::ALL {
             let st = State { mode: m, ..st.clone() };
             for (c, _) in layout(&st) {
-                if let Kind::Knob { def, .. } | Kind::Fader { def, .. } = kind(c) {
-                    if !matches!(c, Ctl::Hue | Ctl::Light | Ctl::Sat | Ctl::Object | Ctl::Opacity) {
+                if let Kind::Knob { def, .. } | Kind::Fader { def, .. } = kind(c)
+                    && !matches!(c, Ctl::Hue | Ctl::Light | Ctl::Sat | Ctl::Object | Ctl::Opacity) {
                         assert_eq!(value(&st, c, 0), def, "{c:?}");
                     }
-                }
             }
         }
     }

@@ -14,7 +14,6 @@
 //! `lemon_small_fx::ticks`.
 //!
 // spec: plugins/lemon-formula-controller.md, plugins/fruity-formula-controller.md
-#![allow(semicolon_in_expressions_from_non_local_macros)]
 
 use std::num::NonZeroU32;
 use std::sync::atomic::Ordering;
@@ -68,14 +67,13 @@ impl LemonFormulaController {
     /// editor edit the host has not confirmed yet wins).
     fn update(&mut self) {
         let v = self.params.raw_version.load(Ordering::Acquire);
-        if v != self.raw_seen {
-            if let Ok(b) = self.params.raw.try_read() {
+        if v != self.raw_seen
+            && let Ok(b) = self.params.raw.try_read() {
                 self.raw.clone_from(&b);
                 self.raw_seen = v;
                 let s = self.params.settings(&self.raw);
                 self.core.set(fc::settings(&self.raw, &s[..3]));
             }
-        }
         let s = self.params.settings(&self.raw);
         self.core.set_knobs([s[0], s[1], s[2]]);
     }

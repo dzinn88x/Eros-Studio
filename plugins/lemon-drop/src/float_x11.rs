@@ -245,16 +245,14 @@ impl Float {
 
     /// The window's real place, which the window manager changes during a drag; once a drag has settled, into the state.
     fn follow(&mut self) {
-        if self.win.take_configured() {
-            if let Some(r) = self.win.rect_of(self.win.win) {
-                if r != self.at {
+        if self.win.take_configured()
+            && let Some(r) = self.win.rect_of(self.win.win)
+                && r != self.at {
                     self.resized(r);
                     if self.dragged {
                         self.settling = Some(Instant::now());
                     }
                 }
-            }
-        }
         if self.settling.is_some_and(|t| t.elapsed() >= SETTLE) {
             self.settling = None;
             self.logic.set_window_rect(logical(self.at, self.scale));

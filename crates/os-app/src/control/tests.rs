@@ -1373,12 +1373,12 @@ fn a_hosted_slots_scaling_and_help() {
     let scaling = |a: &App| slot_menu(a, 0, 0.0, 0.0).items.into_iter().find(|i| i.label == "Scaling").unwrap();
     let m = scaling(&a);
     assert!(m.enabled);
-    let marks: Vec<_> = m.children.iter().map(|i| (i.label.to_string(), i.mark.clone())).collect();
+    let marks: Vec<_> = m.children.iter().map(|i| (i.label.to_string(), i.mark)).collect();
     assert_eq!(marks[0], ("Main".into(), Mark::Radio(true)));
     assert_eq!(marks[2], ("125%".into(), Mark::Radio(false)));
     assert_eq!(m.children[2].cmd, Cmd::Mixer(MCmd::SlotScale(0, Some(125))));
     run(&mut a, MCmd::SlotScale(0, Some(125)));
-    assert_eq!((a.state.session.plugins.scale_for(fx, 1.0), scaling(&a).children[2].mark.clone()), (1.25, Mark::Radio(true)));
+    assert_eq!((a.state.session.plugins.scale_for(fx, 1.0), scaling(&a).children[2].mark), (1.25, Mark::Radio(true)));
     run(&mut a, MCmd::SlotScale(0, None));
     assert_eq!(a.state.session.plugins.scale_for(fx, 1.5), 1.5, "Main");
     assert_eq!(run(&mut a, MCmd::SlotHelp(0)), Some(format!("Opening {}", crate::help_links::plugin_page("Lemon Sampler"))));
@@ -1594,7 +1594,7 @@ fn a_pause_in_the_wheel_starts_a_new_step() {
     let id = crate::knob_id::KnobId::ChanVol(0);
     let t0 = std::time::Instant::now();
     let steps = a.state.session.history.at();
-    let mut notch = |a: &mut App, ms: u64| {
+    let notch = |a: &mut App, ms: u64| {
         a.wheel_pause(t0 + std::time::Duration::from_millis(ms));
         crate::history::knob(&mut a.state.session, id, true);
         let v = a.state.knob(id) - 0.03;

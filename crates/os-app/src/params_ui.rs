@@ -25,8 +25,8 @@ pub fn clip_name(s: &State, key: usize, index: usize) -> String {
 fn value_of(s: &State, key: usize, index: usize) -> Option<f64> {
     let id = s.session.params.lists.get(&key)?.params.get(index)?.id;
     let p = s.session.params.plugin(key)?;
-    let v = p.lock().ok()?.param_value(id);
-    v
+    
+    p.lock().ok()?.param_value(id)
 }
 
 /// Parameter `index` of instance `key`: its name, its normalized value, and setting it (the value box, spec:
@@ -58,8 +58,8 @@ pub fn value_text(s: &State, t: Target, v: f64) -> Option<String> {
     let (key, index) = key_of(&s.session, t)?;
     let id = s.session.params.lists.get(&key)?.params.get(index)?.id;
     let p = s.session.params.plugin(key)?;
-    let text = p.lock().ok()?.param_text(id, v);
-    text
+    
+    p.lock().ok()?.param_text(id, v)
 }
 
 /// The hint of a parameter row in the browser (spec §6): "<parameter>: <value text>".

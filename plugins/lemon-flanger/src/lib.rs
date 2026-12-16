@@ -7,7 +7,6 @@
 //! crate gives it its own module file.
 //!
 // spec: plugins/lemon-flanger.md, plugins/fruity-flanger.md
-#![allow(semicolon_in_expressions_from_non_local_macros)]
 
 #[cfg(not(feature = "linked"))]
 use nih_plug::prelude::*;

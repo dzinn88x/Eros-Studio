@@ -90,11 +90,10 @@ impl Editor {
     fn close(&mut self) {
         #[cfg(plugin_windows)]
         {
-            if let (Some(plugin), true) = (self.plugin.take(), self.window.is_some()) {
-                if let Ok(mut p) = plugin.lock() {
+            if let (Some(plugin), true) = (self.plugin.take(), self.window.is_some())
+                && let Ok(mut p) = plugin.lock() {
                     p.close_editor();
                 }
-            }
             self.window = None;
             self.link = None;
             self.known = None;
@@ -683,7 +682,7 @@ impl EditorHost {
         }
         for (&row, h) in &mut pl.hosted {
             #[cfg_attr(not(plugin_windows), allow(unused_mut, unused_variables))]
-            let mut ed = self.editors.get_mut(&row);
+            let ed = self.editors.get_mut(&row);
             let open = ed.as_ref().is_some_and(|e| e.open());
             #[cfg(plugin_windows)]
             let window = ed.as_deref().and_then(|e| e.window.as_ref().map(|w| (w, e.linked())));
@@ -711,7 +710,7 @@ impl EditorHost {
                 close.push(row);
             }
             #[cfg(plugin_windows)]
-            if let Some(Editor { window: Some(w), link, .. }) = ed.as_deref_mut() {
+            if let Some(Editor { window: Some(w), link, .. }) = ed {
                 if let Some(i) = info(row) {
                     w.set_info(i);
                 }

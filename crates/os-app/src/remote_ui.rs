@@ -81,8 +81,8 @@ impl App {
         }
         self.remote.sync(&self.state.session.settings);
         let hit: Vec<usize> = (0..self.remote.links.len()).filter(|&i| self.remote.links[i].hears(port, ch, cc)).collect();
-        if hit.is_empty() && self.state.multilink.on {
-            if let Some(t) = self.state.multilink.queue.pop_front() {
+        if hit.is_empty() && self.state.multilink.on
+            && let Some(t) = self.state.multilink.queue.pop_front() {
                 let mut l = Link::new(ch, cc, t);
                 l.port = port;
                 add(&self.state.session.settings, l, true);
@@ -95,7 +95,6 @@ impl App {
                 self.invalidate();
                 return true;
             }
-        }
         for i in hit.iter().copied() {
             self.remote_drive(i, v);
         }

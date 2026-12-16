@@ -65,9 +65,18 @@ pub fn devices() -> Vec<(String, bool, u16)> {
 }
 
 /// `begin`'s work for `App::one_click_begin`: `pos` is the song position, where the clip goes.
-pub fn begin_in(s: &mut Session, input: Input, stream: Option<InputStream>, editor: bool, pos: u32) -> Result<(), String> {
+pub fn begin_in(
+    s: &mut Session,
+    input: Input,
+    stream: Option<InputStream>,
+    editor: bool,
+    pos: u32,
+) -> Result<(), String> {
     let rate = stream.as_ref().map(|s| s.rate);
-    let dir = crate::data_folder::resolve(&s.project, s.path.as_deref()).or_else(crate::user_dir::theme_dir).unwrap_or_else(std::env::temp_dir).join("Recorded");
+    let dir = crate::data_folder::resolve(&s.project, s.path.as_deref())
+        .or_else(crate::user_dir::theme_dir)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("Recorded");
     let name = capture::file_name(&crate::backup::project_name(s.path.as_deref()), chrono::Local::now().naive_local());
     capture().start(input.first, input.stereo);
     let recorder = match Recorder::start(dir.join(name), rate.unwrap_or(48000)) {
@@ -82,7 +91,16 @@ pub fn begin_in(s: &mut Session, input: Input, stream: Option<InputStream>, edit
     let tempo = p.tick_tempo(s.tempo().max(1.0));
     let start_secs = os_engine::laws::tick_to_frame(f64::from(start_tick), p.ppq.max(1), tempo, 48000) as f64 / 48000.0;
     s.rec.audio = true;
-    s.audio_rec = Some(AudioRec { stream, recorder: Some(recorder), rate, start_tick, start_secs, est: (0.0, 0), ending: false, editor });
+    s.audio_rec = Some(AudioRec {
+        stream,
+        recorder: Some(recorder),
+        rate,
+        start_tick,
+        start_secs,
+        est: (0.0, 0),
+        ending: false,
+        editor,
+    });
     Ok(())
 }
 
@@ -98,7 +116,7 @@ pub fn with_lost(placed: String) -> String {
 /// once it is made, places it (spec §2 The take).
 /// `lock_len`: the clip brush's source and the length its next clip gets (the interface's `playlist::brush_len`). A finished take for the audio editor comes back for the interface.
 pub fn tick_in(s: &mut Session, lock_len: Option<(os_model::ClipSource, u32)>) -> Option<std::path::PathBuf> {
-    let Some(r) = s.audio_rec.as_mut() else { return None };
+    let r = s.audio_rec.as_mut()?;
     if !r.ending {
         let t = &s.transport;
         let live = t.playing() && !t.paused() && s.rec.count.is_none();
@@ -116,7 +134,11 @@ pub fn tick_in(s: &mut Session, lock_len: Option<(os_model::ClipSource, u32)>) -
             (None, Some(d)) => i64::from(d.latency.unwrap_or(0)) + i64::from(d.input_latency.unwrap_or(0)),
             _ => 0,
         };
-        let head = if r.est.1 > 0 { (r.est.0 / f64::from(r.est.1)).round() as i64 + latency } else { capture().frames() as i64 };
+        let head = if r.est.1 > 0 {
+            (r.est.0 / f64::from(r.est.1)).round() as i64 + latency
+        } else {
+            capture().frames() as i64
+        };
         capture().stop();
         r.stream = None;
         r.rate = Some(rate);
@@ -133,7 +155,7 @@ pub fn tick_in(s: &mut Session, lock_len: Option<(os_model::ClipSource, u32)>) -
     if !r.recorder.as_ref().is_none_or(Recorder::done) {
         return None;
     }
-    let Some(r) = s.audio_rec.take() else { return None };
+    let r = s.audio_rec.take()?;
     let rate = r.rate.unwrap_or(48000).max(1);
     let message = match r.recorder.map_or(Err("no recorder".into()), Recorder::join) {
         Ok((path, frames)) if frames * 1000 >= u64::from(rate) => {
@@ -155,7 +177,14 @@ pub fn tick_in(s: &mut Session, lock_len: Option<(os_model::ClipSource, u32)>) -
 
 /// The take's audio clip channel and clip at `start`, on the first track free over it, which becomes an audio track
 /// on the take's mixer track: one undo step.
-fn place_take(s: &mut Session, path: &std::path::Path, frames: u64, rate: u32, start: u32, lock_len: Option<(os_model::ClipSource, u32)>) -> String {
+fn place_take(
+    s: &mut Session,
+    path: &std::path::Path,
+    frames: u64,
+    rate: u32,
+    start: u32,
+    lock_len: Option<(os_model::ClipSource, u32)>,
+) -> String {
     let p = &s.project;
     let tempo = p.tick_tempo(s.tempo().max(1.0));
     let len = (frames as f64 / f64::from(rate) * tempo / 60.0 * f64::from(p.ppq.max(1))).ceil() as u32;
@@ -170,7 +199,9 @@ fn place_take(s: &mut Session, path: &std::path::Path, frames: u64, rate: u32, s
     // locks the length of gets that length.
     let then = move |s: &Session, r: &[serde_json::Value]| -> Vec<Command> {
         let clip = r.first().and_then(|v| v["clip"].as_u64()).unwrap_or(0) as u32;
-        let Some(c) = crate::edit::playlist::clips(s).iter().find(|c| c.id.0 == clip).copied() else { return Vec::new() };
+        let Some(c) = crate::edit::playlist::clips(s).iter().find(|c| c.id.0 == clip).copied() else {
+            return Vec::new();
+        };
         let mut cmds = Vec::new();
         if let Some((_, n)) = lock_len.filter(|&(l, n)| l == c.source && n != c.length) {
             let p = &s.project;
@@ -188,14 +219,15 @@ fn place_take(s: &mut Session, path: &std::path::Path, frames: u64, rate: u32, s
         }
         let ClipSource::Channel(ch) = c.source else { return cmds };
         let m = s.project.channel(ch).map_or(0, |x| x.mixer_track);
-        if crate::track_links::link(s, c.track).is_none() && m != 0 {
-            if let Some(id) = crate::edit::mixer::track(s, m).map(|t| t.id.0) {
-                let mut l = Command::set_playlist_track(c.track + 1);
-                if let Command::SetPlaylistTrack { link, .. } = &mut l {
-                    *link = Some(LinkIn { mixer: Some(id), channel: None });
-                }
-                cmds.push(l);
+        if crate::track_links::link(s, c.track).is_none()
+            && m != 0
+            && let Some(id) = crate::edit::mixer::track(s, m).map(|t| t.id.0)
+        {
+            let mut l = Command::set_playlist_track(c.track + 1);
+            if let Command::SetPlaylistTrack { link, .. } = &mut l {
+                *link = Some(LinkIn { mixer: Some(id), channel: None });
             }
+            cmds.push(l);
         }
         cmds
     };
@@ -209,5 +241,4 @@ fn place_take(s: &mut Session, path: &std::path::Path, frames: u64, rate: u32, s
 mod tests {
     /// The tests that record share the one input capture.
     static RECORDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 }

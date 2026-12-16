@@ -66,11 +66,10 @@ impl crate::app::App {
         // Their settings, as the file stores them, stay in the project.
         self.store_builtin_states();
         for &key in &swap {
-            if self.state.session.plugins.descriptor(key).is_some_and(|d| d.format == Format::Native) && !self.state.session.plugins.hosted[&key].keep_file_state {
-                if let Some(state) = self.state.session.plugins.state(key) {
+            if self.state.session.plugins.descriptor(key).is_some_and(|d| d.format == Format::Native) && !self.state.session.plugins.hosted[&key].keep_file_state
+                && let Some(state) = self.state.session.plugins.state(key) {
                     crate::project_plugins::store_native_in(&mut self.state.session, key, state);
                 }
-            }
         }
         for &key in &swap {
             self.state.session.plugins.drop_key(key);

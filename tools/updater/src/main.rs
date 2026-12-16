@@ -139,11 +139,10 @@ struct Staged {
 /// the `.app`); the path of the build to install.
 fn stage(net: &net::Net, m: &manifest::Manifest, asset: &manifest::Asset, to: &Path) -> Result<PathBuf, String> {
     let record = to.join("staged.json");
-    if let Some(s) = std::fs::read(&record).ok().and_then(|b| serde_json::from_slice::<Staged>(&b).ok()) {
-        if s.version == m.version && s.sha256.eq_ignore_ascii_case(&asset.sha256) && s.path.exists() {
+    if let Some(s) = std::fs::read(&record).ok().and_then(|b| serde_json::from_slice::<Staged>(&b).ok())
+        && s.version == m.version && s.sha256.eq_ignore_ascii_case(&asset.sha256) && s.path.exists() {
             return Ok(s.path);
         }
-    }
     let _ = std::fs::remove_dir_all(to);
     std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
     let name = asset.url.rsplit('/').next().filter(|n| !n.is_empty() && !n.contains(['\\', ':'])).unwrap_or("download");

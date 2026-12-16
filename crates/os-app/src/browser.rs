@@ -437,8 +437,8 @@ impl App {
             return true;
         }
         // "Type to filter": letters typed over the browser start a search.
-        if let Key::Character(c) = key {
-            if !ctrl && !alt && view::opt(s, view::OPT_TYPE) && self.over_browser() {
+        if let Key::Character(c) = key
+            && !ctrl && !alt && view::opt(s, view::OPT_TYPE) && self.over_browser() {
                 let s = &mut self.state;
                 s.browser_search_focus = true;
                 s.browser_search.push_str(c);
@@ -446,7 +446,6 @@ impl App {
                 self.invalidate();
                 return true;
             }
-        }
         false
     }
 
@@ -740,11 +739,10 @@ impl App {
             }
             // As if picked in the F8 menu (spec: ui/plugin-menu.md §5): a new channel at the bottom of the rack.
             Item::Generator(i) => {
-                if spot.is_some() || win == Some(Win::ChannelRack) {
-                    if let Some(m) = crate::plugin_menu::add_generator(self, i, None) {
+                if (spot.is_some() || win == Some(Win::ChannelRack))
+                    && let Some(m) = crate::plugin_menu::add_generator(self, i, None) {
                         self.state.message = Some(m);
                     }
-                }
             }
             // An effect dropped on the mixer goes into the slot under the mouse, else the current track's first free
             // slot (spec §3).

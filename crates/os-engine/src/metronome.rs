@@ -253,12 +253,12 @@ impl Metronome {
 
     fn click(&mut self, tick: u64, beat: u32, numerator: u16, on: bool, out: &mut [f32]) {
         let ppq = u64::from(beat.max(1));
-        if on && tick % ppq == 0 {
+        if on && tick.is_multiple_of(ppq) {
             let (sound, db) = (self.switch.sound(), self.switch.volume());
             if self.clicks.as_ref().is_none_or(|(k, _)| *k != (sound, db)) {
                 self.clicks = Some(((sound, db), [render_at(sound, false, self.rate, db), render_at(sound, true, self.rate, db)]));
             }
-            let accent = (tick / ppq) % u64::from(numerator.max(1)) == 0;
+            let accent = (tick / ppq).is_multiple_of(u64::from(numerator.max(1)));
             self.playing = Some((accent, 0));
         }
         let (Some((accent, pos)), Some((_, clicks))) = (self.playing.as_mut(), self.clicks.as_ref()) else { return };

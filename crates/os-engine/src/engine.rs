@@ -1408,11 +1408,10 @@ impl Engine {
                 let mut how = played
                     .filter(|_| plays_sample)
                     .map_or(Stretching::None, |(frames, r)| ch.sound.stretching(frames as f64 / f64::from(r.max(1)), tick_tempo));
-                if library.resample_stretches {
-                    if let Stretching::Whole { factor, .. } | Stretching::Realtime { factor, .. } = how {
+                if library.resample_stretches
+                    && let Stretching::Whole { factor, .. } | Stretching::Realtime { factor, .. } = how {
                         how = Stretching::Resample { speed: 1.0 / factor };
                     }
-                }
                 let (mut sample, mut length, mut speed, mut from_scale, mut realtime) = (sample, length, 1.0, 1.0, None);
                 match how {
                     Stretching::None => {}
@@ -1654,11 +1653,10 @@ impl Engine {
                 t.rate = 1.0;
             }
             // A reversed audio clip plays the reversed copy of its buffer (a hosted sampler reverses it itself).
-            if t.reverse && channels[t.channel].sample.is_some() {
-                if let Some(b) = reversed_copy(&mut channels[t.channel], library, t.buf) {
+            if t.reverse && channels[t.channel].sample.is_some()
+                && let Some(b) = reversed_copy(&mut channels[t.channel], library, t.buf) {
                     t.buf = b;
                 }
-            }
         }
         // A layer's notes play on its children: they get the copies for the keys the layer plays.
         let layered: Vec<(usize, u16)> = triggers
@@ -1949,12 +1947,11 @@ impl Engine {
     /// audio/sidechain.md "Hosted plugins' input buses").
     pub fn set_effect_ports(&mut self, track: usize, slot: usize, main: usize, aux: usize) {
         let Some(fx) = self.tracks.get_mut(track).and_then(|t| t.effects.iter_mut().find(|e| e.slot == slot)) else { return };
-        if let Fx::Hosted(_) = fx.fx {
-            if fx.ports != [main, aux] {
+        if let Fx::Hosted(_) = fx.fx
+            && fx.ports != [main, aux] {
                 fx.ports = [main, aux];
                 self.pdc.due = true;
             }
-        }
     }
 
     /// Where generator channel `channel`'s instrument's extra outputs go (spec: audio/multi-output.md): `ports[k]` for
@@ -3315,13 +3312,12 @@ impl Engine {
             self.jump_to(self.spans[0].0, true);
         }
         // A quantized song jump waits for a tick on its unit; markers on the tick it lands on do not act.
-        if let Some((unit, to)) = self.quantized_jump {
-            if self.tick % unit == 0 && !self.landed {
+        if let Some((unit, to)) = self.quantized_jump
+            && self.tick.is_multiple_of(unit) && !self.landed {
                 self.quantized_jump = None;
                 self.jump_to(to, false);
                 self.landed = true;
             }
-        }
         // Time markers in live song playback (spec: audio/transport.md "Time markers in SONG mode"): they act on the
         // tick playback reaches by playing, not while the time selection loops.
         let landed = std::mem::replace(&mut self.landed, false);
@@ -3335,8 +3331,8 @@ impl Engine {
             }
         }
         // A Marker pause coming: the channels' fade starts so that it ends on the marker, where playback then holds.
-        if marks_on && self.pause_at.is_none() && self.fade_out == 0 && self.fade_in == 0 {
-            if let Some(p) = self.marks.pause_ahead(self.tick).filter(|&p| p < self.end_tick) {
+        if marks_on && self.pause_at.is_none() && self.fade_out == 0 && self.fade_in == 0
+            && let Some(p) = self.marks.pause_ahead(self.tick).filter(|&p| p < self.end_tick) {
                 let fade = f64::from(self.rate) * PAUSE_FADE_SECONDS;
                 if ((p - self.tick - 1) as f64) * self.clock.samples_per_tick() < fade {
                     let mut c = self.clock;
@@ -3346,7 +3342,6 @@ impl Engine {
                     self.pause_at = Some(p);
                 }
             }
-        }
         // A looping engine starts again at tick 0 when the pattern is over (a song: at its Loop or Start marker), or
         // at its loop points' start on reaching their end; voices and effects carry on. Recording with Loop record
         // off, or past a Start recording marker, it runs on.
@@ -3866,11 +3861,10 @@ impl Engine {
             // A hosted instrument hears the layer's pitch as part of the note's tuning (the engine's voices follow
             // the layer's pitch while they sound).
             let mut c = Trigger { channel: child, via: Some(Via { layer: t.channel, gain }), cuts: Some(cuts), fine: t.fine + (adds.cents / 100.0) as f32, ..t };
-            if ch.realtime.is_some() {
-                if let Some(i) = ch.keyed.iter().position(|k| k.0 == t.key) {
+            if ch.realtime.is_some()
+                && let Some(i) = ch.keyed.iter().position(|k| k.0 == t.key) {
                     (c.buf, c.rate) = ((i + 1) as u16, 1.0);
                 }
-            }
             self.start_trigger(c, step);
         }
     }
@@ -4453,14 +4447,13 @@ fn mix_track(lane: Lane, cx: &multicore::MixCx, s: &mut multicore::MixScratch) {
     let (frames, limit) = (cx.frames, cx.limit);
     out.clear();
     // A monitored input joins what reaches the track, before its slots (spec: audio/track-io.md §2.2).
-    if let Some((inputs, ch, _)) = cx.io {
-        if let Some((l, r)) = input_channels(track.input, ch) {
+    if let Some((inputs, ch, _)) = cx.io
+        && let Some((l, r)) = input_channels(track.input, ch) {
             for (f, x) in buf.chunks_exact_mut(2).zip(inputs.chunks_exact(ch)) {
                 f[0] += x[l];
                 f[1] += x[r];
             }
         }
-    }
     // Disk recording, while the song plays (spec: audio/track-io.md §2.5).
     let tap = cx.record.and_then(|(r, at)| Some((r, at, track.rec?)));
     if let Some((r, _, _)) = tap {
@@ -4526,13 +4519,12 @@ fn mix_track(lane: Lane, cx: &multicore::MixCx, s: &mut multicore::MixScratch) {
     }
     // The direct output, after the fader matrix, besides the sends (the master's goes out in `route_out`); with Delay
     // audio output on it waits in its pad to be as late as the master's.
-    if let (Some((_, _, pairs)), true) = (cx.io, t != 0) {
-        if let Some(p) = usize::try_from(track.output).ok().filter(|&p| p < pairs) {
+    if let (Some((_, _, pairs)), true) = (cx.io, t != 0)
+        && let Some(p) = usize::try_from(track.output).ok().filter(|&p| p < pairs) {
             let direct = out.put(multicore::Dest::Pair(p));
             direct.extend_from_slice(buf);
             track.direct_pad.run(direct);
         }
-    }
     if let Some(c) = capture {
         // Each track's own lateness is skipped at the start (`take_track_audio`).
         let skip = skip.map_or(0, |s| {
@@ -4584,14 +4576,13 @@ fn rec_input(tap: &dyn RecordTap, t: usize, at: u64, arm: rec::Arm, input: i32, 
         take.resize(buf.len(), 0.0);
     }
     let heard = input >= 0 && arm.point == RecordPoint::WithMixer;
-    if let (Some((inputs, ch, _)), false) = (io, heard) {
-        if let Some((l, r)) = input_channels(arm.input, ch) {
+    if let (Some((inputs, ch, _)), false) = (io, heard)
+        && let Some((l, r)) = input_channels(arm.input, ch) {
             for (f, x) in take.chunks_exact_mut(2).zip(inputs.chunks_exact(ch)) {
                 f[0] += x[l];
                 f[1] += x[r];
             }
         }
-    }
     tap.push(t, at, take);
 }
 
@@ -4783,7 +4774,7 @@ fn instrument_job(cx: &InstCx, lane: InstLane, sc: &mut multicore::MixScratch) {
         for f in 0..n {
             let ended = |s: &InstClip| s.shape.since + s.age + f as u64 >= s.shape.total;
             let playing = shapes().any(|s| !ended(&*s));
-            let g: f32 = shapes().filter(|s| !(playing && ended(&**s))).map(|s| s.shape.at(s.age + f as u64)).product();
+            let g: f32 = shapes().filter(|s| !(playing && ended(s))).map(|s| s.shape.at(s.age + f as u64)).product();
             l[f] *= g;
             r[f] *= g;
         }
@@ -4987,7 +4978,7 @@ fn run_slot(
 /// the end meaning the last one; `None` when nothing is routed into it (spec: audio/sidechain.md "Settings").
 fn input(tracks: &[MixTrack], t: usize, k: usize) -> Option<usize> {
     let mut ins = (0..tracks.len()).filter(|&s| s != t && tracks[s].routes.iter().any(|r| r.dest == t));
-    let last = ins.clone().last();
+    let last = ins.clone().next_back();
     ins.nth(k.max(1) - 1).or(last)
 }
 
@@ -8004,8 +7995,8 @@ mod tests {
             let mut e = Engine::new(p, &mut lib, 48000, PlayMode::Song);
             e.set_instrument(0, log.clone());
             e.render_ticks(384, &mut Vec::new());
-            let tunes = log.lock().unwrap().0.clone();
-            tunes
+            
+            log.lock().unwrap().0.clone()
         };
         assert_eq!(run(&p), vec![(60, 7.0), (60, -6.0)], "the point's 700 cents, then the clip's -600");
         // Back before the point: the stored main pitch (0) again.
@@ -9817,7 +9808,7 @@ mod tests {
         let (out, skipped) = run(true);
         let first = skipped.iter().position(|&s| s).expect("bypassed once the track is silent");
         // The first note and its release sound for about three seconds: the hold starts when they end.
-        let silent_from = out.chunks(1024).position(|c| auto_bypass::silent(c)).unwrap();
+        let silent_from = out.chunks(1024).position(auto_bypass::silent).unwrap();
         // A second is 86 blocks; the silence may start inside the block before.
         assert!((silent_from + 84..silent_from + 88).contains(&first), "after the hold: {first} vs {silent_from}");
         assert!(skipped[first..].contains(&false), "the next note runs it again");

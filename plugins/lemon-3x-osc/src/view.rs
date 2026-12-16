@@ -869,7 +869,7 @@ fn wave_graph(c: &mut Canvas, g: Rect, cy: f32, w: &dsp::Wave, col: Color) {
 /// (`works`) is named as not available yet.
 pub fn hint(t: &Target, m: &dyn Model, st: &ViewState, names: &dyn Fn(&str) -> String) -> String {
     if !works(t) {
-        let name = t.param().map(|id| names(id)).unwrap_or_default();
+        let name = t.param().map(names).unwrap_or_default();
         return format!("{name}: not available yet");
     }
     match t {

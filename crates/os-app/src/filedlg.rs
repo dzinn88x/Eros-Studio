@@ -342,15 +342,14 @@ impl FileDlg {
         }
         self.filter = i;
         self.filter_open = false;
-        if self.mode == Mode::Save {
-            if let Some(ext) = self.filters[i].exts.first().cloned() {
+        if self.mode == Mode::Save
+            && let Some(ext) = self.filters[i].exts.first().cloned() {
                 let n = self.name.text.trim().to_string();
                 let stem = Path::new(&n).file_stem().map(|s| s.to_string_lossy().into_owned());
                 if let Some(stem) = stem.filter(|_| Path::new(&n).extension().is_some()) {
                     self.name.set(&format!("{stem}.{ext}"));
                 }
             }
-        }
         self.reread();
     }
 
@@ -365,7 +364,7 @@ impl FileDlg {
             self.name.set(&n);
         }
         self.list_focus = true;
-        self.into_view(i);
+        self.scroll_into_view(i);
     }
 
     /// Moves the selection by `d` rows (clamped).
@@ -387,7 +386,7 @@ impl FileDlg {
         ((self.view.get().h / ROW_H).floor() as i64).max(1)
     }
 
-    fn into_view(&mut self, i: usize) {
+    fn scroll_into_view(&mut self, i: usize) {
         let h = self.view.get().h;
         let (top, bottom) = (i as f32 * ROW_H, (i + 1) as f32 * ROW_H);
         if top < self.scroll {
@@ -442,14 +441,12 @@ impl FileDlg {
     /// Enter or the main button.
     pub fn accept(&mut self) -> Outcome {
         self.status = None;
-        if self.list_focus {
-            if let Some(e) = self.sel.and_then(|i| self.entries.get(i)).filter(|e| e.dir).cloned() {
-                if self.mode != Mode::Folder {
+        if self.list_focus
+            && let Some(e) = self.sel.and_then(|i| self.entries.get(i)).filter(|e| e.dir).cloned()
+                && self.mode != Mode::Folder {
                     self.go(self.dir.join(e.name));
                     return Outcome::Stay;
                 }
-            }
-        }
         let typed = self.name.text.trim().to_string();
         if self.mode == Mode::Folder {
             if typed.is_empty() {

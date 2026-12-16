@@ -9,6 +9,7 @@
 
 use os_model::Project;
 
+#[derive(Default)]
 pub struct Locked(Project, Option<&'static std::panic::Location<'static>>);
 
 impl Locked {
@@ -68,12 +69,6 @@ impl std::ops::Deref for Locked {
 impl std::fmt::Debug for Locked {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.0.fmt(f)
-    }
-}
-
-impl Default for Locked {
-    fn default() -> Self {
-        Locked(Project::default(), None)
     }
 }
 

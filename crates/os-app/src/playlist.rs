@@ -2703,8 +2703,8 @@ pub fn press_grid(app: &mut App, grid: Rect, right: bool) {
         }
     }
     // Audio clip handles: fades, fade tensions, gain (§9a).
-    if let (Some(ci), false) = (hit, right) {
-        if let Some(h) = handle_at(s, &g, ci, x, y) {
+    if let (Some(ci), false) = (hit, right)
+        && let Some(h) = handle_at(s, &g, ci, x, y) {
             arr_begin(s, ARRANGER_EDIT);
             let c = clips(&s.session)[ci];
             app.drag = Some(Drag::Pl(match h {
@@ -2722,7 +2722,6 @@ pub fn press_grid(app: &mut App, grid: Rect, right: bool) {
             app.invalidate();
             return;
         }
-    }
 
     // Automation points: drag, add, menu (Draw / Paint / Select tools) (§8).
     if let Some(ci) = hit {
@@ -2783,14 +2782,13 @@ pub fn press_grid(app: &mut App, grid: Rect, right: bool) {
                 app.hint = Cow::Owned(value_text(s, ch, p.value));
                 return;
             }
-            if !right {
-                if let Some(i) = handle_near(&s.session, &g, ci, x, y) {
+            if !right
+                && let Some(i) = handle_near(&s.session, &g, ci, x, y) {
                     auto_begin(s, ch, ARRANGER_EDIT);
                     let t0 = s.session.project.automation(ch).map_or(0.0, |a| a.points[i].tension);
                     app.drag = Some(Drag::Pl(PlDrag::Tension { ch, i, y0: y, t0 }));
                     return;
                 }
-            }
             if edge(g.clip_rect(&c), x) == 0 && curve_dist(&s.session, &g, ci, x, y).is_some_and(|d| d <= 6.0) {
                 // Left-click on the curve adds a point (owner); FL's right-click adds one too.
                 auto_begin(s, ch, ARRANGER_EDIT);
@@ -3039,13 +3037,12 @@ fn mute_at(app: &mut App, grid: Rect, on: bool) {
     let g = PGeom::new(&app.state, grid);
     if let Some(i) = clip_at(&app.state.session, &g, x, y) {
         let s = &mut app.state;
-        if let Some(c) = arr_mut(&mut s.session).clips.get_mut(i) {
-            if c.muted != on {
+        if let Some(c) = arr_mut(&mut s.session).clips.get_mut(i)
+            && c.muted != on {
                 c.muted = on;
                 s.session.dirty = true;
                 app.invalidate();
             }
-        }
     }
 }
 
@@ -3383,12 +3380,11 @@ pub fn drag_end(app: &mut App, d: PlDrag, grid: Rect) {
     auto_commit(s);
     // The drag's edit of the clips (`arr_begin` at the press) as one step; a click that changed nothing makes none.
     let begun = s.playlist.arr_before.is_some();
-    if !begun {
-        if let PlDrag::Move { orig, .. } = &d {
+    if !begun
+        && let PlDrag::Move { orig, .. } = &d {
             let idx: Vec<usize> = orig.iter().map(|&(i, _)| i).collect();
             crate::track_links::route_clips(&mut s.session, &idx);
         }
-    }
     arr_commit(s, extra);
     match d {
         PlDrag::Perform => {
@@ -3397,11 +3393,10 @@ pub fn drag_end(app: &mut App, d: PlDrag, grid: Rect) {
         }
         PlDrag::Slice { .. } => {
             // Nothing sliced: no step.
-            if let Some(Overlay::Slice { tick, t0, t1 }) = overlay {
-                if arr_edit(s, ARRANGER_EDIT, |s| slice(&mut s.session, tick, t0, t1)) == 0 {
+            if let Some(Overlay::Slice { tick, t0, t1 }) = overlay
+                && arr_edit(s, ARRANGER_EDIT, |s| slice(&mut s.session, tick, t0, t1)) == 0 {
                     crate::history::unrecord(&mut s.session);
                 }
-            }
         }
         PlDrag::ZoomBox { x0, y0 } => zoom_to(app, grid, x0, y0),
         PlDrag::Playback => app.state.session.transport.stop(),
@@ -3439,13 +3434,12 @@ pub fn drag_end(app: &mut App, d: PlDrag, grid: Rect) {
             }
         }
         // A moved marker went back in position order with its step (`set_markers`, above).
-        PlDrag::Marker { .. } => {
+        PlDrag::Marker { .. }
             // The song position went to the marker: playback follows, as from the ruler (§7a).
-            if app.state.session.transport.playing() && (app.state.session.transport.song() || !app.state.session.transport.paused()) {
+            if app.state.session.transport.playing() && (app.state.session.transport.song() || !app.state.session.transport.paused()) => {
                 let p = app.state.session.song_pos;
                 app.play_song_from(p);
             }
-        }
         _ => {}
     }
     let _ = g;
@@ -3766,11 +3760,10 @@ pub fn commit_edit(s: &mut State) {
     match e.target {
         // Names aren't in the playlist's step (`capture`): their own steps, which drop the empty one above.
         EditTarget::ArrangementName => {
-            if let (false, Some(arrangement)) = (text.trim().is_empty(), s.session.project.arrangement().map(|a| a.id.0)) {
-                if let Err(err) = crate::control_ui::command(s, "Arrangement name", None, vec![Command::SetArrangement { arrangement, name: text.trim().to_string() }]) {
+            if let (false, Some(arrangement)) = (text.trim().is_empty(), s.session.project.arrangement().map(|a| a.id.0))
+                && let Err(err) = crate::control_ui::command(s, "Arrangement name", None, vec![Command::SetArrangement { arrangement, name: text.trim().to_string() }]) {
                     s.message = Some(err);
                 }
-            }
         }
         EditTarget::TrackName(t) => {
             let def = format!("Track {}", t + 1);
@@ -3852,7 +3845,7 @@ pub fn commit_edit(s: &mut State) {
             }
             let c = match s.session.project.pattern(n).map(|p| p.id.0) {
                 Some(pattern) => Some(Command::SetPattern { pattern, name: Some(text), color: None, length: None }),
-                None => (!text.is_empty()).then(|| Command::AddPattern { name: Some(text), color: None, number: Some(n) }),
+                None => (!text.is_empty()).then_some(Command::AddPattern { name: Some(text), color: None, number: Some(n) }),
             };
             if let Some(Err(e)) = c.map(|c| crate::control_ui::command(s, "Pattern name", None, vec![c])) {
                 s.message = Some(e);
@@ -4544,7 +4537,7 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
             None
         }
         Cmd::ClipRandomColor(i) => {
-            let Some(src) = clips(&s.session).get(i).map(|c| c.source) else { return None };
+            let src = clips(&s.session).get(i).map(|c| c.source)?;
             let seed = (clips(&s.session).len() as u32).wrapping_mul(2654435761).wrapping_add(i as u32 * 40503);
             let rgb = hsl_rgb((seed % 360) as f32, 0.45, 0.45);
             let color = crate::control::command::color_text(Some(rgb));
@@ -4661,7 +4654,7 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
         }
         Cmd::ArrDelete => Some("The only arrangement cannot be deleted".into()),
         Cmd::ArrMerge(n) => {
-            let Some(other) = s.session.project.arrangements.iter().find(|a| a.number == n).cloned() else { return None };
+            let other = s.session.project.arrangements.iter().find(|a| a.number == n).cloned()?;
             arr_edit(s, ARRANGER_EDIT, |s| {
                 let a = arr_mut(&mut s.session);
                 // Copies: the other arrangement keeps its clips.
@@ -5774,7 +5767,7 @@ mod tests {
         assert_eq!(snap_place(s, &g, 230.0, false), 288);
         assert_eq!(snap_down(s, &g, 300.0, false), 288);
         s.playlist.snap = crate::snap::EditorSnap::Grid(Snap::Step);
-        assert_eq!(snap_place(s, &g, 300.0, false), 288 + 24 * 1, "a step counted from the bar's start (12 ticks off is half a step)");
+        assert_eq!(snap_place(s, &g, 300.0, false), 288 + 24, "a step counted from the bar's start (12 ticks off is half a step)");
         // 4/4 again, a 3/4 marker at bar 3 (tick 768): its bars are 288 ticks and count on from the 3rd.
         s.session.project.get_mut().bar = None;
         add_marker(&mut s.session, sig(768, 3, 4));
@@ -6060,7 +6053,7 @@ mod tests {
         let Some(Cmd::SlotWin(3, inner)) = leaf(&replace.children).map(|i| i.cmd.clone()) else { panic!("an effect to pick") };
         assert!(matches!(*inner, Cmd::Plugin(crate::plugin_menu::PlugCmd::Effect { slot: Some(2), .. })), "{inner:?}");
         run(&mut app, entry(&m, "Rename, color and icon...").cmd.clone());
-        assert_eq!(app.state.playlist.edit.as_ref().map(|e| e.target.clone()), Some(EditTarget::SlotName(t, k)));
+        assert_eq!(app.state.playlist.edit.as_ref().map(|e| e.target), Some(EditTarget::SlotName(t, k)));
         app.state.playlist.edit = None;
         run(&mut app, entry(&m, "Delete...").cmd.clone());
         assert!(crate::edit::mixer::track(&app.state.session, t).unwrap().slots[usize::from(k)].is_none(), "the slot is cleared");

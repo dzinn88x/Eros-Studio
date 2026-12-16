@@ -243,7 +243,7 @@ mod tests {
         assert!(path.parent().unwrap().ends_with("Recorded"));
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         assert!(name.starts_with("untitled_") && name.ends_with("_REC.wav"), "{name}");
-        let clip = app.state.session.project.arrangement().unwrap().clips.last().unwrap().clone();
+        let clip = *app.state.session.project.arrangement().unwrap().clips.last().unwrap();
         assert_eq!(clip.position, 0);
         assert!(app.state.session.history.entries(&crate::settings_file::store()).iter().any(|e| e.1 == RECORDED));
         let _ = std::fs::remove_file(&path);

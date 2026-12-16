@@ -11,7 +11,6 @@
 //! parameters and the editor are `lemon_small_fx::vocoder`.
 //!
 // spec: plugins/lemon-vocoder.md, plugins/vocodex.md
-#![allow(semicolon_in_expressions_from_non_local_macros)]
 
 use std::num::NonZeroU32;
 use std::sync::atomic::Ordering;
@@ -63,12 +62,11 @@ impl LemonVocoder {
     /// (an editor edit the host has not confirmed yet wins; stored values out of a knob's range play as stored).
     fn settings(&mut self) -> Settings {
         let v = self.params.raw_version.load(Ordering::Acquire);
-        if v != self.raw_seen {
-            if let Ok(b) = self.params.raw.try_read() {
+        if v != self.raw_seen
+            && let Ok(b) = self.params.raw.try_read() {
                 self.raw.clone_from(&b);
                 self.raw_seen = v;
             }
-        }
         let s: [i32; MAX] = self.params.settings(&self.raw);
         vc::settings(&self.raw, &s[..SPEC.settings.len()])
     }

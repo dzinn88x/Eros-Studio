@@ -739,7 +739,7 @@ impl Reverb {
 /// level through it). The same seed gives the same impulse.
 pub fn default_impulse(rate: u32, channels: usize, seconds: f64) -> Vec<Vec<f32>> {
     let n = ((seconds * rate as f64).round() as usize).max(1);
-    let mut rng = Rng::new(0x7e51_a_c0de);
+    let mut rng = Rng::new(0x7_e51a_c0de);
     (0..channels.max(1))
         .map(|_| {
             let mut h: Vec<f64> = (0..n).map(|i| rng.gauss() * (-6.907_755_278_982_137 * i as f64 / n as f64).exp()).collect();

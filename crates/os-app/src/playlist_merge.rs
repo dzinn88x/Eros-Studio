@@ -286,11 +286,10 @@ fn merged_points(s: &State, group: &[usize]) -> Vec<AutoPoint> {
         let (from, to) = (w0 + f64::from(a - c.position) / ppq, w0 + f64::from(b - c.position) / ppq);
         let at = |x: f64| os_model::curve::value_at(pts, x).unwrap_or(0.0);
         // The hold over a gap: the last value up to this clip's start.
-        if let Some(last) = out.last().copied() {
-            if beat(a) > last.beat {
+        if let Some(last) = out.last().copied()
+            && beat(a) > last.beat {
                 out.push(AutoPoint::new(beat(a), last.value));
             }
-        }
         if out.is_empty() {
             // The merged curve starts as the first clip's does.
             out.push(AutoPoint { beat: 0.0, value: at(from), tension: 0.0, mode: AutoMode::Single, id: os_model::Id::NONE, ..pts[0] });

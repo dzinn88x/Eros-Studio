@@ -840,7 +840,7 @@ fn grid_lines(ui: &mut Ui, s: &State, g: &PGeom, bars: &pl::Bars, sb: i32) {
         if bar_step == 1 && unit_t < ref_t {
             let mut q = 1;
             while q * unit_t < len {
-                let c = if (q * unit_t) % g.ppq == 0 { beat } else { beat.mix(t.grid, 0.5) };
+                let c = if (q * unit_t).is_multiple_of(g.ppq) { beat } else { beat.mix(t.grid, 0.5) };
                 ui.c.fill_rect(Rect::new(tick_x(at, q as f32 * unit), grid.y, 1.0, grid.h), c);
                 q += 1;
             }
@@ -1417,11 +1417,10 @@ fn with_points(mut pts: Vec<(f32, f32)>, a: &os_model::Automation, (x0, x1): (f3
         if !(x0..=x1).contains(&x) {
             continue;
         }
-        if k > 0 && a.points[k - 1].beat < p.beat {
-            if let Some(v) = a.value_at(p.beat - 1e-9) {
+        if k > 0 && a.points[k - 1].beat < p.beat
+            && let Some(v) = a.value_at(p.beat - 1e-9) {
                 knots.push((x, 0, y(v)));
             }
-        }
         knots.push((x, 1, y(p.value)));
     }
     if knots.is_empty() {
@@ -1630,13 +1629,12 @@ pub fn paint_overlays(ui: &mut Ui, s: &State) {
             let key = crate::motion::key((p.x.to_bits(), p.y.to_bits(), p.items.iter().map(|it| &*it.label).collect::<Vec<_>>()));
             let fx = MenuFx { s, slot: crate::motion::Slot::Popup, key, anchor: (p.x / k, p.y / k), k };
             let (_, rows) = popup_list(ui, &p.items, p.x / k, p.y / k, (w, h), p.sub, fx, p.scroll[0]);
-            if let Some(i) = p.sub {
-                if let (Some(item), Some(rr)) = (p.items.get(i), rows.get(i)) {
+            if let Some(i) = p.sub
+                && let (Some(item), Some(rr)) = (p.items.get(i), rows.get(i)) {
                     let key = crate::motion::key((key, i));
                     let fx = MenuFx { s, slot: crate::motion::Slot::Sub, key, anchor: (rr.right(), rr.y), k };
                     popup_list(ui, &item.children, rr.right(), rr.y - 2.0, (w, h), None, fx, p.scroll[1]);
                 }
-            }
         });
     }
     if let Some(e) = &s.playlist.edit

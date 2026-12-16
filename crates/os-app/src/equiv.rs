@@ -951,11 +951,10 @@ fn record(root: &Path, project: &str, seed: u64, steps: usize) -> Trace {
         let inputs = rig.generate(&mut rng);
         let fp = rig.run(&inputs);
         rig.undo_start(&mut opened_project);
-        if fp.differs(&before).iter().any(|p| ["project", "side", "lemon"].contains(p)) {
-            if let Some(k) = rig.aimed.clone() {
+        if fp.differs(&before).iter().any(|p| ["project", "side", "lemon"].contains(p))
+            && let Some(k) = rig.aimed.clone() {
                 rig.edits.insert(k);
             }
-        }
         before = fp.clone();
         out.push((inputs, fp));
     }

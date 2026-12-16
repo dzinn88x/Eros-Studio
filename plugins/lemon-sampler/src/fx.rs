@@ -90,8 +90,8 @@ pub fn build(raw: &Sample, src: &Source, k: &FxKey) -> Built {
         lp = Some((0, s[0].len() - 1));
     }
     // 5. Ping-pong.
-    if fx.ping_pong {
-        if let Some((a, b)) = lp.filter(|&(a, b)| a + 1 < b) {
+    if fx.ping_pong
+        && let Some((a, b)) = lp.filter(|&(a, b)| a + 1 < b) {
             for side in s.iter_mut() {
                 let mut v = Vec::with_capacity(side.len() + b - a - 1);
                 v.extend_from_slice(&side[..=b]);
@@ -101,7 +101,6 @@ pub fn build(raw: &Sample, src: &Source, k: &FxKey) -> Built {
             }
             lp = Some((a, b + (b - a - 1)));
         }
-    }
     // 6. The effects, only on more than three frames.
     if s[0].len() > 3 {
         // rs = 44100 / (file rate * (1 / output rate) * output rate), left to right.
@@ -437,8 +436,8 @@ fn effects(s: &mut Sides, lp: &mut Option<(usize, usize)>, fx: &SampleFx, src: &
         }
     }
     // Crossfade.
-    if fx.crossfade > 0 {
-        if let Some((a, b)) = *lp {
+    if fx.crossfade > 0
+        && let Some((a, b)) = *lp {
             let l = ((b - a + 1) as u64 * u64::from(fx.crossfade) / 2048) as usize;
             if l > 0 && b + 1 >= l {
                 let inv = 1.0 / l as f64;
@@ -454,7 +453,6 @@ fn effects(s: &mut Sides, lp: &mut Option<(usize, usize)>, fx: &SampleFx, src: &
                 *lp = Some(((a + l).min(b), b));
             }
         }
-    }
     // Swap stereo.
     if fx.flags & SampleFx::SWAP != 0 {
         s.swap(0, 1);

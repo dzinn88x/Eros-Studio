@@ -953,7 +953,9 @@ fn envelope_tab(ui: &mut Ui) {
         inst::panel_tab(ui.c, t, pr, 84.0, "");
         radio(ui, &id("on"), 21.0, 123.0, "");
         let lw = label(ui, 32.0, 123.0, "Envelope");
-        ui.hits.last_mut().map(|h| h.r.w += lw + 4.0);
+        if let Some(h) = ui.hits.last_mut() {
+            h.r.w += lw + 4.0;
+        }
         let mr = Rect::new(277.0, y(117.0), 14.0, 16.0);
         let st = ui.state(mr, &Target::EnvMenu);
         let col = if st.disabled { plug::OFF } else if st.hover { brand::MAIN } else { plug::DIM };
@@ -1232,7 +1234,7 @@ pub fn key_rows() -> (f32, f32, f32, f32, f32, f32) {
 pub fn key_at(st: &ViewState, x: f32, yy: f32) -> Option<i32> {
     let (_, kt, bb, kb, _, _) = key_rows();
     let (kt, bb, kb) = if st.hand { (y(365.0), y(400.0), y(454.0)) } else { (kt, bb, kb) };
-    if yy < kt || yy >= kb || x < KEYS_X || x >= KEYS_X + KEYS_W {
+    if yy < kt || yy >= kb || !(KEYS_X..KEYS_X + KEYS_W).contains(&x) {
         return None;
     }
     let cx = x - KEYS_X + scroll_px(st);
@@ -1404,7 +1406,7 @@ fn keyboard(ui: &mut Ui, root: i32, lo: i32, hi: i32, zone: bool) {
         if x + 20.0 < KEYS_X || x > KEYS_X + KEYS_W {
             continue;
         }
-        let col = if k == root { accent(t, 0x225cc3) } else if out(k) { t.s(0x6a6e74) } else { t.s(0x6a6e74) };
+        let col = if k == root { accent(t, 0x225cc3) } else { t.s(0x6a6e74) };
         ui.c.text(f, x.round() + 2.0, ty, col, &note_name(k));
     }
     if zone {

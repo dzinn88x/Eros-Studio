@@ -531,11 +531,10 @@ impl App {
                     crate::prefs::set_choice(&crate::prefs::EXTERNAL_INPUT, if *a == Answer::Yes { 1 } else { 2 });
                 }
                 // Ok with Remember my choice ticked turns the message off; Cancel never does.
-                else if let Some((entry, true)) = m.remember {
-                    if matches!(reply, Reply::Button(Answer::Ok | Answer::Yes)) {
+                else if let Some((entry, true)) = m.remember
+                    && matches!(reply, Reply::Button(Answer::Ok | Answer::Yes)) {
                         crate::messages::set(entry, false);
                     }
-                }
                 m.then
             }
             Body::File(f) => {
@@ -614,19 +613,17 @@ impl App {
         let Some(m) = self.state.dialogs.last_mut() else { return };
         let r = m.rect.get();
         // The type list closes on a click anywhere else.
-        if let Body::File(f) = &mut m.body {
-            if f.filter_open && !matches!(h, DHit::FilterItem(_) | DHit::Filter) {
+        if let Body::File(f) = &mut m.body
+            && f.filter_open && !matches!(h, DHit::FilterItem(_) | DHit::Filter) {
                 f.filter_open = false;
                 return;
             }
-        }
         // So does a Manage shortcuts list.
-        if let Body::Shortcuts(f) = &mut m.body {
-            if f.open.is_some() && !matches!(h, DHit::ShortcutChoice(_) | DHit::Shortcut(_)) {
+        if let Body::Shortcuts(f) = &mut m.body
+            && f.open.is_some() && !matches!(h, DHit::ShortcutChoice(_) | DHit::Shortcut(_)) {
                 f.open = None;
                 return;
             }
-        }
         match h {
             DHit::Body | DHit::List if !matches!(m.body, Body::File(_)) => {}
             DHit::Caption => self.drag = Some(Drag::Dialog { dx: x - r.x, dy: y - r.y }),

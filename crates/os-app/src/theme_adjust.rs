@@ -315,12 +315,11 @@ impl App {
     /// The picker shows another of its circle's colours.
     pub fn picker_part(&mut self, part: usize) {
         let text = self.theme_text();
-        if let Some(p) = &mut self.state.settings.picker {
-            if let Some(c) = parts(&text, p.swatch).get(part) {
+        if let Some(p) = &mut self.state.settings.picker
+            && let Some(c) = parts(&text, p.swatch).get(part) {
                 p.part = part;
                 p.hsv = hsv(c.colour);
             }
-        }
         self.invalidate();
     }
 
@@ -374,11 +373,10 @@ impl App {
             }
         }
         let text = self.theme_text();
-        if let Some(q) = &mut self.state.settings.picker {
-            if let Some(c) = parts(&text, q.swatch).get(q.part) {
+        if let Some(q) = &mut self.state.settings.picker
+            && let Some(c) = parts(&text, q.swatch).get(q.part) {
                 q.hsv = hsv(c.colour);
             }
-        }
         self.state.message = Some(format!("{}: back to how it was", SWATCHES[p.swatch]));
         self.invalidate();
     }

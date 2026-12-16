@@ -441,12 +441,11 @@ fn release_track(s: &mut State, track: u16, now: Option<u32>) {
             let cols = columns(s);
             let mut kept = cut_at(&s.session, &l, cur.end());
             let mut column = l.column;
-            if let Some(col) = step(set.motion, l.column, &used(s, &cols, track), &mut rng(t, track)) {
-                if let Some(c) = first_in_slot(s, &cols, track, col) {
+            if let Some(col) = step(set.motion, l.column, &used(s, &cols, track), &mut rng(t, track))
+                && let Some(c) = first_in_slot(s, &cols, track, col) {
                     kept.extend(passes(s, track, col, c, cur.end(), 0, set.motion));
                     column = col;
                 }
-            }
             s.session.perform.live.insert(track, Live { passes: kept, column, end: None, ..l });
             s.session.dirty = true;
         }
@@ -829,12 +828,12 @@ mod tests {
         let mut app = app();
         let s = &mut app.state;
         assert_eq!((zone(s), columns(s)), (Some(3072), vec![0, 1536]));
-        assert_eq!((slot_of(&s, 0), slot_of(&s, 1), slot_of(&s, 2)), (Some((0, 0)), Some((0, 1)), None));
+        assert_eq!((slot_of(s, 0), slot_of(s, 1), slot_of(s, 2)), (Some((0, 0)), Some((0, 1)), None));
         // Without markers, every bar is a column.
         arr_mut(&mut s.session).markers.retain(|m| m.kind == TimeMarker::START);
         assert_eq!(columns(s).len(), 8);
         s.session.project.get_mut().performance = Some(false);
-        assert_eq!((zone(s), slot_of(&s, 0)), (None, None));
+        assert_eq!((zone(s), slot_of(s, 0)), (None, None));
     }
 
     #[test]

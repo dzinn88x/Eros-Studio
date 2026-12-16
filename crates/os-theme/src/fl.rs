@@ -257,6 +257,7 @@ pub(crate) enum Role {
     Accent,
     Highlight,
     Text,
+    #[allow(dead_code)] // matched by the designs, kept for completeness of the role list
     Mute,
     StepEven,
     StepOdd,

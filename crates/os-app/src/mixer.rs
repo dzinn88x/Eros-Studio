@@ -1726,11 +1726,10 @@ fn run_now(app: &mut App, c: MCmd) -> Option<String> {
             let ask = fresh && track(&s.session, t).is_some_and(|m| m.rec_source != os_model::REC_EXTERNAL);
             if set_io(s, t, set_track!(s, t, audio_in: v)) {
                 // ... and arms the track (spec: audio/disk-recording.md §4).
-                if fresh {
-                    if let Some(m) = app.arm_tracks(&[t], true) {
+                if fresh
+                    && let Some(m) = app.arm_tracks(&[t], true) {
                         app.state.message = Some(m);
                     }
-                }
                 if ask {
                     app.ask_external(t);
                 }
@@ -2113,12 +2112,11 @@ impl App {
     /// Tesla, adding one when it has none; `new` (the button's right click) always adds one, in the first free slot.
     /// An added Tesla is an "Add effect" step, as FL's Edison is one ("insert effect plugin").
     pub fn audio_editor(&mut self, t: u16, new: bool) {
-        if !new {
-            if let Some(k) = first_tesla(&self.state.session, t) {
+        if !new
+            && let Some(k) = first_tesla(&self.state.session, t) {
                 self.state.session.fx_requests.push(FxReq::Show { track: t, slot: k });
                 return self.invalidate();
             }
-        }
         self.add_tesla(t, None);
     }
 
@@ -2388,8 +2386,8 @@ mod tests {
     /// The track menu entry `label` (searched in the submenus too): whether it is enabled, its command and its mark.
     fn track_entry(a: &App, n: u16, label: &str) -> (bool, Cmd, Mark) {
         let items = track_items(&a.state, n);
-        let all = items.iter().chain(items.iter().flat_map(|i| i.children.iter()));
-        let found = all.filter(|i| i.label == label && !i.head).last().unwrap_or_else(|| panic!("no entry {label}"));
+        let mut all = items.iter().chain(items.iter().flat_map(|i| i.children.iter()));
+        let found = all.rfind(|i| i.label == label && !i.head).unwrap_or_else(|| panic!("no entry {label}"));
         (found.enabled, found.cmd.clone(), found.mark)
     }
 
@@ -2984,7 +2982,7 @@ mod tests {
         let state = |a: &App| track(&a.state.session, 1).unwrap().slots[0].as_ref().unwrap().state.clone();
         assert_eq!(wrapper::input_ports(&state(&a)), [0, 2]);
         assert_eq!(wrapper::decode(&state(&a)), Some(plugin));
-        assert_eq!(labels(&a)[2].1, true);
+        assert!(labels(&a)[2].1);
         assert_eq!(crate::effect_ports::slot_ports(&a.state.session.project, 1, 0), (0, 2));
         track_mut(&mut a.state.session, 1).unwrap().slots[1] = Some(os_model::SlotPlugin { id: os_model::Id::NONE, name: "Fruity Limiter".into(), state: vec![] });
         assert!(run(&mut a, MCmd::SlotSidechain(1, 1)).is_some());
@@ -3511,7 +3509,7 @@ mod tests {
         let key = crate::plugins::fx_key(2, 0);
         let entry = |a: &App, label: &str| {
             let m = slot_menu(a, 0, 0.0, 0.0);
-            m.items.iter().find(|i| i.label == label && !i.head).map(|i| (i.enabled, i.mark.clone(), i.cmd.clone())).unwrap()
+            m.items.iter().find(|i| i.label == label && !i.head).map(|i| (i.enabled, i.mark, i.cmd.clone())).unwrap()
         };
         assert_eq!(entry(&a, "Auto-bypass when silent"), (true, Mark::Check(false), Cmd::PluginCpu(key, true)), "new slots start off");
         assert_eq!(entry(&a, "Allow threaded processing"), (true, Mark::Check(true), Cmd::PluginCpu(key, false)));
@@ -3554,7 +3552,7 @@ mod tests {
         let auto = |a: &App| {
             let m = options_menu(&a.state, 0.0, 0.0);
             let pdc = m.items.iter().find(|i| i.label == "Plugin delay compensation").unwrap();
-            pdc.children.iter().find(|i| i.label == "Automatic").map(|i| (i.enabled, i.mark.clone(), i.cmd.clone())).unwrap()
+            pdc.children.iter().find(|i| i.label == "Automatic").map(|i| (i.enabled, i.mark, i.cmd.clone())).unwrap()
         };
         assert_eq!(auto(&a), (true, Mark::Check(true), Cmd::Mixer(MCmd::PdcAuto)));
         assert_eq!(run(&mut a, MCmd::PdcAuto).as_deref(), Some("Automatic plugin delay compensation off"));
@@ -3574,7 +3572,7 @@ mod tests {
         let view = |a: &App| {
             let m = options_menu(&a.state, 0.0, 0.0);
             let v = m.items.iter().find(|i| i.label == "View").unwrap();
-            v.children.iter().map(|i| (i.label.to_string(), i.enabled, i.mark.clone())).collect::<Vec<_>>()
+            v.children.iter().map(|i| (i.label.to_string(), i.enabled, i.mark)).collect::<Vec<_>>()
         };
         let (v, first) = (view(&a), ("Waveforms".into(), true, Mark::Check(false)));
         assert_eq!((v[0].clone(), v.last().cloned()), (first, Some(("Extra properties".into(), true, Mark::Check(true)))));

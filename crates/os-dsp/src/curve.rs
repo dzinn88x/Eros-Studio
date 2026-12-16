@@ -746,12 +746,11 @@ impl Walk {
         if self.stage >= RELEASED || !c.enabled {
             return;
         }
-        if c.has_steps && self.passed_step && !self.holding && self.count >= 2 && self.stage != WAITING {
-            if self.find_step(c) {
+        if c.has_steps && self.passed_step && !self.holding && self.count >= 2 && self.stage != WAITING
+            && self.find_step(c) {
                 self.stage = WAITING;
                 return;
             }
-        }
         self.release_now(c);
     }
 

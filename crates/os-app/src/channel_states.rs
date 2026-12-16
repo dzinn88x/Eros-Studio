@@ -101,11 +101,10 @@ pub fn state_bytes(app: &mut App, row: usize) -> Result<Vec<u8>, String> {
         if let Some(st) = app.state.session.plugins.state(row).filter(|_| lemon) {
             crate::plugins::store_sampler(&app.state.session.settings, &mut ch, &st);
         }
-        if let Some(p) = app.state.session.plugins.sampler_path(row).filter(|p| !p.is_empty()) {
-            if !ch.sample_path.as_deref().is_some_and(|old| crate::plugins::resolve_sample(&app.state.session.settings, old) == p) {
+        if let Some(p) = app.state.session.plugins.sampler_path(row).filter(|p| !p.is_empty())
+            && !ch.sample_path.as_deref().is_some_and(|old| crate::plugins::resolve_sample(&app.state.session.settings, old) == p) {
                 ch.sample_path = Some(p);
             }
-        }
     }
     ch.index = 0;
     ch.id = os_model::Id::NONE;

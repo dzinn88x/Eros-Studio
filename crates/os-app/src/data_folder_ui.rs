@@ -277,7 +277,7 @@ impl App {
     /// specified folder keeps the folder in use and opens no picker. A change counts as a change of the project.
     pub fn set_data_folder_choice(&mut self, i: u32) -> Option<String> {
         let s = &mut self.state;
-        let Some(&label) = CHOICES.get(i as usize) else { return None };
+        let &label = CHOICES.get(i as usize)?;
         if i != choice(&s.session.project) {
             let now = folder(s);
             let text = match i {

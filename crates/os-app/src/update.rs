@@ -287,11 +287,10 @@ impl Updates {
             }
         });
         let off = std::env::var_os(NO_CHECK).is_some_and(|v| v == "1");
-        if enabled() && !off && crate::prefs::check(&crate::prefs::AUTO_CHECK_UPDATES) && target().is_ok() {
-            if let Err(e) = self.start(crate::prefs::check(&crate::prefs::AUTO_DOWNLOAD_UPDATES)) {
+        if enabled() && !off && crate::prefs::check(&crate::prefs::AUTO_CHECK_UPDATES) && target().is_ok()
+            && let Err(e) = self.start(crate::prefs::check(&crate::prefs::AUTO_DOWNLOAD_UPDATES)) {
                 eprintln!("Lemon Studio: update check: {e}");
             }
-        }
         told
     }
 

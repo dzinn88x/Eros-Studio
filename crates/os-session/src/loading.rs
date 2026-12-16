@@ -58,14 +58,15 @@ impl Loading {
         let workers = workers(st, files.len());
         for _ in 0..workers {
             let (queue, tx) = (queue.clone(), tx.clone());
-            std::thread::spawn(move || loop {
-                let Some(path) = queue.lock().ok().and_then(|mut q| q.pop()) else { break };
-                let s = os_engine::sample::load_shared(&path).ok();
-                let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-                if tx.send((name, s)).is_err() {
-                    break;
+            std::thread::spawn(move || {
+                while let Some(path) = queue.lock().ok().and_then(|mut q| q.pop()) {
+                    let s = os_engine::sample::load_shared(&path).ok();
+                    let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                    if tx.send((name, s)).is_err() {
+                        break;
+                    }
+                    os_clap::wake();
                 }
-                os_clap::wake();
             });
         }
         let plugins = project.channels.iter().filter(|c| c.kind == os_model::ChannelKind::Plugin).count()
@@ -168,7 +169,11 @@ pub fn tick(ses: &mut crate::session::Session, scanning: bool) -> Option<bool> {
     };
     let deadline = std::time::Instant::now() + HOST_BUDGET;
     // Then the plugin channels and mixer effects, under the same budget, then the samplers' played samples.
-    if decoded && sync_samplers(ses, Some(deadline)) && host_plugins(ses, deadline, scanning) && ses.loading.as_mut().is_some_and(|l| l.builds_done()) {
+    if decoded
+        && sync_samplers(ses, Some(deadline))
+        && host_plugins(ses, deadline, scanning)
+        && ses.loading.as_mut().is_some_and(|l| l.builds_done())
+    {
         ses.loading = None;
         ses.samples.wait = false;
         return Some(true);
@@ -242,8 +247,13 @@ fn host_plugins(ses: &mut crate::session::Session, deadline: std::time::Instant,
         crate::project_plugins::host_native(ses, scanning);
     }
     ses.plugins.host_deadline = None;
-    let samplers = ses.hosted_rows.iter().filter(|&&r| ses.project.channels.get(r).is_some_and(|c| c.kind.is_sampler())).count();
-    let done = (ses.plugins.hosted.len() + ses.plugins.wrap_failed.len() + ses.plugins.fx_failed.len() + ses.plugins.native_failed.len()).saturating_sub(samplers);
+    let samplers =
+        ses.hosted_rows.iter().filter(|&&r| ses.project.channels.get(r).is_some_and(|c| c.kind.is_sampler())).count();
+    let done = (ses.plugins.hosted.len()
+        + ses.plugins.wrap_failed.len()
+        + ses.plugins.fx_failed.len()
+        + ses.plugins.native_failed.len())
+    .saturating_sub(samplers);
     let more = ses.plugins.host_more;
     if let Some(l) = &mut ses.loading {
         l.label.clear();
@@ -255,5 +265,3 @@ fn host_plugins(ses: &mut crate::session::Session, deadline: std::time::Instant,
     }
     !more
 }
-
-

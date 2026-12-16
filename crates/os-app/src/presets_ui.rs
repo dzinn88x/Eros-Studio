@@ -339,8 +339,19 @@ pub fn dropped(app: &mut App, path: &Path) -> Option<String> {
 /// Presets dropped where a new instance was made load once it is hosted (or are given up after [`WAIT`]).
 pub fn pending_tick(app: &mut App) {
     if !app.state.session.plugins.preset_waits.is_empty() {
-        app.host(|ses| pending_in(ses));
+        app.host(pending_in);
     }
+}
+
+/// The user changed the state of the instance under `key` in its own window (host link `Edited`): what changed since
+/// its window last knew it (`EditorHost::take_known`) goes to the session, which makes it a step
+/// (`presets::window_edit_in`).
+#[cfg(plugin_windows)]
+pub fn window_edit(app: &mut App, key: usize) {
+    let Some(now) = app.state.session.plugins.state(key) else { return };
+    let changes = app.state.session.history.changes();
+    let edit = app.state.editor_host.take_known(key, &now, changes);
+    window_edit_in(&mut app.state.session, key, edit);
 }
 
 #[cfg(test)]
@@ -612,15 +623,4 @@ mod tests {
         assert!((app.state.session.plugins.param_value(0, knob.id).unwrap() - 0.25).abs() < 1e-3);
         let _ = std::fs::remove_dir_all(&dir);
     }
-}
-
-/// The user changed the state of the instance under `key` in its own window (host link `Edited`): what changed since
-/// its window last knew it (`EditorHost::take_known`) goes to the session, which makes it a step
-/// (`presets::window_edit_in`).
-#[cfg(plugin_windows)]
-pub fn window_edit(app: &mut App, key: usize) {
-    let Some(now) = app.state.session.plugins.state(key) else { return };
-    let changes = app.state.session.history.changes();
-    let edit = app.state.editor_host.take_known(key, &now, changes);
-    window_edit_in(&mut app.state.session, key, edit);
 }

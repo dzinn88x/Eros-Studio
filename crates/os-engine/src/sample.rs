@@ -87,11 +87,10 @@ pub fn held(path: &Path) -> bool {
 pub fn load_shared(path: &Path) -> Result<Arc<Sample>, SampleError> {
     let live = live();
     let st = stamp(path);
-    if let (Some(st), Ok(map)) = (st, live.lock()) {
-        if let Some(s) = map.get(path).filter(|(_, s)| *s == st).and_then(|(w, _)| w.upgrade()) {
+    if let (Some(st), Ok(map)) = (st, live.lock())
+        && let Some(s) = map.get(path).filter(|(_, s)| *s == st).and_then(|(w, _)| w.upgrade()) {
             return Ok(s);
         }
-    }
     let s = Arc::new(load(path)?);
     if let (Some(st), Ok(mut map)) = (st, live.lock()) {
         map.retain(|_, (w, _)| w.strong_count() > 0);

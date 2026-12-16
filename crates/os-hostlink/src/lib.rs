@@ -416,11 +416,10 @@ mod local {
 
         /// The editor's hint line, for the host's title bar.
         pub fn set_hint(&self, s: &str) {
-            if let Ok(mut h) = self.hint.lock() {
-                if *h != s {
+            if let Ok(mut h) = self.hint.lock()
+                && *h != s {
                     s.clone_into(&mut h);
                 }
-            }
         }
 
         /// The editor's content size changed (it resized itself, or took a size the host asked for); the host's frame

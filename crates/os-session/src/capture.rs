@@ -166,11 +166,7 @@ impl Input {
     /// "In 1 - In 2", "In 3" (spec §2 The button and the menu).
     pub fn label(&self) -> String {
         let n = self.first + 1;
-        if self.stereo {
-            format!("In {n} - In {}", n + 1)
-        } else {
-            format!("In {n}")
-        }
+        if self.stereo { format!("In {n} - In {}", n + 1) } else { format!("In {n}") }
     }
 
     /// As kept in `settings.txt` (`rec_input`).
@@ -307,7 +303,7 @@ where
     let channels = usize::from(config.channels).max(1);
     device
         .build_input_stream::<T, _, _>(
-            config.clone(),
+            *config,
             move |data: &[T], _| {
                 // An input past the device's channels is its last one.
                 capture()

@@ -394,11 +394,10 @@ fn accept_pattern(s: &mut State, n: u16) {
             }
         }
         _ => {
-            if let (Ok(v), Some(pattern)) = (b.text.trim().trim_start_matches('+').parse::<i32>(), pat_id(s, n)) {
-                if let Some(e) = apply(s, "Transpose", vec![Command::TransposePattern { pattern, semitones: v, channels: Vec::new() }]) {
+            if let (Ok(v), Some(pattern)) = (b.text.trim().trim_start_matches('+').parse::<i32>(), pat_id(s, n))
+                && let Some(e) = apply(s, "Transpose", vec![Command::TransposePattern { pattern, semitones: v, channels: Vec::new() }]) {
                     s.message = Some(e);
                 }
-            }
         }
     }
 }
@@ -453,11 +452,10 @@ pub fn set_color(s: &mut State, i: usize) {
             }
         }
         Some(BoxTarget::Rack(rb @ (crate::rack::RBox::Channel(_) | crate::rack::RBox::ColorSel))) => {
-            if let Some(col) = col {
-                if let Some(e) = crate::rack::box_color(s, rb, col.for_channel()) {
+            if let Some(col) = col
+                && let Some(e) = crate::rack::box_color(s, rb, col.for_channel()) {
                     s.message = Some(e);
                 }
-            }
         }
         _ => return,
     }

@@ -235,11 +235,10 @@ impl Citrus {
         let sends = ctx.patch.sends;
         self.random = random;
         self.previous = Some(n.levels.pitch);
-        if sends {
-            if let Some(sec) = &mut self.section {
+        if sends
+            && let Some(sec) = &mut self.section {
                 sec.started_send = true;
             }
-        }
         self.notes.push(Playing { id, shared, own, voices });
         let count: usize = self.notes.iter().map(|p| p.voices.len()).sum();
         if count > MAX_VOICES && self.notes.len() > 1 {

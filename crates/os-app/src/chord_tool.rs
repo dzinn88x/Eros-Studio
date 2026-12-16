@@ -121,6 +121,7 @@ fn numeral(t: &str) -> Option<(usize, bool, &str)> {
 }
 
 /// One chord of a progression in key `key` (root pitch class, minor); `Ok(None)` is a bar without a chord.
+#[allow(clippy::result_unit_err)]
 pub fn parse_chord(t: &str, key: (u8, bool)) -> Result<Option<Chord>, ()> {
     if t == "_" {
         return Ok(None);

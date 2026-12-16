@@ -849,6 +849,48 @@ pub fn zoom_time(s: &mut State, g: &Geom, x: f32, from: f32, notches: f32) {
     p.scroll_x = (tick - (x - g.grid.x) / ppt).max(0.0);
 }
 
+/// The grid's light rows from each tick on (spec: ui/piano-scale-highlighting.md §2, §6), as (tick, pitch classes with
+/// bit `pc`), the first at tick 0: the Scale highlighting setting, then each key marker of the pattern from its tick.
+/// With Note grid highlights off, every row is light.
+pub fn highlight_spans(s: &State) -> Vec<(u32, u16)> {
+    if !s.piano.highlights {
+        return vec![(0, 0xFFF)];
+    }
+    scale_spans(s)
+}
+
+/// The scale's keys from each tick on, as [`highlight_spans`] whether Note grid highlights are on or not: what Snap
+/// to scale snaps to (spec: ui/piano-scale-snap.md). Before the first key marker the setting shades (Lemon Studio's
+/// choice: FL was not measured with a key marker after tick 0 alone).
+pub fn scale_spans(s: &State) -> Vec<(u32, u16)> {
+    let pat = s.session.project.pattern(s.pattern());
+    let setting = s.session.project.scale_highlight.unwrap_or_default();
+    let base = setting.light_keys().unwrap_or_else(|| automatic(pat.map_or(&[][..], |p| &p.notes)));
+    let mut keys: Vec<(u32, u16)> = pat.map_or(&[][..], |p| &p.markers).iter().filter_map(|m| Some((m.position, m.light_keys()?))).collect();
+    keys.sort_by_key(|&(at, _)| at);
+    let mut v = vec![(0, base)];
+    for (at, k) in keys {
+        match v.last_mut() {
+            Some(last) if last.0 == at => last.1 = k,
+            _ => v.push((at, k)),
+        }
+    }
+    v
+}
+
+/// Automatic's light rows for `notes` (spec: ui/piano-scale-highlighting.md §2): every row for none, else the scale
+/// `os_model::detect_scale` finds (Lemon Studio's rule).
+pub fn automatic(notes: &[Note]) -> u16 {
+    let used = notes.iter().fold(0u16, |m, n| m | 1 << (n.key % 12));
+    let first = notes.iter().min_by_key(|n| (n.position, n.key)).map_or(0, |n| (n.key % 12) as u8);
+    os_model::detect_scale(used, first).map_or(0xFFF, |(i, root)| os_model::scale_keys(i, root))
+}
+
+/// The pitch class the keyboard's root labels sit on (spec: ui/piano-scale-highlighting.md §4).
+pub fn label_root(s: &State) -> u8 {
+    s.session.project.scale_highlight.unwrap_or_default().label_root()
+}
+
 #[cfg(test)]
 mod tests {
     /// What the grid shades from each tick on (spec: ui/piano-scale-highlighting.md §2, §6), and what it looks like:
@@ -1313,46 +1355,4 @@ mod tests {
         }
         set_check(&AUTO_ZOOM_PIANO, false);
     }
-}
-
-/// The grid's light rows from each tick on (spec: ui/piano-scale-highlighting.md §2, §6), as (tick, pitch classes with
-/// bit `pc`), the first at tick 0: the Scale highlighting setting, then each key marker of the pattern from its tick.
-/// With Note grid highlights off, every row is light.
-pub fn highlight_spans(s: &State) -> Vec<(u32, u16)> {
-    if !s.piano.highlights {
-        return vec![(0, 0xFFF)];
-    }
-    scale_spans(s)
-}
-
-/// The scale's keys from each tick on, as [`highlight_spans`] whether Note grid highlights are on or not: what Snap
-/// to scale snaps to (spec: ui/piano-scale-snap.md). Before the first key marker the setting shades (Lemon Studio's
-/// choice: FL was not measured with a key marker after tick 0 alone).
-pub fn scale_spans(s: &State) -> Vec<(u32, u16)> {
-    let pat = s.session.project.pattern(s.pattern());
-    let setting = s.session.project.scale_highlight.unwrap_or_default();
-    let base = setting.light_keys().unwrap_or_else(|| automatic(pat.map_or(&[][..], |p| &p.notes)));
-    let mut keys: Vec<(u32, u16)> = pat.map_or(&[][..], |p| &p.markers).iter().filter_map(|m| Some((m.position, m.light_keys()?))).collect();
-    keys.sort_by_key(|&(at, _)| at);
-    let mut v = vec![(0, base)];
-    for (at, k) in keys {
-        match v.last_mut() {
-            Some(last) if last.0 == at => last.1 = k,
-            _ => v.push((at, k)),
-        }
-    }
-    v
-}
-
-/// Automatic's light rows for `notes` (spec: ui/piano-scale-highlighting.md §2): every row for none, else the scale
-/// `os_model::detect_scale` finds (Lemon Studio's rule).
-pub fn automatic(notes: &[Note]) -> u16 {
-    let used = notes.iter().fold(0u16, |m, n| m | 1 << (n.key % 12));
-    let first = notes.iter().min_by_key(|n| (n.position, n.key)).map_or(0, |n| (n.key % 12) as u8);
-    os_model::detect_scale(used, first).map_or(0xFFF, |(i, root)| os_model::scale_keys(i, root))
-}
-
-/// The pitch class the keyboard's root labels sit on (spec: ui/piano-scale-highlighting.md §4).
-pub fn label_root(s: &State) -> u8 {
-    s.session.project.scale_highlight.unwrap_or_default().label_root()
 }

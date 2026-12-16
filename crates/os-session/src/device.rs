@@ -97,11 +97,7 @@ impl Periods {
 
     /// The device's own period ("Device"): exclusive, its default at `rate`; shared, the system mixer's default for it.
     pub fn own(&self, exclusive: bool, rate: u32) -> u32 {
-        if exclusive {
-            self.exclusive_frames(rate).0
-        } else {
-            self.shared_period()
-        }
+        if exclusive { self.exclusive_frames(rate).0 } else { self.shared_period() }
     }
 
     /// Shared mode's period: the system mixer's default for the device.
@@ -416,7 +412,7 @@ impl os_engine::DeviceInput for InputReader {
         if ch == 0 || opened != self.opened {
             (self.at, self.opened) = (None, opened);
         }
-        if ch == 0 || out.len() % ch != 0 {
+        if ch == 0 || !out.len().is_multiple_of(ch) {
             out.fill(0.0);
             return;
         }
@@ -528,7 +524,9 @@ pub fn init_thread() {
 pub fn pump() {
     #[cfg(windows)]
     unsafe {
-        use windows_sys::Win32::UI::WindowsAndMessaging::{DispatchMessageW, PeekMessageW, TranslateMessage, MSG, PM_REMOVE};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            DispatchMessageW, PeekMessageW, TranslateMessage, MSG, PM_REMOVE,
+        };
         let mut msg: MSG = std::mem::zeroed();
         while PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_REMOVE) != 0 {
             TranslateMessage(&msg);
@@ -587,14 +585,20 @@ impl InputSource {
     /// An ASIO driver's inputs (`None` when it opened none).
     pub fn of_asio(d: &DeviceInfo) -> Option<InputSource> {
         (d.host == ASIO && d.inputs > 0).then(|| {
-            let names = (0..usize::from(d.inputs)).map(|c| d.in_names.get(c).cloned().unwrap_or_else(|| format!("In {}", c + 1))).collect();
+            let names = (0..usize::from(d.inputs))
+                .map(|c| d.in_names.get(c).cloned().unwrap_or_else(|| format!("In {}", c + 1)))
+                .collect();
             InputSource { name: d.name.clone(), names }
         })
     }
 
     /// The system's input device with `channels` inputs: a stereo one's are its left and right.
     pub fn of_system(name: &str, channels: usize) -> InputSource {
-        let names = if channels == 2 { vec!["Left".into(), "Right".into()] } else { (1..=channels).map(|c| format!("In {c}")).collect() };
+        let names = if channels == 2 {
+            vec!["Left".into(), "Right".into()]
+        } else {
+            (1..=channels).map(|c| format!("In {c}")).collect()
+        };
         InputSource { name: name.to_string(), names }
     }
 }
@@ -791,7 +795,8 @@ fn open_device(cfg: &AudioCfg, xruns: &Arc<AtomicU64>, wait: bool) -> Result<Ope
             Err(e) => e,
         };
         let system = AudioCfg { asio: false, device: None, exclusive: false, ..cfg.clone() };
-        let mut o = open_system(&system, xruns).map_err(|f| format!("Couldn't open {name}: {e} (nor the default device: {f})"))?;
+        let mut o = open_system(&system, xruns)
+            .map_err(|f| format!("Couldn't open {name}: {e} (nor the default device: {f})"))?;
         let instead = format!("Couldn't open {name}: {e}; using {}", o.info.name);
         say_instead(&mut o, instead);
         return Ok(o);
@@ -847,14 +852,24 @@ fn open_exclusive(cfg: &AudioCfg, xruns: &Arc<AtomicU64>, wait: bool) -> Result<
     let (inbox, outbox, errors) = queues(xruns);
     let mix = Mix::new(inbox.clone(), outbox.clone());
     let shared = AudioCfg { exclusive: false, buffer: cfg.buffer.filter(|&b| b != audio_cfg::SMALLEST), ..cfg.clone() };
-    let refused = match wasapi::open(cfg.device.as_deref(), wasapi::Mode::Exclusive, cfg.rate, cfg.buffer, mix, errors.clone()) {
-        Ok(w) => return Ok(wasapi_open(w, WASAPI_EXCLUSIVE, inbox, outbox, errors)),
-        Err(Refused::Missing) => return open_shared(&shared, xruns, wait),
-        Err(r @ Refused::InUse) if wait => return Err(format!("Couldn't open {}: {}", cfg.device.as_deref().unwrap_or("the default device"), r.why())),
-        Err(r) => r.why(),
-    };
+    let refused =
+        match wasapi::open(cfg.device.as_deref(), wasapi::Mode::Exclusive, cfg.rate, cfg.buffer, mix, errors.clone()) {
+            Ok(w) => return Ok(wasapi_open(w, WASAPI_EXCLUSIVE, inbox, outbox, errors)),
+            Err(Refused::Missing) => return open_shared(&shared, xruns, wait),
+            Err(r @ Refused::InUse) if wait => {
+                return Err(format!(
+                    "Couldn't open {}: {}",
+                    cfg.device.as_deref().unwrap_or("the default device"),
+                    r.why()
+                ));
+            }
+            Err(r) => r.why(),
+        };
     let mut o = open_shared(&shared, xruns, false).map_err(|f| {
-        format!("Couldn't open {}: {refused} (nor in shared mode: {f})", cfg.device.as_deref().unwrap_or("the default device"))
+        format!(
+            "Couldn't open {}: {refused} (nor in shared mode: {f})",
+            cfg.device.as_deref().unwrap_or("the default device")
+        )
     })?;
     let name = cfg.device.clone().unwrap_or_else(|| o.info.name.clone());
     let instead = if o.info.name == name {
@@ -890,13 +905,39 @@ fn open_small(cfg: &AudioCfg, xruns: &Arc<AtomicU64>) -> Result<Open, Option<Str
 fn wasapi_open(w: wasapi::Opened, host: &'static str, inbox: Arc<Queue>, outbox: Arc<Queue>, errors: Errors) -> Open {
     let i = w.info;
     let fixed = Some(if host == WASAPI_EXCLUSIVE { i.period } else { i.buffer });
-    let info = DeviceInfo { host, name: i.name, rate: i.rate, fixed, buffers: Some(i.range), channels: i.channels, inputs: 0, out_names: Vec::new(), in_names: Vec::new(), input_latency: None, rates: Vec::new(), sizes: Vec::new(), latency: i.latency, instead: None };
-    Open { _stream: Stream::Wasapi(w.out), inbox, outbox, info, note: None, failed: errors.failed, fault: errors.fault, input: None, input_failed: false }
+    let info = DeviceInfo {
+        host,
+        name: i.name,
+        rate: i.rate,
+        fixed,
+        buffers: Some(i.range),
+        channels: i.channels,
+        inputs: 0,
+        out_names: Vec::new(),
+        in_names: Vec::new(),
+        input_latency: None,
+        rates: Vec::new(),
+        sizes: Vec::new(),
+        latency: i.latency,
+        instead: None,
+    };
+    Open {
+        _stream: Stream::Wasapi(w.out),
+        inbox,
+        outbox,
+        info,
+        note: None,
+        failed: errors.failed,
+        fault: errors.fault,
+        input: None,
+        input_failed: false,
+    }
 }
 
 /// The two queues a new stream's callback takes its sources from and hands them back on, and where its errors go.
 fn queues(xruns: &Arc<AtomicU64>) -> (Arc<Queue>, Arc<Queue>, Errors) {
-    let errors = Errors { failed: Arc::new(AtomicBool::new(false)), fault: Arc::new(Mutex::new(None)), xruns: xruns.clone() };
+    let errors =
+        Errors { failed: Arc::new(AtomicBool::new(false)), fault: Arc::new(Mutex::new(None)), xruns: xruns.clone() };
     (Arc::new(Queue::new(MAX_SOURCES)), Arc::new(Queue::new(MAX_SOURCES)), errors)
 }
 
@@ -906,8 +947,33 @@ fn open_asio(name: &str, cfg: &AudioCfg, xruns: &Arc<AtomicU64>) -> Result<Open,
     let (inbox, outbox, errors) = queues(xruns);
     let a = asio::open(name, cfg.rate, cfg.buffer, Mix::new(inbox.clone(), outbox.clone()), errors.clone())?;
     let (fixed, buffers) = (Some(a.frames), Some(a.buffers));
-    let info = DeviceInfo { host: ASIO, name: name.to_string(), rate: a.rate, fixed, buffers, channels: a.channels, inputs: a.inputs, out_names: a.out_names, in_names: a.in_names, input_latency: a.input_latency, rates: a.rates, sizes: a.sizes, latency: a.latency, instead: None };
-    Ok(Open { _stream: Stream::Asio(a.out), inbox, outbox, info, note: None, failed: errors.failed, fault: errors.fault, input: None, input_failed: false })
+    let info = DeviceInfo {
+        host: ASIO,
+        name: name.to_string(),
+        rate: a.rate,
+        fixed,
+        buffers,
+        channels: a.channels,
+        inputs: a.inputs,
+        out_names: a.out_names,
+        in_names: a.in_names,
+        input_latency: a.input_latency,
+        rates: a.rates,
+        sizes: a.sizes,
+        latency: a.latency,
+        instead: None,
+    };
+    Ok(Open {
+        _stream: Stream::Asio(a.out),
+        inbox,
+        outbox,
+        info,
+        note: None,
+        failed: errors.failed,
+        fault: errors.fault,
+        input: None,
+        input_failed: false,
+    })
 }
 
 /// Opens a Windows (ALSA, Core Audio) device's stream for `cfg`: its device, rate and buffer length, else the
@@ -932,8 +998,33 @@ fn open_system(cfg: &AudioCfg, xruns: &Arc<AtomicU64>) -> Result<Open, String> {
     }
     let stream = stream?;
     stream.play().map_err(|e| e.to_string())?;
-    let info = DeviceInfo { host, name: out.name, rate: config.sample_rate, fixed, buffers, channels: config.channels, inputs: 0, out_names: Vec::new(), in_names: Vec::new(), input_latency: None, rates: Vec::new(), sizes: Vec::new(), latency: None, instead: None };
-    Ok(Open { _stream: Stream::Cpal(stream), inbox, outbox, info, note: None, failed: errors.failed, fault: errors.fault, input: None, input_failed: false })
+    let info = DeviceInfo {
+        host,
+        name: out.name,
+        rate: config.sample_rate,
+        fixed,
+        buffers,
+        channels: config.channels,
+        inputs: 0,
+        out_names: Vec::new(),
+        in_names: Vec::new(),
+        input_latency: None,
+        rates: Vec::new(),
+        sizes: Vec::new(),
+        latency: None,
+        instead: None,
+    };
+    Ok(Open {
+        _stream: Stream::Cpal(stream),
+        inbox,
+        outbox,
+        info,
+        note: None,
+        failed: errors.failed,
+        fault: errors.fault,
+        input: None,
+        input_failed: false,
+    })
 }
 
 /// Where a stream's errors go (its error callback, which runs off the audio callback).
@@ -977,7 +1068,13 @@ impl Errors {
 
 /// An output stream in the device's sample format.
 #[cfg(feature = "device")]
-fn build_any(device: &cpal::Device, format: SampleFormat, config: &StreamConfig, mix: Mix, errors: &Errors) -> Result<cpal::Stream, String> {
+fn build_any(
+    device: &cpal::Device,
+    format: SampleFormat,
+    config: &StreamConfig,
+    mix: Mix,
+    errors: &Errors,
+) -> Result<cpal::Stream, String> {
     let errors = errors.clone();
     match format {
         SampleFormat::F32 => build::<f32>(device, config, mix, errors),
@@ -1025,7 +1122,7 @@ where
     };
     device
         .build_output_stream::<T, _, _>(
-            config.clone(),
+            *config,
             move |out: &mut [T], _| {
                 #[cfg(target_os = "linux")]
                 if callback_tid.load(std::sync::atomic::Ordering::Relaxed) == 0 {
@@ -1182,7 +1279,10 @@ mod tests {
         // Silence until that much input came in and the reader is placed, then the inputs from some frame on.
         let start = heard.iter().position(|&v| v != 0.0).expect("inputs heard");
         assert!(start <= 4 * block as usize, "placed within the first blocks ({start})");
-        assert!(heard[start..].windows(2).all(|w| w[1] == w[0] + 1.0), "every frame once, in order, no silence between");
+        assert!(
+            heard[start..].windows(2).all(|w| w[1] == w[0] + 1.0),
+            "every frame once, in order, no silence between"
+        );
     }
 
     /// The Buffer length menu's lengths per mode (spec: audio/wasapi-low-latency.md 4.3): only those that change
@@ -1190,7 +1290,13 @@ mod tests {
     #[test]
     fn buffer_lengths_per_mode() {
         // This PC's Realtek endpoint: 10 ms only in shared mode, 3 ms smallest in exclusive mode.
-        let realtek = Periods { rate: 48000, shared: Some((480, 480, 480, 480)), shared_buffer: 1056, exclusive: (100_000, 30_000), exclusive_rates: vec![] };
+        let realtek = Periods {
+            rate: 48000,
+            shared: Some((480, 480, 480, 480)),
+            shared_buffer: 1056,
+            exclusive: (100_000, 30_000),
+            exclusive_rates: vec![],
+        };
         assert_eq!(realtek.small(), [] as [u32; 0]);
         assert_eq!(realtek.own(false, 48000), 480);
         assert_eq!(realtek.sizes(false, 48000), [2048, 4096, 8192], "only lengths over the buffer granted anyway");
@@ -1222,7 +1328,12 @@ mod tests {
         let cfg = AudioCfg::default().with(audio_cfg::Set::Mode(true));
         use cpal::traits::HostTrait;
         let card = |d: &cpal::Device| d.id().is_ok_and(|i| i.id().starts_with("hw:CARD="));
-        let hw = audio_cfg::host(&cfg).output_devices().expect("ALSA's devices").find(card).map(|d| audio_cfg::device_name(&d)).expect("an audio card");
+        let hw = audio_cfg::host(&cfg)
+            .output_devices()
+            .expect("ALSA's devices")
+            .find(card)
+            .map(|d| audio_cfg::device_name(&d))
+            .expect("an audio card");
         AudioCfg { device: Some(hw), ..cfg }.apply();
         let (src, _, blocks) = level(0.0);
         // The sound server lets go of an idle card after some seconds (it is busy until then).
@@ -1235,7 +1346,10 @@ mod tests {
         d.add(src.take().expect("once")).expect("opens on ALSA");
         assert_eq!(d.open.as_ref().map(|o| o.info.host), Some(ALSA));
         // The sound server tries the card meanwhile (and fails: Lemon Studio has it).
-        let busy = std::process::Command::new("pw-play").arg("--volume=0").arg("/usr/share/sounds/freedesktop/stereo/bell.oga").spawn();
+        let busy = std::process::Command::new("pw-play")
+            .arg("--volume=0")
+            .arg("/usr/share/sounds/freedesktop/stereo/bell.oga")
+            .spawn();
         std::thread::sleep(std::time::Duration::from_millis(1500));
         assert!(blocks.load(Ordering::Relaxed) > 0, "it plays");
         let _ = busy.map(|mut c| c.kill());
@@ -1262,7 +1376,10 @@ mod tests {
     /// The first Windows device here that takes exclusive mode (Windows' sound settings allow it, `Periods`).
     #[cfg(all(windows, feature = "device"))]
     fn exclusive_device() -> Option<String> {
-        audio_cfg::devices(&AudioCfg::default()).0.into_iter().find(|d| periods(Some(d)).is_some_and(|p| !p.exclusive_rates.is_empty()))
+        audio_cfg::devices(&AudioCfg::default())
+            .0
+            .into_iter()
+            .find(|d| periods(Some(d)).is_some_and(|p| !p.exclusive_rates.is_empty()))
     }
 
     /// Exclusive mode plays on a device that takes it, at its default period, its smallest or a length asked; while
@@ -1276,9 +1393,16 @@ mod tests {
         let p = periods(Some(&name)).expect("it says");
         let xruns = Arc::new(AtomicU64::new(0));
         let cfg = AudioCfg { device: Some(name.clone()), exclusive: true, ..AudioCfg::default() };
-        for (buffer, frames) in [(None, p.exclusive_frames(p.rate).0), (Some(audio_cfg::SMALLEST), p.exclusive_frames(p.rate).1), (Some(1024), 1024)] {
+        for (buffer, frames) in [
+            (None, p.exclusive_frames(p.rate).0),
+            (Some(audio_cfg::SMALLEST), p.exclusive_frames(p.rate).1),
+            (Some(1024), 1024),
+        ] {
             let o = open(&AudioCfg { buffer, ..cfg.clone() }, &xruns, false).expect("opens");
-            assert_eq!((o.info.host, o.info.name.as_str(), o.info.instead.as_deref()), (WASAPI_EXCLUSIVE, name.as_str(), None));
+            assert_eq!(
+                (o.info.host, o.info.name.as_str(), o.info.instead.as_deref()),
+                (WASAPI_EXCLUSIVE, name.as_str(), None)
+            );
             assert_eq!(o.info.fixed, Some(frames), "{buffer:?}");
             let (src, _, blocks) = level(0.0);
             assert!(o.inbox.push(src).is_ok());
@@ -1291,7 +1415,10 @@ mod tests {
                 match open(&cfg, &xruns, false) {
                     Ok(other) => {
                         assert!(other.info.host != WASAPI_EXCLUSIVE && other.info.name != name);
-                        let want = format!("Couldn't open {name}: another program has it to itself; using {}", other.info.name);
+                        let want = format!(
+                            "Couldn't open {name}: another program has it to itself; using {}",
+                            other.info.name
+                        );
                         assert_eq!(other.info.instead, Some(want));
                     }
                     Err(e) => assert!(e.contains("nor in shared mode"), "{e}"),
@@ -1312,7 +1439,9 @@ mod tests {
             return;
         }
         let name = o.info.name.clone();
-        let want = format!("Couldn't open {name} in exclusive mode: Windows' sound settings don't allow it for this device; using shared mode");
+        let want = format!(
+            "Couldn't open {name} in exclusive mode: Windows' sound settings don't allow it for this device; using shared mode"
+        );
         assert_eq!(o.info.instead.as_deref(), Some(want.as_str()));
         assert_eq!(o.note.as_deref(), Some(want.as_str()), "told once");
     }

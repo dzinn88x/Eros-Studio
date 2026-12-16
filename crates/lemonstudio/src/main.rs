@@ -782,11 +782,10 @@ impl ApplicationHandler for Shell {
         // A detached window's native window: its own handling, but for its keys, which go where the main window's do.
         let det = self.detached_of(id);
         self.key_on = det.map(|i| self.detached[i].win);
-        if let Some(i) = det {
-            if !matches!(event, WindowEvent::KeyboardInput { .. } | WindowEvent::ModifiersChanged(_)) {
+        if let Some(i) = det
+            && !matches!(event, WindowEvent::KeyboardInput { .. } | WindowEvent::ModifiersChanged(_)) {
                 return self.detached_event(i, event);
             }
-        }
         let Some(window) = self.window.clone() else { return };
         let scale = ui_scale(&window) as f32;
         // The monitor's own scale, for General ▸ Display's PPI ruler (`os_app::ppi`).
@@ -992,14 +991,13 @@ impl ApplicationHandler for Shell {
                     self.app.rshift = pressed;
                 }
                 // The typing keyboard plays notes by physical key (spec: ui/typing-keyboard.md).
-                if let winit::keyboard::PhysicalKey::Code(code) = event.physical_key {
-                    if self.app.typing_key(crate::winit_keys::code(code), pressed, ctrl(self.mods), self.mods.alt_key()) {
+                if let winit::keyboard::PhysicalKey::Code(code) = event.physical_key
+                    && self.app.typing_key(crate::winit_keys::code(code), pressed, ctrl(self.mods), self.mods.alt_key()) {
                         if self.app.has_damage() {
                             window.request_redraw();
                         }
                         return;
                     }
-                }
                 // Repeats go on too: a dialog, an Info box or a browser folder cell takes them (typing, moving through a
                 // list), and `App::key` keeps those of the piano roll's moving and copying keys (spec: ui/piano-keys.md
                 // §4 rule 1).
@@ -1148,9 +1146,9 @@ impl ApplicationHandler for Shell {
                 // A scrolled playlist moved its pixels instead of repainting them: the buffer moves them too.
                 let moved = self.app.take_moved();
                 let t_present = Instant::now();
-                if let Some(surface) = self.surface.as_mut() {
-                    if surface.resize(w, h).is_ok() {
-                        if let Ok(mut buf) = surface.buffer_mut() {
+                if let Some(surface) = self.surface.as_mut()
+                    && surface.resize(w, h).is_ok()
+                        && let Ok(mut buf) = surface.buffer_mut() {
                             // The buffer holds the last frame only when its age is 1. Wayland hands out two or
                             // more buffers in turn (age 2 and up): such a buffer lacks what was painted since
                             // it was last shown, so it gets the whole canvas.
@@ -1210,8 +1208,6 @@ impl ApplicationHandler for Shell {
                                 }
                             }
                         }
-                    }
-                }
                 self.painted = Instant::now();
                 // The main window shows its first frame: the splash finishes once the project has loaded (`step`).
                 self.shown = true;
@@ -1761,13 +1757,11 @@ mod stop_signal {
 }
 
 fn wake_ui() {
-    if !WAKE_PENDING.swap(true, std::sync::atomic::Ordering::AcqRel) {
-        if let Ok(p) = PROXY.lock() {
-            if let Some(p) = p.as_ref() {
+    if !WAKE_PENDING.swap(true, std::sync::atomic::Ordering::AcqRel)
+        && let Ok(p) = PROXY.lock()
+            && let Some(p) = p.as_ref() {
                 let _ = p.send_event(());
             }
-        }
-    }
 }
 
 /// Windows: a GUI program gets a console only through handles its parent passes it (`cargo run`, a pipe, the plugin

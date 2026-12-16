@@ -1442,11 +1442,10 @@ impl Plugin {
     /// UI-thread housekeeping: callbacks the plugin asked for, restarts, rate changes, a closed editor window.
     pub fn idle(&mut self) {
         unsafe {
-            if self.host_data.callback.swap(false, Ordering::AcqRel) {
-                if let Some(f) = (*self.plugin).on_main_thread {
+            if self.host_data.callback.swap(false, Ordering::AcqRel)
+                && let Some(f) = (*self.plugin).on_main_thread {
                     f(self.plugin);
                 }
-            }
         }
         // The editor asked for a new size: it gets it (its own adjustment wins), and the frame follows `editor_size`.
         let resize = self.host_data.resize.lock().ok().and_then(|mut r| r.take());
@@ -1513,7 +1512,7 @@ impl Plugin {
             g.get_size.map(|f| f(self.plugin, &mut w, &mut h));
             let cw = clap_window { api, specific: window_handle(parent) };
             if !g.set_parent.is_some_and(|f| f(self.plugin, &cw)) {
-                g.destroy.map(|d| d(self.plugin));
+                if let Some(d) = g.destroy { d(self.plugin) }
                 return Err("the plugin refused the editor window".into());
             }
             g.show.map(|f| f(self.plugin));
@@ -1542,7 +1541,7 @@ impl Plugin {
             unsafe {
                 let g = &*self.gui;
                 g.hide.map(|f| f(self.plugin));
-                g.destroy.map(|d| d(self.plugin));
+                if let Some(d) = g.destroy { d(self.plugin) }
             }
             self.editor = false;
         }
