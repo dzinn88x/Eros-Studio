@@ -6,7 +6,7 @@
 //! into its voices' final levels. Another host sends none, so its levels act on the output.
 // spec: plugins/host-link.md "Channel levels"
 
-use nih_plug::prelude::SysExMessage;
+use nice_plug::prelude::SysExMessage;
 
 /// The channel's volume and pan (`os_hostlink::levels`).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -19,7 +19,7 @@ impl SysExMessage for Levels {
         os_hostlink::levels::decode(buffer).map(|(volume, pan)| Levels(volume, pan))
     }
 
-    fn to_buffer(self) -> (Self::Buffer, usize) {
+    fn as_buffer(&self) -> (Self::Buffer, usize) {
         (os_hostlink::levels::encode(self.0, self.1), os_hostlink::levels::LEN)
     }
 }

@@ -21,7 +21,7 @@ editor = ["os-plugkit/gui"]
 linked = []
 
 [dependencies]
-nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", default-features = false, features = ["vst3"] }
+nice_plug = { package = "nice-plug", version = "0.4", default-features = false, features = ["vst3", "editor"] }
 os-engine.workspace = true
 os-dsp.workspace = true
 os-model.workspace = true

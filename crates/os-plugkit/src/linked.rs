@@ -4,7 +4,7 @@
 
 //! A CLAP entry table without exported symbols, for plugins compiled into Lemon Studio itself.
 //!
-//! nih-plug's `nih_export_clap!` / `nih_export_vst3!` define the C entry points (`clap_entry`, `GetPluginFactory`,
+//! nice-plug's `nice_export_clap!` / `nice_export_vst3!` define the C entry points (`clap_entry`, `GetPluginFactory`,
 //! `InitDll`, ...). Two plugins linked into one program would define them twice, so a plugin crate built with its
 //! `linked` feature skips those exports and offers [`linked_clap_entry!`]'s table instead; the host passes its
 //! address to `os_clap::Library::from_entry`. The table works like the exported one (same descriptors, same
@@ -18,7 +18,7 @@ macro_rules! linked_clap_entry {
     ($plugin_ty:ty) => {
         #[doc(hidden)]
         mod linked_clap {
-            use ::nih_plug::wrapper::clap::{
+            use ::nice_plug::wrapper::clap::{
                 clap_host, clap_plugin, clap_plugin_descriptor, clap_plugin_factory, PluginDescriptor, Wrapper, CLAP_PLUGIN_FACTORY_ID,
             };
             use ::std::ffi::{c_void, CStr};
@@ -52,7 +52,7 @@ macro_rules! linked_clap_entry {
                 if plugin_id.is_null() || unsafe { CStr::from_ptr(plugin_id) } != descriptor().clap_id() {
                     return ::std::ptr::null();
                 }
-                // The wrapper's `destroy` takes this reference back (as in nih-plug's own factory).
+                // The wrapper's `destroy` takes this reference back (as in nice-plug's own factory).
                 // SAFETY: `Wrapper::new` returns a live Arc; its plugin struct outlives the returned pointer.
                 unsafe { (*Arc::into_raw(Wrapper::<$plugin_ty>::new(host))).clap_plugin.as_ptr() }
             }
@@ -74,8 +74,8 @@ macro_rules! linked_clap_entry {
         }
 
         /// The plugin's CLAP entry table for hosting it inside the same program (no exported symbol).
-        pub static LINKED_CLAP_ENTRY: ::nih_plug::wrapper::clap::clap_plugin_entry = ::nih_plug::wrapper::clap::clap_plugin_entry {
-            clap_version: ::nih_plug::wrapper::clap::CLAP_VERSION,
+        pub static LINKED_CLAP_ENTRY: ::nice_plug::wrapper::clap::clap_plugin_entry = ::nice_plug::wrapper::clap::clap_plugin_entry {
+            clap_version: ::nice_plug::wrapper::clap::CLAP_VERSION,
             init: Some(self::linked_clap::init),
             deinit: Some(self::linked_clap::deinit),
             get_factory: Some(self::linked_clap::get_factory),

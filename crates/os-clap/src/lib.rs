@@ -1610,7 +1610,15 @@ impl Plugin {
         };
         let mut r = Reader(data, 0);
         let stream = clap_istream { ctx: &mut r as *mut Reader as *mut c_void, read: Some(read) };
-        unsafe { (*self.state).load.is_some_and(|f| f(self.plugin, &stream)) }
+        let ok = unsafe { (*self.state).load.is_some_and(|f| f(self.plugin, &stream)) };
+        // nih-plug reactivated the plugin after a state load so it answered the new values (a sample to load, Keep on
+        // disk); nice-plug does not, so the host does the same for the plugins it links.
+        if ok && self.linked && self.rate != 0 {
+            let rate = self.rate;
+            self.deactivate();
+            self.activate(rate);
+        }
+        ok
     }
 
     /// Copies the output ports after the main one, as the chunk of `n` frames just processed left them in scratch, to

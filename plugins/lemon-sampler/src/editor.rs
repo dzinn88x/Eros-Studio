@@ -17,7 +17,10 @@ use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use nih_plug::prelude::*;
+use nice_plug::context::gui::GuiContext;
+use nice_plug::editor::dpi::NativeSize;
+use nice_plug::editor::{EditorHandle, SpawnedEditor};
+use nice_plug::prelude::*;
 use os_ui::kit::menu::{Mark, MenuItem, MenuStyle};
 use os_ui::Rect;
 
@@ -50,7 +53,76 @@ impl SamplerEditor {
             slot: Default::default(),
         }
     }
+}
 
+impl Editor for SamplerEditor {
+    type Handle = SamplerHandle;
+
+    fn spawn(
+        &self,
+        parent: Option<ParentWindowHandle>,
+        _wait_for_parent: bool,
+        fallback_scale_factor: Option<f64>,
+        context: GuiContext,
+        _host: Option<nice_plug::editor::HostMethods>,
+    ) -> Result<SpawnedEditor<Self::Handle>, Box<dyn std::error::Error>> {
+        let Some(parent) = parent else { return Err("Lemon Sampler's editor needs a parent window".into()) };
+        // A scale the host gave beats the one kept from earlier.
+        let scale = fallback_scale_factor.map_or_else(|| f32::from_bits(self.scale.load(Ordering::Relaxed)), |s| s as f32);
+        self.scale.store(scale.to_bits(), Ordering::Relaxed);
+        let open: Box<dyn Any + Send> = match parent {
+            #[cfg(windows)]
+            ParentWindowHandle::Win32Hwnd(hwnd) => {
+                Box::new(win32::open(hwnd.get(), scale, self.params.clone(), self.shared.clone(), context, self.hwnd.clone()))
+            }
+            #[cfg(target_os = "linux")]
+            ParentWindowHandle::XlibWindow(window) => {
+                Box::new(gui::open(window as u32, scale, self.params.clone(), self.shared.clone(), context, &self.slot))
+            }
+            #[cfg(target_os = "linux")]
+            ParentWindowHandle::XcbWindow(window) => {
+                Box::new(gui::open(window.get(), scale, self.params.clone(), self.shared.clone(), context, &self.slot))
+            }
+            // macOS hosts set no scale (sizes are points): the editor paints at its window's backing scale.
+            #[cfg(target_os = "macos")]
+            ParentWindowHandle::AppKitNsView(view) => {
+                let view = view.as_ptr() as usize;
+                let scale = os_plugkit::gui::backing_scale(view);
+                Box::new(gui::open(view, scale, self.params.clone(), self.shared.clone(), context, &self.slot))
+            }
+            // Elsewhere no editor opens yet.
+            _ => {
+                let _ = (context, scale);
+                return Err("no editor window for this kind of parent window".into());
+            }
+        };
+        Ok(SpawnedEditor {
+            handle: SamplerHandle {
+                _open: open,
+                #[cfg(windows)]
+                hwnd: self.hwnd.clone(),
+                #[cfg(any(target_os = "linux", target_os = "macos"))]
+                slot: self.slot.clone(),
+            },
+            window: (),
+        })
+    }
+
+    fn size(&self) -> NativeSize<u32> {
+        NativeSize { width: view::EDITOR_W, height: view::EDITOR_H }
+    }
+}
+
+/// The open editor: dropping it closes the window.
+pub struct SamplerHandle {
+    _open: Box<dyn Any + Send>,
+    #[cfg(windows)]
+    hwnd: Arc<AtomicIsize>,
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    slot: os_plugkit::gui::Slot,
+}
+
+impl SamplerHandle {
     fn notify(&self) {
         #[cfg(windows)]
         win32::post_changed(self.hwnd.load(Ordering::Acquire));
@@ -59,46 +131,46 @@ impl SamplerEditor {
     }
 }
 
-impl Editor for SamplerEditor {
-    fn spawn(&self, parent: ParentWindowHandle, context: Arc<dyn GuiContext>) -> Box<dyn Any + Send> {
-        let scale = f32::from_bits(self.scale.load(Ordering::Relaxed));
-        match parent {
-            #[cfg(windows)]
-            ParentWindowHandle::Win32Hwnd(hwnd) => {
-                Box::new(win32::open(hwnd, scale, self.params.clone(), self.shared.clone(), context, self.hwnd.clone()))
-            }
-            #[cfg(target_os = "linux")]
-            ParentWindowHandle::X11Window(window) => Box::new(gui::open(window, scale, self.params.clone(), self.shared.clone(), context, &self.slot)),
-            // macOS hosts set no scale (sizes are points): the editor paints at its window's backing scale.
-            #[cfg(target_os = "macos")]
-            ParentWindowHandle::AppKitNsView(view) => {
-                let scale = os_plugkit::gui::backing_scale(view as usize);
-                Box::new(gui::open(view as usize, scale, self.params.clone(), self.shared.clone(), context, &self.slot))
-            }
-            // Elsewhere no editor opens yet.
-            _ => {
-                let _ = (context, scale);
-                Box::new(())
-            }
-        }
+fn unsupported() -> std::io::Error {
+    std::io::Error::new(std::io::ErrorKind::Unsupported, "not supported by Lemon Sampler's editor")
+}
+
+impl EditorHandle for SamplerHandle {
+    type Window = ();
+    type Error = std::io::Error;
+
+    fn run_until_closed(_window: Self::Window) -> Result<(), Self::Error> {
+        Err(unsupported())
     }
 
-    fn size(&self) -> (u32, u32) {
-        (view::EDITOR_W, view::EDITOR_H)
+    fn set_parent(&self, _parent: ParentWindowHandle, _window: &Self::Window) -> Result<(), Self::Error> {
+        Err(unsupported())
     }
 
-    fn set_scale_factor(&self, factor: f32) -> bool {
-        self.scale.store(factor.to_bits(), Ordering::Relaxed);
-        true
+    // The window is made visible by its parent and sized by the plugin.
+    fn show(&self, _window: &Self::Window) -> Result<(), Self::Error> {
+        Ok(())
     }
+
+    fn hide(&self, _window: &Self::Window) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    fn set_size(&self, _new_size: NativeSize<u32>, _window: &Self::Window) -> Result<(), Self::Error> {
+        Err(unsupported())
+    }
+
+    fn host_main_thread_callback(&self, _window: &Self::Window) {}
 
     fn param_value_changed(&self, _id: &str, _normalized_value: f32) {
         self.notify();
     }
+
     fn param_modulation_changed(&self, _id: &str, _modulation_offset: f32) {
         self.notify();
     }
-    fn param_values_changed(&self) {
+
+    fn state_changed(&self) {
         self.notify();
     }
 }
@@ -441,7 +513,7 @@ enum Drag {
 
 pub struct Logic {
     pub vals: Vals,
-    ctx: Option<Arc<dyn GuiContext>>,
+    ctx: Option<GuiContext>,
     pub params: Arc<SamplerParams>,
     pub shared: Arc<Shared>,
     pub view: ViewState,
@@ -477,7 +549,7 @@ impl Logic {
         true
     }
 
-    pub fn new(params: Arc<SamplerParams>, shared: Arc<Shared>, ctx: Option<Arc<dyn GuiContext>>) -> Self {
+    pub fn new(params: Arc<SamplerParams>, shared: Arc<Shared>, ctx: Option<GuiContext>) -> Self {
         Logic {
             vals: Vals::new(&params),
             ctx,
@@ -1491,12 +1563,12 @@ impl ToneCache {
 
 #[cfg(windows)]
 mod win32 {
+    use nice_plug::context::gui::GuiContext;
     use std::ffi::c_void;
     use std::sync::atomic::{AtomicIsize, Ordering};
     use std::sync::Arc;
     use std::time::Instant;
 
-    use nih_plug::prelude::GuiContext;
     use os_plugkit::Opener;
     use os_theme::Palette;
     use os_ui::kit::menu::{self as kmenu, MenuStyle};
@@ -1600,7 +1672,7 @@ mod win32 {
         class
     }
 
-    pub fn open(parent: *mut c_void, scale: f32, params: Arc<SamplerParams>, shared: Arc<Shared>, ctx: Arc<dyn GuiContext>, slot: Arc<AtomicIsize>) -> Handle {
+    pub fn open(parent: *mut c_void, scale: f32, params: Arc<SamplerParams>, shared: Arc<Shared>, ctx: GuiContext, slot: Arc<AtomicIsize>) -> Handle {
         let scale = if scale > 0.0 { scale } else { 1.0 };
         let size = ((view::EDITOR_W as f32 * scale).round() as u32, (view::EDITOR_H as f32 * scale).round() as u32);
         let full = ((view::W as f32 * scale).round() as u32, (view::H as f32 * scale).round() as u32);
@@ -1929,7 +2001,7 @@ mod win32 {
                     }
                     Act::Automate(id) => {
                         // The host makes the clip (spec: plugins/host-link.md); the index is the parameter's list position.
-                        let i = nih_plug::params::Params::param_map(&*self.params).iter().position(|(p, _, _)| *p == id);
+                        let i = nice_plug::params::Params::param_map(&*self.params).iter().position(|(p, _, _)| *p == id);
                         if let Some(i) = i {
                             os_hostlink::to_host(self.hwnd as isize, os_hostlink::Cmd::Automate, i as isize);
                         }
@@ -2491,8 +2563,8 @@ mod gui {
     use std::sync::atomic::Ordering;
     use std::sync::Arc;
 
-    use nih_plug::prelude::GuiContext;
     use os_hostlink::{Cmd, PageIcon, Peer};
+    use nice_plug::context::gui::GuiContext;
     use os_plugkit::gui::{self as px, Button, Input, Window};
     use os_theme::Palette;
     use os_ui::Canvas;
@@ -2534,7 +2606,7 @@ mod gui {
         last_page: usize,
     }
 
-    pub fn open(parent: px::Parent, scale: f32, params: Arc<SamplerParams>, shared: Arc<Shared>, ctx: Arc<dyn GuiContext>, slot: &px::Slot) -> Option<px::EditorThread> {
+    pub fn open(parent: px::Parent, scale: f32, params: Arc<SamplerParams>, shared: Arc<Shared>, ctx: GuiContext, slot: &px::Slot) -> Option<px::EditorThread> {
         let scale = if scale > 0.0 { scale } else { 1.0 };
         let px = move |v: u32| (v as f32 * scale).round() as u32;
         // Two pages (sample, envelopes); joined, the editor is what lies below the strip row.
@@ -2761,7 +2833,7 @@ mod gui {
                     }
                     Act::Automate(id) => {
                         // The host makes the clip (spec: plugins/host-link.md); the index is the parameter's list position.
-                        let i = nih_plug::params::Params::param_map(&*self.params).iter().position(|(p, _, _)| *p == id);
+                        let i = nice_plug::params::Params::param_map(&*self.params).iter().position(|(p, _, _)| *p == id);
                         if let Some(i) = i {
                             self.link.to_host(Cmd::Automate, i as isize);
                         }

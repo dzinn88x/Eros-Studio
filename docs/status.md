@@ -726,3 +726,10 @@ ASIO is a registered trademark of Steinberg Media Technologies GmbH.
   quantize, Start on input and its checks, Loop record, Blend, Count-in and its length, Auto-create audio clips and
   the External input question's answer, each the same setting as the menu or button it is also set from, and where
   recordings go
+
+## Plugin framework: nice-plug
+
+Lemon Sampler (the only bundled plugin) is built with nice-plug 0.4 instead of nih-plug. Differences that matter:
+`initialize` is `activate`, the editor implements the new `Editor`/`EditorHandle` traits, and nice-plug does not
+reactivate a plugin after a state load, so the host (`os-clap`) does it for the plugins it links. The Windows and macOS
+editor paths were adapted by analogy and are not compile-checked here (Linux only: tests, clippy).

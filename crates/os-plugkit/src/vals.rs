@@ -9,7 +9,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use nih_plug::prelude::*;
+use nice_plug::context::gui::GuiContext;
+use nice_plug::prelude::*;
 
 use crate::live::LiveEdits;
 
@@ -20,12 +21,12 @@ pub struct Vals {
     overlay: HashMap<String, (f32, Instant)>,
     /// The plugin instance's edits the sound hears (owned by its params object).
     live: Arc<LiveEdits>,
-    ctx: Option<Arc<dyn GuiContext>>,
+    ctx: Option<GuiContext>,
 }
 
 impl Vals {
     /// `live` = the edits list of the instance `params` belongs to.
-    pub fn new(params: &dyn Params, live: Arc<LiveEdits>, ctx: Option<Arc<dyn GuiContext>>) -> Self {
+    pub fn new(params: &dyn Params, live: Arc<LiveEdits>, ctx: Option<GuiContext>) -> Self {
         let ptrs: HashMap<String, ParamPtr> = params.param_map().into_iter().map(|(id, p, _)| (id, p)).collect();
         let mut sorted: Vec<(String, ParamPtr)> = ptrs.iter().map(|(id, &p)| (id.clone(), p)).collect();
         sorted.sort_by(|a, b| a.0.cmp(&b.0));

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
-//! Lemon Sampler: Lemon Studio's sampler instrument as a VST3 / CLAP plugin (nih-plug).
+//! Lemon Sampler: Lemon Studio's sampler instrument as a VST3 / CLAP plugin (nice-plug).
 //!
 // spec: plugins/lemon-sampler.md, plugins/plugin-formats.md
 
@@ -20,7 +20,8 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use nih_plug::prelude::*;
+use nice_plug::midi::{Channel, Key, VoiceID};
+use nice_plug::prelude::*;
 use os_engine::Sample;
 use os_plugkit::levels::Levels;
 
@@ -471,7 +472,7 @@ impl Shared {
             }
             let disk = match &old {
                 Some(d) => Some(d.disk().clone()),
-                None => stream::Disk::open(Path::new(&path), l).map_err(|e| nih_log!("Lemon Sampler: {e}")).ok(),
+                None => stream::Disk::open(Path::new(&path), l).map_err(|e| nice_log!("Lemon Sampler: {e}")).ok(),
             };
             if let Some(disk) = disk {
                 let played = stream::Played::new(disk, &points, old.as_deref());
@@ -521,7 +522,7 @@ impl Shared {
         let s = match os_engine::sample::load_shared(Path::new(path)) {
             Ok(s) => s,
             Err(e) => {
-                nih_log!("Lemon Sampler: {e}");
+                nice_log!("Lemon Sampler: {e}");
                 return None;
             }
         };
@@ -735,14 +736,14 @@ impl LemonSampler {
     /// One note event (between the block's renders): `blk` follows a pitch bend.
     fn event(&mut self, ev: NoteEvent<Levels>, blk: &mut dsp::Block, tempo: f64) {
         match ev {
-            NoteEvent::NoteOn { note, velocity, voice_id, .. } => self.engine.note_on_id(note, velocity, voice_id, blk),
-            NoteEvent::NoteOff { note, .. } => self.engine.note_off(note, blk),
-            NoteEvent::Choke { note, voice_id, .. } => self.engine.choke(voice_id, note, blk),
+            NoteEvent::NoteOn { key: Key::Number(note), velocity, voice_id, .. } => self.engine.note_on_id(note, velocity, voice_id.id(), blk),
+            NoteEvent::NoteOff { key: Key::Number(note), .. } => self.engine.note_off(note, blk),
+            NoteEvent::Choke { key: Key::Number(note), voice_id, .. } => self.engine.choke(voice_id.id(), note, blk),
             // An audio clip's fades and gain, on its own voice.
-            NoteEvent::PolyVolume { voice_id, note, gain, .. } => self.engine.volume(voice_id, note, gain),
-            NoteEvent::PolyTuning { note, tuning, .. } => self.engine.tune(note, f64::from(tuning)),
+            NoteEvent::PolyVolume { voice_id, key: Key::Number(note), gain, .. } => self.engine.volume(voice_id.id(), note, gain),
+            NoteEvent::PolyTuning { key: Key::Number(note), tuning, .. } => self.engine.tune(note, f64::from(tuning)),
             // The note's own pan, also while it sounds (spec: audio/voice-levels.md "Final levels").
-            NoteEvent::PolyPan { voice_id, note, pan, .. } => self.engine.pan(voice_id, note, pan),
+            NoteEvent::PolyPan { voice_id, key: Key::Number(note), pan, .. } => self.engine.pan(voice_id.id(), note, pan),
             NoteEvent::PolyModulation { voice_id, poly_modulation_id, normalized_offset, .. } => match poly_modulation_id {
                 params::START_OFFSET_POLY => self.engine.start_later(voice_id, normalized_offset, blk),
                 params::CLIP_END_POLY => self.engine.end_at(voice_id, normalized_offset, blk),
@@ -790,6 +791,10 @@ impl Plugin for LemonSampler {
     const MIDI_INPUT: MidiConfig = MidiConfig::MidiCCs;
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
+    #[cfg(feature = "editor")]
+    type Editor = editor::SamplerEditor;
+    #[cfg(not(feature = "editor"))]
+    type Editor = ();
     type SysExMessage = Levels;
     type BackgroundTask = Task;
 
@@ -805,11 +810,11 @@ impl Plugin for LemonSampler {
     }
 
     #[cfg(feature = "editor")]
-    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
-        Some(Box::new(editor::SamplerEditor::new(self.params.clone(), self.shared.clone())))
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        Some(editor::SamplerEditor::new(self.params.clone(), self.shared.clone()))
     }
 
-    fn initialize(&mut self, _layout: &AudioIOLayout, config: &BufferConfig, _ctx: &mut impl InitContext<Self>) -> bool {
+    fn activate(&mut self, _layout: &AudioIOLayout, config: &BufferConfig, _ctx: &mut impl ActivateContext<Self>) -> bool {
         self.engine.set_rate(config.sample_rate);
         self.shared.set_rate(config.sample_rate.round() as u32);
         // An offline render (an export) gets the resampler's exact weights; live playback the tables.
@@ -820,7 +825,7 @@ impl Plugin for LemonSampler {
         let path = self.params.sample_path.read().map(|p| p.clone()).unwrap_or_default();
         if !path.is_empty() && path != self.shared.loaded_path() {
             if let Err(e) = self.shared.load_for_host(&path, &self.params) {
-                nih_log!("Lemon Sampler: {e}");
+                nice_log!("Lemon Sampler: {e}");
             }
         } else if path.is_empty() && !self.shared.loaded_path().is_empty() {
             // A restored state without a sample (the host undid a load into an empty channel): nothing plays.
@@ -884,7 +889,8 @@ impl Plugin for LemonSampler {
         // Voice ends go back to the host, at the end of the block (spec: audio/voices.md §4).
         let last = (len as u32).saturating_sub(1);
         for (note, voice_id) in self.engine.take_ended() {
-            ctx.send_event(NoteEvent::VoiceTerminated { timing: last, voice_id, channel: 0, note });
+            let voice_id = voice_id.map_or(VoiceID::Wildcard, VoiceID::ID);
+            let _ = ctx.try_send_event(NoteEvent::VoiceTerminated { timing: last, voice_id, channel: Channel::Number(0), key: Key::Number(note) });
         }
         self.publish_sounding();
         // A long sample may be quiet for a while: tell the host to keep processing until the voices end.
@@ -910,9 +916,9 @@ impl Vst3Plugin for LemonSampler {
 // Built as a plugin module: the C entry points hosts look for. Linked into Lemon Studio (`linked` feature): only the
 // symbol-free table, so several Lemon plugins fit in one program (spec: plugins/plugin-formats.md).
 #[cfg(not(feature = "linked"))]
-nih_export_clap!(LemonSampler);
+nice_export_clap!(LemonSampler);
 #[cfg(not(feature = "linked"))]
-nih_export_vst3!(LemonSampler);
+nice_export_vst3!(LemonSampler);
 os_plugkit::linked_clap_entry!(LemonSampler);
 
 #[cfg(test)]
@@ -950,7 +956,7 @@ mod tests {
     }
 
     fn note_on(id: i32) -> NoteEvent<Levels> {
-        NoteEvent::NoteOn { timing: 0, voice_id: Some(id), channel: 0, note: 60, velocity: 100.0 / 128.0 }
+        NoteEvent::NoteOn { timing: 0, voice_id: VoiceID::ID(id), channel: Channel::Number(0), key: Key::Number(60), velocity: 100.0 / 128.0 }
     }
 
     fn rms(x: &[f32]) -> f32 {
@@ -976,16 +982,16 @@ mod tests {
     fn a_note_pan_reaches_its_voice() {
         let (l0, r0) = level(1000.0, &[]);
         assert!((l0 - 0.5 / 2f32.sqrt()).abs() < 1e-3 && l0 == r0, "{l0} {r0}");
-        let pan = |voice_id, pan| NoteEvent::PolyPan { timing: 0, voice_id, channel: 0, note: 60, pan };
-        let (l, r) = level(1000.0, &[pan(Some(3), -1.0)]);
+        let pan = |voice_id, pan| NoteEvent::PolyPan { timing: 0, voice_id, channel: Channel::Number(0), key: Key::Number(60), pan };
+        let (l, r) = level(1000.0, &[pan(VoiceID::ID(3), -1.0)]);
         assert!((l - l0 * 2f32.sqrt()).abs() < 1e-4 && r < 1e-6, "{l} {r}");
-        let (l, r) = level(1000.0, &[pan(Some(3), 0.5)]);
+        let (l, r) = level(1000.0, &[pan(VoiceID::ID(3), 0.5)]);
         let a = 1.5 * std::f32::consts::PI / 4.0;
         assert!((l * std::f32::consts::FRAC_1_SQRT_2 - l0 * a.cos()).abs() < 1e-4, "{l}");
         assert!((r * std::f32::consts::FRAC_1_SQRT_2 - r0 * a.sin()).abs() < 1e-4, "{r}");
         // Another note's pan leaves it alone; a pan by key reaches it.
-        assert_eq!(level(1000.0, &[pan(Some(4), -1.0)]), (l0, r0));
-        assert!(level(1000.0, &[pan(None, 1.0)]).0 < 1e-6);
+        assert_eq!(level(1000.0, &[pan(VoiceID::ID(4), -1.0)]), (l0, r0));
+        assert!(level(1000.0, &[pan(VoiceID::Wildcard, 1.0)]).0 < 1e-6);
     }
 
     // spec: audio/voice-levels.md "Final levels", audio/channel-filter.md: the note's mod X / mod Y add to the filter
@@ -1017,7 +1023,7 @@ mod tests {
         let (mut l, mut r) = (vec![0.0; 4800], vec![0.0; 4800]);
         p.engine.render(&mut l, &mut r, &blk);
         assert!(rms(&r) > 0.3);
-        p.event(NoteEvent::PolyPan { timing: 0, voice_id: Some(3), channel: 0, note: 60, pan: 1.0 }, &mut blk, 130.0);
+        p.event(NoteEvent::PolyPan { timing: 0, voice_id: VoiceID::ID(3), channel: Channel::Number(0), key: Key::Number(60), pan: 1.0 }, &mut blk, 130.0);
         let (mut l, mut r) = (vec![0.0; 4800], vec![0.0; 4800]);
         p.engine.render(&mut l, &mut r, &blk);
         // The gains move at most `single(44100 / rate) * 0.001` per sample (spec: audio/sampler.md "Gains"): the left
@@ -1030,7 +1036,7 @@ mod tests {
         assert!(rms(&r[2400..]) < 0.05, "{}", rms(&r[2400..]));
     }
 
-    // spec: plugins/host-link.md "Channel levels": the host's message, as nih-plug reads it off the note port, sets the
+    // spec: plugins/host-link.md "Channel levels": the host's message, as nice-plug reads it off the note port, sets the
     // channel's volume and pan the voices take; another message is not one.
     #[test]
     fn the_host_link_message_sets_the_channel_levels() {

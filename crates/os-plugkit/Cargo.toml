@@ -18,7 +18,7 @@ default = ["gui"]
 gui = ["dep:windows-sys", "dep:x11rb", "dep:libc", "dep:objc2", "dep:block2", "dep:objc2-foundation", "dep:objc2-app-kit", "dep:objc2-core-foundation", "dep:objc2-core-graphics", "dep:objc2-quartz-core"]
 
 [dependencies]
-nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", default-features = false, features = ["vst3"] }
+nice_plug = { package = "nice-plug", version = "0.4", default-features = false, features = ["vst3", "editor"] }
 os-hostlink.workspace = true
 os-ui = { path = "../os-ui" }
 os-theme = { path = "../os-theme" }

@@ -11,7 +11,7 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, RwLock};
 
-use nih_plug::prelude::*;
+use nice_plug::prelude::*;
 use os_dsp::articulator::Record;
 use os_model::SampleFx;
 
@@ -19,7 +19,7 @@ pub type Fmt = Arc<dyn Fn(f32) -> String + Send + Sync>;
 
 /// Editor edits the host has not handed back yet (spec: plugins/lemon-sampler.md §4 "Edits apply at once").
 ///
-/// The editor tells the host about every edit; nih-plug then changes the parameter only when the host passes the edit
+/// The editor tells the host about every edit; nice-plug then changes the parameter only when the host passes the edit
 /// back (VST3 while processing) or flushes (CLAP), and some hosts do neither. So the sound reads parameters through
 /// [`Live::live`]: the editor's newest value wins until the host's own value moves to it (confirmed) or away from the
 /// value it had at the edit (automation / undo in the host). Entries are keyed by the parameter's address, unique per
