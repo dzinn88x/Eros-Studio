@@ -702,7 +702,7 @@ fn flac_bytes(audio: &[f32], ch: u16, rate: u32, bits: u32, level: u8, dither: b
     Ok(bytes)
 }
 
-/// An MP3 file at a constant `kbps`, LAME's best quality; `gapless`: with LAME's Info frame first (the encoder's delay
+/// An MP3 file at a constant `kbps` (pure Rust, `rusty_mp3`); `gapless`: with the Info frame first (the encoder's delay
 /// and padding, for players that trim them).
 #[cfg(not(feature = "export-mp3"))]
 fn mp3_bytes(_audio: &[f32], _ch: u16, _rate: u32, _kbps: u32, _gapless: bool) -> Result<Vec<u8>, String> {
@@ -711,40 +711,19 @@ fn mp3_bytes(_audio: &[f32], _ch: u16, _rate: u32, _kbps: u32, _gapless: bool) -
 
 #[cfg(feature = "export-mp3")]
 fn mp3_bytes(audio: &[f32], ch: u16, rate: u32, kbps: u32, gapless: bool) -> Result<Vec<u8>, String> {
-    use mp3lame_encoder::{Bitrate, Builder, FlushGap, InterleavedPcm, MonoPcm, Quality};
-    let rate_of = |k| match k {
-        64 => Bitrate::Kbps64,
-        96 => Bitrate::Kbps96,
-        128 => Bitrate::Kbps128,
-        160 => Bitrate::Kbps160,
-        224 => Bitrate::Kbps224,
-        256 => Bitrate::Kbps256,
-        320 => Bitrate::Kbps320,
-        _ => Bitrate::Kbps192,
-    };
-    let mut b = Builder::new().ok_or("MP3: LAME did not start")?;
-    b.set_num_channels(ch as u8).map_err(|e| format!("MP3: {e:?}"))?;
-    b.set_sample_rate(rate).map_err(|e| format!("MP3: {e:?}"))?;
-    b.set_brate(rate_of(kbps)).map_err(|e| format!("MP3: {e:?}"))?;
-    b.set_quality(Quality::Best).map_err(|e| format!("MP3: {e:?}"))?;
-    b.set_to_write_vbr_tag(gapless).map_err(|e| format!("MP3: {e:?}"))?;
-    let mut enc = b.build().map_err(|e| format!("MP3: {e:?}"))?;
+    use rusty_mp3::{Mp3Encoder, Mp3EncoderConfig};
+    let e = |e: rusty_mp3::Error| format!("MP3: {e:?}");
+    let mut enc = Mp3Encoder::new(Mp3EncoderConfig { bitrate_kbps: kbps, vbr_quality: None });
+    enc.push_pcm_f32(audio, ch, rate).map_err(e)?;
+    enc.finish();
     let mut out = Vec::new();
-    let frames = audio.len() / usize::from(ch);
-    out.reserve(mp3lame_encoder::max_required_buffer_size(frames));
-    if ch == 1 {
-        enc.encode_to_vec(MonoPcm(audio), &mut out).map_err(|e| format!("MP3: {e:?}"))?;
-    } else {
-        enc.encode_to_vec(InterleavedPcm(audio), &mut out).map_err(|e| format!("MP3: {e:?}"))?;
-    }
-    // A full flush: the no-gap one (for joining streams) leaves the last samples unencoded.
-    enc.flush_to_vec::<FlushGap>(&mut out).map_err(|e| format!("MP3: {e:?}"))?;
-    if gapless {
-        // LAME leaves a frame of the tag's size empty at the start; the finished tag goes there.
-        let mut tag = Vec::with_capacity(enc.lame_tag_size());
-        if enc.lame_tag_encode_to_vec(&mut tag).is_some() && tag.len() <= out.len() {
-            out[..tag.len()].copy_from_slice(&tag);
+    let mut first = true;
+    while let Ok(packet) = enc.next_packet() {
+        // The first packet is the Info frame (delay and padding, for players that trim them); without gapless it is left out.
+        if !(first && !gapless) {
+            out.extend_from_slice(&packet);
         }
+        first = false;
     }
     Ok(out)
 }
