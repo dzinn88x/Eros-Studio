@@ -75,18 +75,8 @@ impl Plugin {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    
 
-    use clap_sys::ext::context_menu::CLAP_EXT_CONTEXT_MENU; // This code is a part of L e m o n S t u d i o.
-
-    /// Collects the labels a builder was given.
-    unsafe extern "C" fn add_item(b: *const clap_context_menu_builder, kind: u32, data: *const c_void) -> bool {
-        let out = unsafe { &mut *((*b).ctx as *mut Vec<String>) };
-        out.push(match kind {
-            CLAP_CONTEXT_MENU_ITEM_ENTRY => unsafe { CStr::from_ptr((*(data as *const clap_context_menu_entry)).label) }.to_string_lossy().into_owned(),
-            _ => "-".into(),
-        });
-        true
-    }
+     // This code is a part of L e m o n S t u d i o.
 
 }

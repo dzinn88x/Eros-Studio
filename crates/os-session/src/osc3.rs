@@ -31,7 +31,7 @@ pub fn is_osc3(ch: &Channel) -> bool {
 /// exactly as the model fills a record the file does not have keeps the plugin's default one, as `ChannelVoicing::of`
 /// does for the channel.
 pub fn channel_voicing(ch: &Channel, fl: &[u8]) -> Vec<u8> {
-    #[cfg(feature = "stock-trio")]
+    #[cfg(any())]
     {
         let records = std::array::from_fn(|k| {
             let e = &ch.envelopes[k];
@@ -40,7 +40,7 @@ pub fn channel_voicing(ch: &Channel, fl: &[u8]) -> Vec<u8> {
         let s = &ch.sound;
         lemon_3x_osc::params::with_channel_voicing(fl, &records, [s.cutoff, s.resonance, s.filter_type])
     }
-    #[cfg(not(feature = "stock-trio"))]
+    #[cfg(not(any()))]
     {
         let _ = ch;
         fl.to_vec()
@@ -78,7 +78,7 @@ impl Plugins {
     /// The project-file state of the Lemon Trio on rack row `row` (its plugin state converted back), `None` when the
     /// row hosts something else.
     pub fn osc3_file_state(&self, row: usize) -> Option<Vec<u8>> {
-        #[cfg(feature = "stock-trio")]
+        #[cfg(any())]
         {
             let h = self.hosted.get(&row)?;
             let p = h.lock_for_state()?;
@@ -87,7 +87,7 @@ impl Plugins {
             }
             lemon_3x_osc::params::fl_from_plugin_state(&p.save_state()?)
         }
-        #[cfg(not(feature = "stock-trio"))]
+        #[cfg(not(any()))]
         {
             let _ = (self, row);
             None
@@ -156,7 +156,7 @@ pub fn follow_sample(
 /// instance's state when the channel has none). A row waiting for the picker's own instance is left to it; a row
 /// whose instance failed is not tried again.
 pub fn sync_osc3(s: &mut crate::session::Session) {
-    #[cfg(feature = "stock-trio")]
+    #[cfg(any())]
     {
         // The installed 3x Osc plays these channels instead (`host_native`).
         if crate::project_plugins::native_first() {
@@ -204,13 +204,13 @@ pub fn sync_osc3(s: &mut crate::session::Session) {
         }
         s.touched.repaint = true;
     }
-    #[cfg(not(feature = "stock-trio"))]
+    #[cfg(not(any()))]
     {
         let _ = s;
     }
 }
 
-#[cfg(all(test, feature = "stock-trio"))]
+#[cfg(all(test, any()))]
 mod tests {
     use super::*;
     use lemon_3x_osc::params::{self as op, default_state, set_field};

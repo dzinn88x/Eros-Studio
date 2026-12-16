@@ -33,7 +33,7 @@ pub fn is_slicer(ch: &Channel) -> bool {
 impl Plugins {
     /// The Fruity Slicer state the Lemon Slicer on rack row `row` plays, `None` when the row hosts something else.
     pub fn slicer_file_state(&self, row: usize) -> Option<Vec<u8>> {
-        #[cfg(feature = "stock-slicer")]
+        #[cfg(any())]
         {
             let h = self.hosted.get(&row)?;
             let p = h.lock_for_state()?;
@@ -42,7 +42,7 @@ impl Plugins {
             }
             lemon_slicer::params::fl_from_plugin_state(&p.save_state()?)
         }
-        #[cfg(not(feature = "stock-slicer"))]
+        #[cfg(not(any()))]
         {
             let _ = (self, row);
             None
@@ -53,7 +53,7 @@ impl Plugins {
     /// on its window): the file's beats, tempo and slices, the settings kept. The state, in the plugin's own form, and
     /// the number of slices, or why the file was not taken; `None` when the row hosts no Lemon Slicer.
     pub fn slicer_loop_state(&self, row: usize, path: &str) -> Option<Result<(Vec<u8>, usize), String>> {
-        #[cfg(feature = "stock-slicer")]
+        #[cfg(any())]
         {
             let st = lemon_slicer::state::State::parse(&self.slicer_file_state(row)?)?;
             let st = match lemon_slicer::file_state(path, st) {
@@ -64,7 +64,7 @@ impl Plugins {
             let state = crate::plugins::with_sample_path(&state, path).unwrap_or(state);
             Some(Ok((state, st.slices.len())))
         }
-        #[cfg(not(feature = "stock-slicer"))]
+        #[cfg(not(any()))]
         {
             let _ = (self, row, path);
             None
@@ -89,7 +89,7 @@ pub fn store(proj: &mut Project, plugins: &Plugins) {
 /// The plugin state for a channel's Fruity Slicer state: its loop's stored path resolved for the plugin to open
 /// (FL's placeholders made real), the stored path kept in the state.
 pub fn plugin_state(settings: &crate::settings_file::SettingsStore, fl: &[u8]) -> Vec<u8> {
-    #[cfg(feature = "stock-slicer")]
+    #[cfg(any())]
     {
         let st = lemon_slicer::params::plugin_state_from_fl(fl);
         let stored = lemon_slicer::state::State::parse(fl).map(|s| s.path()).unwrap_or_default();
@@ -99,7 +99,7 @@ pub fn plugin_state(settings: &crate::settings_file::SettingsStore, fl: &[u8]) -
         }
         crate::plugins::with_sample_path(&st, &sample).unwrap_or(st)
     }
-    #[cfg(not(feature = "stock-slicer"))]
+    #[cfg(not(any()))]
     {
         let _ = settings;
         fl.to_vec()
@@ -146,7 +146,7 @@ pub fn sync_slicer(s: &mut crate::session::Session) {
     s.touched.repaint = true;
 }
 
-#[cfg(all(test, feature = "stock-slicer"))]
+#[cfg(all(test, any()))]
 mod tests {
     use super::*;
     use lemon_slicer::state::{Slice, State, H_BEATS, H_BPM};

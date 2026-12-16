@@ -205,7 +205,7 @@ impl Frame for NativeFrame {
 }
 
 // The Windows window tests use the default build's parts (VST hosting, FL Studio's native plugins, the stock synths).
-#[cfg(all(test, windows, feature = "plugin-windows", feature = "vst3", feature = "vst2", feature = "fl-native", feature = "stock-trio", feature = "stock-citrus", feature = "stock-smith", feature = "stock-parametric-eq-2"))]
+#[cfg(all(test, windows, feature = "plugin-windows", feature = "vst3", feature = "vst2", feature = "fl-native", any(), any(), any(), any()))]
 mod win_tests;
 
 #[cfg(test)]

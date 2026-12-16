@@ -82,6 +82,6 @@ fn wav_f32(rate: u32, l: &[f32], r: &[f32]) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    
 
 }

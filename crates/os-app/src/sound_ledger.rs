@@ -16,13 +16,13 @@
 //! to inspect the new measured figures and update the recorded ledger entry with a dated reason.
 
 #![cfg(all(
-    feature = "stock-trio",
-    feature = "stock-citrus",
-    feature = "stock-reverb",
-    feature = "stock-delay",
-    feature = "stock-limiter",
-    feature = "stock-parametric-eq-2",
-    feature = "stock-soft-clipper",
+    any(),
+    any(),
+    any(),
+    any(),
+    any(),
+    any(),
+    any(),
 ))]
 
 use os_engine::{Engine, PlayMode, SampleLibrary};

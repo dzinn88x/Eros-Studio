@@ -371,49 +371,14 @@ impl Plugins {
 /// How many gone instances `Plugins::stash` keeps.
 const STASH_MAX: usize = 64;
 
-/// A stock plugin's CLAP entry table when its feature is on (`None`: not in this build).
-macro_rules! stock {
-    ($feature:literal, $krate:ident) => {{
-        #[cfg(feature = $feature)]
-        let e = Some(&$krate::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void);
-        #[cfg(not(feature = $feature))]
-        let e = None;
-        e
-    }};
-}
-
 /// Lemon Sampler compiled into Lemon Studio and hosted through its own CLAP entry, so sampler channels never depend on
 /// finding a `.clap` file (spec: plugins/lemon-sampler.md §7); Lemon Trio, Citrus, Smith, Lemon Slicer and Lemon Drum
 /// Sampler likewise (spec: plugins/lemon-3x-osc.md §6, plugins/citrus.md, plugins/smith.md, plugins/lemon-slicer.md §6,
 /// plugins/lemon-drum-sampler.md §4).
 pub fn builtin() -> Vec<Available> {
     static LIB: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
-    static OSC3: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
-    static CITRUS: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
-    static SMITH: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
-    static SLICER: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
-    static DRUMS: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
-    static SOUNDFONT: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
-    let mut v = linked(&LIB, &lemon_sampler::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, LEMON_SAMPLER);
-    v.extend(stock!("stock-trio", lemon_3x_osc).map(|e| linked(&OSC3, e, crate::osc3::LEMON_TRIO)).unwrap_or_default());
-    v.extend(stock!("stock-citrus", citrus).map(|e| linked(&CITRUS, e, crate::citrus::CITRUS)).unwrap_or_default());
-    v.extend(stock!("stock-smith", smith).map(|e| linked(&SMITH, e, crate::smith::SMITH)).unwrap_or_default());
-    v.extend(
-        stock!("stock-slicer", lemon_slicer)
-            .map(|e| linked(&SLICER, e, crate::slicer::LEMON_SLICER))
-            .unwrap_or_default(),
-    );
-    v.extend(
-        stock!("stock-drum-sampler", lemon_drum_sampler)
-            .map(|e| linked(&DRUMS, e, crate::drums::LEMON_DRUMS))
-            .unwrap_or_default(),
-    );
-    v.extend(
-        stock!("stock-soundfont", lemon_soundfont)
-            .map(|e| linked(&SOUNDFONT, e, crate::soundfont::LEMON_SOUNDFONT))
-            .unwrap_or_default(),
-    );
-    v
+    
+    linked(&LIB, &lemon_sampler::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, LEMON_SAMPLER)
 }
 
 /// Lemon Parametric EQ, Pulp Filter and Press, compiled in the same way (`FILE_MAPPED`): offered for every mixer slot,
@@ -987,9 +952,9 @@ impl Plugins {
         if p.desc().name != LEMON_EQ {
             return None;
         }
-        #[cfg(not(feature = "stock-parametric-eq-2"))]
+        #[cfg(not(any()))]
         return None;
-        #[cfg(feature = "stock-parametric-eq-2")]
+        #[cfg(any())]
         lemon_parametric_eq_2::params::fl_from_plugin_state(&p.save_state()?)
     }
 
@@ -1011,9 +976,9 @@ impl Plugins {
         if p.desc().name != PULP_FILTER {
             return None;
         }
-        #[cfg(not(feature = "stock-pulp-filter"))]
+        #[cfg(not(any()))]
         return None;
-        #[cfg(feature = "stock-pulp-filter")]
+        #[cfg(any())]
         pulp_filter::fl_from_plugin_state(&p.save_state()?).filter(|b| !b.is_empty())
     }
 
@@ -1025,9 +990,9 @@ impl Plugins {
         if p.desc().name != PRESS {
             return None;
         }
-        #[cfg(not(feature = "stock-press"))]
+        #[cfg(not(any()))]
         return None;
-        #[cfg(feature = "stock-press")]
+        #[cfg(any())]
         press::fl_from_plugin_state(&p.save_state()?).filter(|b| !b.is_empty())
     }
 
@@ -1367,9 +1332,9 @@ pub const FL_RECREATIONS: [(&str, &str); 16] = [
 
 /// Lemon Parametric EQ's plugin state for an EQ slot state; `None` when the EQ is not in this build.
 pub fn eq_state_from_fl(fl: &[u8]) -> Option<Vec<u8>> {
-    #[cfg(feature = "stock-parametric-eq-2")]
+    #[cfg(any())]
     return Some(lemon_parametric_eq_2::params::plugin_state_from_fl(fl));
-    #[cfg(not(feature = "stock-parametric-eq-2"))]
+    #[cfg(not(any()))]
     {
         let _ = fl;
         None
@@ -1379,9 +1344,9 @@ pub fn eq_state_from_fl(fl: &[u8]) -> Option<Vec<u8>> {
 /// Pulp Filter's plugin state for a Love Philter slot state (bytes that are not one: its starting state); `None` when
 /// Pulp Filter is not in this build.
 pub fn pulp_filter_state_from_fl(fl: &[u8]) -> Option<Vec<u8>> {
-    #[cfg(feature = "stock-pulp-filter")]
+    #[cfg(any())]
     return Some(pulp_filter::plugin_state_from_fl(fl));
-    #[cfg(not(feature = "stock-pulp-filter"))]
+    #[cfg(not(any()))]
     {
         let _ = fl;
         None
@@ -1391,9 +1356,9 @@ pub fn pulp_filter_state_from_fl(fl: &[u8]) -> Option<Vec<u8>> {
 /// Press's plugin state for a Maximus slot state (bytes that are not one: its starting state); `None` when Press is
 /// not in this build.
 pub fn press_state_from_fl(fl: &[u8]) -> Option<Vec<u8>> {
-    #[cfg(feature = "stock-press")]
+    #[cfg(any())]
     return Some(press::plugin_state_from_fl(fl));
-    #[cfg(not(feature = "stock-press"))]
+    #[cfg(not(any()))]
     {
         let _ = fl;
         None
@@ -1432,7 +1397,7 @@ pub fn slot_label(name: &str) -> &str {
 /// state, Pulp Filter as the file's Love Philter and Press as the file's Maximus with their starting states, so the file
 /// opens elsewhere; other effects by name).
 pub fn new_slot(name: &str) -> os_model::SlotPlugin {
-    #[cfg(feature = "stock-parametric-eq-2")]
+    #[cfg(any())]
     if name == LEMON_EQ {
         return os_model::SlotPlugin {
             id: os_model::Id::NONE,

@@ -469,97 +469,19 @@ and Touch controller. Kept with the program's settings, not the project. Which w
 
 ## 🚧 Built-in instruments and effects
 
-- Lemon Sampler, Lemon Trio (a three-oscillator synth) and Lemon Parametric EQ, also available as VST3
-  and CLAP bundles for other hosts
-- Citrus, a six-operator synthesizer (a recreation of Sytrus) with its editor: it plays every Sytrus channel of a
-  project and Sytrus patches, keeping their state byte for byte; also a VST3 and CLAP plugin
-- Smith, an additive synthesizer (a recreation of Ogun) with a Pith editor: it plays every Ogun channel of a project
-  and Ogun patches, keeping their state byte for byte; also a VST3 and CLAP plugin. Its timbre seeds make their own
-  random patterns rather than Ogun's, so a patch built on a few surviving harmonics can sound different
-- Lemon Slicer (Fruity Slicer) as a VST3 and CLAP plugin with a Pith editor: it loads a loop and slices it by the
-  file's markers, by beats or by transients, plays slice n on C5 + n (pitch, attack, decay, declick, reverse, play to
-  end), and dumps the slices to the piano roll as notes. A project's Fruity Slicer channels play and open in it and
-  are saved back byte for byte; a loop newly loaded and sliced in it opens in the original too. The time stretch and
-  the original's other dump modes aren't played or offered yet, and Slicex channels aren't supported
-- Lemon Limiter (Fruity Limiter: limiter, compressor and noise gate), Lemon Reverb (Fruity Reeverb 2) and Lemon
-  Delay (Fruity Delay 3), also VST3 and CLAP plugins. A project's Fruity Reeverb 2, Fruity Delay 3 and Fruity Limiter
-  slots play through the same sound (the Limiter's compressor, gate, look-ahead and sidechain included)
-- Every Lemon plugin is built into Lemon Studio, so none needs a plugin file; the VST3 and CLAP bundles are for other
-  hosts. A project stores the built-in effects other than the EQ as wrapped CLAP plugins, as it stored their bundles
-- Lemon Soft Clipper, Lemon Fast Distortion, Lemon Balance, Lemon Stereo Enhancer, Lemon Transient Processor, Lemon
-  Chorus and Lemon Stereo Shaper as VST3 and CLAP plugins; a project's Fruity Soft Clipper, Fruity Fast Dist, Fruity
-  Balance, Fruity Stereo Enhancer, Transient Processor, Fruity Chorus and Fruity Stereo Shaper play through the same
-  sound in the mixer. Six match FL Studio 2026's exports sample for sample in the tests; the Chorus, with the true pi
-  where the original's is a hair off, in 10 of 21 cases and the rest at least 37 dB below the test signal (once each
-  export's LFO start phases are known: the original draws them anew for every render)
-- Lemon Filter (Fruity Filter: a resonant low, band and high pass mix, X 2 and the DC remover) as a VST3 and CLAP
-  plugin, with its response drawn in the editor; a project's Fruity Filter slots play through the same sound, which
-  matches FL Studio 2026's exports in the tests (10 of 13 cases sample for sample, the rest below -180 dB)
-- Pulp Filter (Fruity Love Philter: a pattern-controlled multi-filter) and Press (Maximus: a multiband maximiser) as
-  VST3 and CLAP plugins; a project's Fruity Love Philter and Maximus slots play and open in them, and are saved back
-  as the original effects with their state
-- Lemon Drop (Wave Candy: an audio visualizer) as a VST3 and CLAP plugin: an oscilloscope, a scrolling spectrum, a
-  level meter with six ballistics and a vectorscope, drawn in the original's 28 colours with its glass frame; a
-  project's Wave Candy slots open in it and are saved back as Wave Candy with their state. The original's 38 presets
-  and eleven lemon ones are factory presets. On Windows, macOS and Linux the display also floats in its own see-through
-  window like the original's (drag to move, corner to size; keep in front, on desktop, mini view, solid), once the
-  editor has been opened
-- Lemon Flanger and Lemon Phaser as VST3 and CLAP plugins, each with the original's 27 presets as factory presets; a
-  project's Fruity Flanger and Fruity Phaser play through the same sound in the mixer. Their sine waves use the true
-  pi, where the original's is a hair off: the flanger still matches FL Studio 2026's exports sample for sample in the
-  tests (36 cases), the phaser in 11 of 35 and the rest at least 86 dB below the test signal; the phaser's LFO starts
-  as after 512 idle frames, one of the two starts (512 or 1024) FL's exports make
-- Vocoder: Lemon Vocoder (VST3 and CLAP, Pith editor) is a band vocoder with a sidechain input: the voice on the
-  track and the synth from another track, or the other way round. A project's Vocodex slots open as it and save back
-  unchanged. It plays the wet level, the pass-throughs, added noise, hold, attack and release (peak or RMS), band
-  count, width and order; the original's built-in synth carrier, unison, pitch shift, contour and the band curves
-  (other than where the bands start and end) are kept but not played. Its sound is Lemon Studio's own, not compared
-  with FL Studio's exports. Changing its input selectors reroutes the track only after the project is saved and
-  opened again
-- Peak Controller: a project's Fruity Peak Controller slots open as Lemon Peak Controller (VST3 and CLAP, Pith editor)
-  and save back unchanged; their controller links (kept byte for byte, formulas included) drive mixer volumes, pans,
-  sends and plugin parameters one tick late, as in the original, within the fader's resolution of FL Studio 2026's
-  exports (93 cases). The link's smoothing is approximated; links can't be made or edited in the app yet, and the
-  links of rack controllers (Envelope and Keyboard Controllers, Control Surface) are kept but not played
-- Drum sampler: a project's FPC channels open as Lemon Drum Sampler (VST3 and CLAP, Pith editor with the 4×4 pad
-  grid, banks A and B, the chosen pad's and layer's key, cut groups, volume, pan and tune) with their pads and
-  samples, and save back unchanged. It is in the generator list too. Pads play their layers by velocity through
-  Lemon Sampler's voices with the original's level, pan and tune laws, cut groups, mute, solo and layers taking
-  turns, measured from FL Studio 2026's renders; a sample is loaded with LOAD or dropped on a pad. The pads'
-  envelopes and the multi-output offsets are kept but not played, and the original's FPC presets aren't listed
-- SoundFont player: a project's Fruity Soundfont Player channels (FL 12's and FL 2026's) open as Lemon SoundFont
-  Player (VST3 and CLAP, Pith editor laid out after the original: font, patch, bank and preset, reverb and chorus,
-  the envelope sliders, LFO, cutoff and modulation) and save back unchanged. It plays SoundFont 2 files in two modes,
-  measured from renders: Classic, the 32-bit player's sound (linear interpolation, its level laws and filter), and
-  Modern, the 64-bit player's (its sinc interpolation, level laws, filter, default vibrato and built-in reverb and
-  chorus). A project's mode follows the player that saved it. HQ rendering and the effects' send-to tracks are kept
-  but not played
-- Formula Controller: a project's Fruity Formula Controller slots open as Lemon Formula Controller (VST3 and CLAP,
-  Pith editor with a formula field and its compile status) and save back with their knobs, formula and comments; the
-  formula is worked out once per tick and its controller links drive their targets, matching FL Studio 2026's
-  exports within the fader's resolution (158 cases: every function, the original's precedence and rounding rules). A
-  formula that doesn't compile leaves its targets alone, as in the original. Rand and SeededRand use our own
-  generators, Time counts from the program's start, Date is the UTC day and the mouse reads 0; the comments are kept
-  but not shown
-- The Stereo Shaper's difference output plays in the mixer (added to the track it names, from the first tick, without
-  delay compensation); Lemon Stereo Shaper as a plugin keeps the setting but has no output for it
-- Lemon Parametric EQ plays FL's Parametric EQ 2 in every quality mode, in a project's mixer slots and as a plugin:
-  plain, HQ Legacy, HQ+, HQ Enhanced and linear phase (LIN) with its sizes and crossfade speeds. The plugin tells the
-  host LIN's and HQ Enhanced's delay, and Lemon Studio compensates it in a project's mixer slots as for any plugin
+- This fork builds in Lemon Sampler only. The other built-in plugins (Lemon Trio, Citrus, Smith, Tesla, Lemon Slicer,
+  the Lemon effects, Lemon Drum Sampler, Lemon SoundFont Player, Lemon Drop and the rest) were removed: a project's
+  slots that held them open as missing plugins, and the Audio editing section below no longer applies (the audio
+  editor, its recording and the picker's Edit sample... say "not in this build")
+- Lemon Sampler, also available as a VST3 and CLAP bundle for other hosts
 - The sampler plays a project's sample settings (start and length, the sample file's loop, the sample
   effects, the channel filter, declicking) and each note's own pan and filter offsets
 - A file of 30 s or more loaded into a sampler channel turns its Keep on disk on (General settings ▸
   Advanced ▸ Auto keep long audio on disk)
-- Lemon Trio's custom shape plays a sample as one period of the oscillator: choosing it opens a file dialog, and
-  its sample page shows the wave and loads another. The sample is the channel's (saved with the project, and the
-  channel is named after it while Auto name channels is on). Not yet: dropping a file on the sample page
 - Keep on disk streams the sample from its file while it plays: only the first moments after each start point and a
   small buffer per voice stay in memory. It applies to uncompressed WAV and AIFF files played as they are; compressed
   files, the sample tools and effects, reverse and the Stretch / Stretch Pro methods keep the sample in memory, and
   the sampler says which ("in RAM" or "on disk"). Exports wait for the disk, so they sound exactly as from memory
-- Inside Lemon Studio the playback engine keeps only the length of a WAV or AIFF sample that the sampler plays, not
-  a decoded copy of its own, so a sample playing from disk takes no memory for its file there either. Opening a project still decodes each
-  sampler file once while it loads; that copy is let go when loading ends
 
 ## ✅ Audio editing
 

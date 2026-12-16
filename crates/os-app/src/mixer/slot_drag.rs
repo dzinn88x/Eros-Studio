@@ -159,31 +159,6 @@ mod tests {
         a.hits.iter().rev().find(|h| &h.action == act).map(|h| h.rect).unwrap_or_else(|| panic!("no {act:?}"))
     }
 
-    /// An effect in slot 0 of track 2, its saved state `[1, 2, 3]`; its plugin list index.
-    fn effect_on_2(a: &mut App) -> usize {
-        let name = a.state.session.plugins.effects[0].desc.name.clone();
-        track_mut(&mut a.state.session, 2).unwrap().slots[0] =
-            Some(os_model::SlotPlugin { id: os_model::Id::NONE, name, state: vec![1, 2, 3] });
-        0
-    }
-
-    fn created(a: &App) -> Vec<(u16, u8, Option<Vec<u8>>)> {
-        a.state
-            .session
-            .fx_requests
-            .iter()
-            .filter_map(|r| match r {
-                FxReq::Create { track, slot, state, .. } => Some((*track, *slot, state.clone())),
-                _ => None,
-            })
-            .collect()
-    }
-
-    /// The plugin's name in slot `k` of track `t`.
-    fn slot(a: &App, t: u16, k: usize) -> Option<String> {
-        track(&a.state.session, t).unwrap().slots[k].as_ref().map(|p| p.name.clone())
-    }
-
     /// A strip takes the drop only inside itself: the mixer's title bar above a strip's column is no strip.
     #[test]
     fn strip_at_needs_the_point_inside_the_strip() {

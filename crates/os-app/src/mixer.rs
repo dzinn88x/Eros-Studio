@@ -430,9 +430,6 @@ pub fn slot_colors_of(p: &os_model::Project) -> HashMap<(u16, u8), Rgb> {
     p.mixer.iter().flat_map(|m| m.slot_colors.iter().enumerate().filter_map(move |(k, c)| Some(((m.index, k as u8), (*c)?)))).collect()
 }
 
-/// Tesla's "For" index of 5 minutes (Edison's menu: Forever, 1, 3, 5 minutes, ...), the audio logger's length.
-const AUDIO_LOG_5_MINUTES: u8 = 3;
-
 /// The question before Remove all (audio editor) instances.
 fn remove_question(n: usize) -> String {
     match n {

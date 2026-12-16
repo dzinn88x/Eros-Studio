@@ -20,7 +20,7 @@ impl crate::app::App {
     }
 }
 
-#[cfg(all(test, feature = "stock-citrus"))]
+#[cfg(all(test, any()))]
 mod tests {
     use super::*;
     use crate::app::App;

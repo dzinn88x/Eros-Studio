@@ -4834,7 +4834,7 @@ impl App {
     /// Load does (spec: plugins/tesla/README.md "Sending slices to Lemon Slicer"). One undo step, "Add channel", as the
     /// plugin picker's.
     pub fn sample_to_slicer(&mut self, path: String) {
-        #[cfg(feature = "stock-slicer")]
+        #[cfg(any())]
         {
             let stem = std::path::Path::new(&path).file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let path = crate::data_folder_ui::adopt(&self.state, &path);
@@ -4858,7 +4858,7 @@ impl App {
             self.sync_slicer();
             self.invalidate();
         }
-        #[cfg(not(feature = "stock-slicer"))]
+        #[cfg(not(any()))]
         {
             let _ = path;
             self.state.message = Some(format!("{} is not in this build", crate::slicer::LEMON_SLICER));
@@ -10344,7 +10344,7 @@ mod tests {
     /// Slots holding the file's parametric EQ get a Lemon Parametric EQ instance and show its name; adding the EQ
     /// stores the file's EQ (spec: plugins/lemon-parametric-eq-2.md §8).
     #[test]
-    #[cfg(feature = "stock-parametric-eq-2")]
+    #[cfg(any())]
     fn parametric_eq_slots_are_hosted() {
         use crate::plugins::{fx_key, EQ_FILE_NAME, LEMON_EQ};
         let mut a = App::new(None);
@@ -10374,7 +10374,7 @@ mod tests {
     /// Candy with the same bytes.
     // spec: plugins/lemon-drop.md "Projects"
     #[test]
-    #[cfg(feature = "stock-drop")]
+    #[cfg(any())]
     fn wave_candy_slots_open_as_lemon_drop() {
         use crate::plugins::fx_key;
         let mut st = lemon_drop::state::State::new_default();
@@ -20016,29 +20016,6 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         app.state.message.clone().unwrap_or_default()
-    }
-
-    /// An app whose rack has a hosted plugin channel (Lemon Trio) playing a note in pattern 1, which one playlist clip
-    /// on track 0 plays.
-    fn plugin_clip_app() -> (App, u32) {
-        use os_model::{Clip, ClipSource};
-        let mut app = App::new(None);
-        app.state.session.plugins = crate::plugins::Plugins::default();
-        app.state.session.plugins.available = crate::plugins::builtin();
-        // The export renders at the output device's rate; hosted plugins run at it.
-        app.state.session.plugins.set_rate(Transport::device_rate().unwrap_or(44100));
-        app.state.session.project = crate::locked::Locked::new(test_project());
-        let row = add_plugin_channel(app.state.session.project.get_mut(), crate::osc3::LEMON_TRIO);
-        let index = app.state.session.plugins.index_of(crate::osc3::LEMON_TRIO).unwrap();
-        app.state.session.plugins.create(row, index).unwrap();
-        app.state.session.hosted_rows.push(row);
-        app.state.session.transport.set_instruments(app.state.session.plugins.instruments());
-        let ppq = u32::from(app.state.session.project.ppq);
-        let ch = app.state.session.project.channels[row].index;
-        app.state.session.project.get_mut().patterns[0].notes = vec![os_model::Note { length: ppq, ..os_model::Note::step(ch, 0) }];
-        crate::playlist::arr_mut(&mut app.state.session).clips = vec![Clip::new(0, 4 * ppq, 0, ClipSource::Pattern(1))];
-        app.state.session.path = Some(std::env::temp_dir().join(format!("os-plugin-render-{}.flp", std::process::id())));
-        (app, ppq)
     }
 
     /// Tools menu (spec: ui/playlist.md §10): quick quantize moves clip starts onto the snap grid (one undo step);

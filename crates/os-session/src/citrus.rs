@@ -35,7 +35,7 @@ impl Plugins {
     /// The Sytrus state the Citrus on rack row `row` plays (empty while it plays its default patch), `None` when the
     /// row hosts something else.
     pub fn sytrus_file_state(&self, row: usize) -> Option<Vec<u8>> {
-        #[cfg(feature = "stock-citrus")]
+        #[cfg(any())]
         {
             let h = self.hosted.get(&row)?;
             let p = h.lock_for_state()?;
@@ -44,7 +44,7 @@ impl Plugins {
             }
             citrus::fl_from_plugin_state(&p.save_state()?)
         }
-        #[cfg(not(feature = "stock-citrus"))]
+        #[cfg(not(any()))]
         {
             let _ = (self, row);
             None
@@ -103,7 +103,7 @@ pub fn more_presets(st: &crate::settings_file::SettingsStore, plugin: &str) -> V
 /// The plugin state of an FL preset file for Citrus; `None` when `path` is not an `.fst` file, an error text when it
 /// holds no Sytrus state.
 pub fn fst_state(path: &Path) -> Option<Result<Vec<u8>, String>> {
-    #[cfg(feature = "stock-citrus")]
+    #[cfg(any())]
     {
         if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("fst")) {
             return None;
@@ -118,7 +118,7 @@ pub fn fst_state(path: &Path) -> Option<Result<Vec<u8>, String>> {
                 .map(|fl| citrus::plugin_state_from_fl(&fl)),
         )
     }
-    #[cfg(not(feature = "stock-citrus"))]
+    #[cfg(not(any()))]
     {
         let _ = path;
         None
@@ -129,7 +129,7 @@ pub fn fst_state(path: &Path) -> Option<Result<Vec<u8>, String>> {
 /// patch when the channel has none). A row waiting for the picker's own instance is left to it; a row whose
 /// instance failed is not tried again.
 pub fn sync_citrus(s: &mut crate::session::Session) {
-    #[cfg(feature = "stock-citrus")]
+    #[cfg(any())]
     {
         // The installed Sytrus plays these channels instead (`host_native`).
         if crate::project_plugins::native_first() {
@@ -168,13 +168,13 @@ pub fn sync_citrus(s: &mut crate::session::Session) {
         }
         s.touched.repaint = true;
     }
-    #[cfg(not(feature = "stock-citrus"))]
+    #[cfg(not(any()))]
     {
         let _ = s;
     }
 }
 
-#[cfg(all(test, feature = "stock-citrus"))]
+#[cfg(all(test, any()))]
 mod tests {
     use super::*;
     use os_engine::SharedInstrument;

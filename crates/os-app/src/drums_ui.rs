@@ -19,7 +19,7 @@ impl crate::app::App {
     }
 }
 
-#[cfg(all(test, feature = "stock-drum-sampler"))]
+#[cfg(all(test, any()))]
 mod tests {
     use super::*;
     use crate::app::App;

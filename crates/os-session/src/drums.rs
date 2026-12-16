@@ -32,7 +32,7 @@ pub fn is_fpc(ch: &Channel) -> bool {
 impl Plugins {
     /// The FPC state the Lemon Drum Sampler on rack row `row` plays, `None` when the row hosts something else.
     pub fn drums_file_state(&self, row: usize) -> Option<Vec<u8>> {
-        #[cfg(feature = "stock-drum-sampler")]
+        #[cfg(any())]
         {
             let h = self.hosted.get(&row)?;
             let p = h.lock_for_state()?;
@@ -41,7 +41,7 @@ impl Plugins {
             }
             lemon_drum_sampler::params::fl_from_plugin_state(&p.save_state()?)
         }
-        #[cfg(not(feature = "stock-drum-sampler"))]
+        #[cfg(not(any()))]
         {
             let _ = (self, row);
             None
@@ -66,7 +66,7 @@ pub fn store(proj: &mut Project, plugins: &Plugins) {
 /// The plugin state for a channel's FPC state: every layer's stored sample path resolved for the plugin to open (FL's
 /// placeholders made real), the stored paths kept in the state.
 pub fn plugin_state(st: &crate::settings_file::SettingsStore, fl: &[u8]) -> Vec<u8> {
-    #[cfg(feature = "stock-drum-sampler")]
+    #[cfg(any())]
     {
         let paths: Vec<String> = lemon_drum_sampler::params::stored_paths(fl)
             .iter()
@@ -74,7 +74,7 @@ pub fn plugin_state(st: &crate::settings_file::SettingsStore, fl: &[u8]) -> Vec<
             .collect();
         lemon_drum_sampler::params::plugin_state_from_fl(fl, &paths)
     }
-    #[cfg(not(feature = "stock-drum-sampler"))]
+    #[cfg(not(any()))]
     {
         let _ = st;
         fl.to_vec()
@@ -121,7 +121,7 @@ pub fn sync_drums(s: &mut crate::session::Session) {
     s.touched.repaint = true;
 }
 
-#[cfg(all(test, feature = "stock-drum-sampler"))]
+#[cfg(all(test, any()))]
 mod tests {
     use super::*;
     use lemon_drum_sampler::state::State;

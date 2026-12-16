@@ -1328,7 +1328,7 @@ mod tests {
     }
 
     /// A font file whose presets are `ids` (bank, program), with no zones or samples: all an import reads of it.
-    #[cfg(feature = "stock-soundfont")]
+    #[cfg(any())]
     fn write_font(tag: &str, ids: &[(u16, u16)]) -> PathBuf {
         fn ck(id: &[u8], body: &[u8]) -> Vec<u8> {
             let mut v = id.to_vec();
@@ -1355,7 +1355,7 @@ mod tests {
     /// Issue #440: Lemon SoundFont Player as the channel type. Accept asks for the font; every channel plays it, at
     /// its program where the font has it (else bank 0's first preset), the drums at the drum kit. Cancelled, the
     /// import doesn't happen; a file that is not a font stops it with a warning.
-    #[cfg(feature = "stock-soundfont")]
+    #[cfg(any())]
     #[test]
     fn soundfont_channel_type_plays_one_font_at_each_program() {
         let mut f = three(96);
