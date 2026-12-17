@@ -733,3 +733,12 @@ Lemon Sampler (the only bundled plugin) is built with nice-plug 0.4 instead of n
 `initialize` is `activate`, the editor implements the new `Editor`/`EditorHandle` traits, and nice-plug does not
 reactivate a plugin after a state load, so the host (`os-clap`) does it for the plugins it links. The Windows and macOS
 editor paths were adapted by analogy and are not compile-checked here (Linux only: tests, clippy).
+
+## VST3 hosting: the `vst3` crate
+
+`os-vst3` uses the `vst3` crate (Rust bindings generated from the VST 3 headers, MIT or Apache-2.0) instead of the
+GPL-3.0 `vst3-sys` git fork. Host objects are `vst3::Class` types in `ComWrapper`s; the test plug-in (`mock.rs`) is
+written the same way. With nih-plug gone too, `Cargo.lock` has no git sources. Tested on Linux: `cargo test -p
+os-vst3` (37 tests, including the built Lemon Sampler bundle) and the whole workspace. Not tested: Windows and macOS
+code paths, and third-party VST3 plug-ins (none are installed here). Three tests that needed the removed Parametric EQ
+were deleted. CLAP hosting (`os-clap`) is still on its own CLAP bindings.

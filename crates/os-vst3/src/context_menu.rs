@@ -8,25 +8,16 @@
 //! host keeps a copy (with its own references to the targets) for the app, which shows it as one of Lemon Studio's
 //! popups (`os_host::Plugin::take_menu`); a pick runs later on the UI thread (`os_host::Plugin::menu_done`).
 // spec: plugins/vst3-hosting.md §9, plugins/plugin-parameters.md §6 (plugin knob menus)
-// The binding's COM macros end statements with `;` inside expressions.
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use vst3_sys as vst3_com;
-use vst3_sys::base::{kInvalidArgument, kResultFalse, kResultOk, tresult, IUnknown};
-use vst3_sys::vst::{IContextMenu, IContextMenuItem, IContextMenuTarget, String128};
-use vst3_sys::{c_void, com_interface, VstPtr, VST3};
+use vst3::Steinberg::Vst::{IComponentHandler3Trait, IContextMenu, IContextMenuItem, IContextMenuTarget, IContextMenuTargetTrait, IContextMenuTrait, ParamID, String128};
+use vst3::Steinberg::{kInvalidArgument, kResultFalse, kResultOk, tresult, IPlugView};
+use vst3::{Class, ComPtr, ComRef, ComWrapper};
 
-use crate::host::{from_utf16, write_str128, Com, Handler, Shared};
-
-/// `IComponentHandler3` as documented: `createContextMenu` takes a pointer to the parameter id, null when the click
-/// was not on a parameter (the binding has the id by value).
-#[com_interface("69F11617-D26B-400D-A4B6-B9647B6EBBAB")]
-pub trait IComponentHandler3: IUnknown {
-    unsafe fn create_context_menu(&self, plug_view: *mut c_void, param_id: *const u32) -> *mut c_void;
-}
+use crate::host::{from_utf16, write_str128, Handler, Shared};
 
 // `IContextMenuItem::flags`: a submenu starts with an entry flagged 8 | disabled (its name is the submenu's title) and
 // ends with one flagged 16 | separator.
@@ -49,14 +40,14 @@ pub struct Entry {
     name: String128,
     tag: i32,
     flags: i32,
-    target: Option<VstPtr<dyn IContextMenuTarget>>,
+    target: Option<ComPtr<IContextMenuTarget>>,
     /// One of the host's own entries.
     host: bool,
 }
 
 impl Entry {
-    fn target_ptr(&self) -> *mut c_void {
-        self.target.as_ref().map_or(std::ptr::null_mut(), |t| t.as_ptr() as *mut c_void)
+    fn target_ptr(&self) -> *mut IContextMenuTarget {
+        self.target.as_ref().map_or(std::ptr::null_mut(), |t| t.as_ptr())
     }
 
     /// A row the user can pick: not a separator, a submenu's start or end, nor disabled.
@@ -78,24 +69,30 @@ pub struct Popup {
 
 /// The menu `createContextMenu` returns. Its first entries are the host's (for an automatable parameter a separator
 /// and "Create automation clip"); the plug-in adds its own after them.
-#[VST3(implements(IContextMenu))]
 pub struct ContextMenu {
     shared: Arc<Shared>,
     entries: RefCell<Vec<Entry>>,
 }
 
+impl Class for ContextMenu {
+    type Interfaces = (IContextMenu,);
+}
+
 /// The host's entries' target: "Create automation clip" for one parameter. It lives as long as the menu (and the
 /// plug-in's or a popup's references to it).
-#[VST3(implements(IContextMenuTarget))]
 pub struct HostTarget {
     shared: Arc<Shared>,
     param: u32,
 }
 
-impl IContextMenuTarget for HostTarget {
+impl Class for HostTarget {
+    type Interfaces = (IContextMenuTarget,);
+}
+
+impl IContextMenuTargetTrait for HostTarget {
     /// The pick reaches the app as an automation request for the parameter (`os_host::Plugin::take_automation_requests`),
     /// as the CLAP entry's does.
-    unsafe fn execute_menu_item(&self, tag: i32) -> tresult {
+    unsafe fn executeMenuItem(&self, tag: i32) -> tresult {
         if tag != CREATE_AUTOMATION {
             return kResultFalse;
         }
@@ -110,34 +107,34 @@ impl IContextMenuTarget for HostTarget {
     }
 }
 
-impl IComponentHandler3 for Handler {
+impl IComponentHandler3Trait for Handler {
     /// A new menu (reference count 1, the plug-in releases it) with the host's entries for parameter `*param_id`: a
     /// separator and "Create automation clip" when the parameter can be automated, else none.
-    unsafe fn create_context_menu(&self, _plug_view: *mut c_void, param_id: *const u32) -> *mut c_void {
+    unsafe fn createContextMenu(&self, _plug_view: *mut IPlugView, param_id: *const ParamID) -> *mut IContextMenu {
         let shared = &self.shared;
         let param = (!param_id.is_null()).then(|| unsafe { *param_id });
         let automatable = param.filter(|id| shared.automatable.lock().is_ok_and(|a| a.contains(id)));
         let mut entries = Vec::new();
         if let Some(param) = automatable {
-            let own = Com::new(HostTarget::allocate(shared.clone(), param));
-            // SAFETY: our own object, as its one interface; the pointer takes a reference of its own.
-            let target = unsafe { VstPtr::<dyn IContextMenuTarget>::shared(own.raw() as *mut *mut _) };
+            let own = ComWrapper::new(HostTarget { shared: shared.clone(), param });
+            let target = own.to_com_ptr::<IContextMenuTarget>();
             let sep = Entry { name: [0; 128], tag: 0, flags: IS_SEPARATOR, target: target.clone(), host: true };
             let mut create = Entry { name: [0; 128], tag: CREATE_AUTOMATION, flags: 0, target, host: true };
-            unsafe { write_str128(create.name.as_mut_ptr() as *mut u16, CREATE_AUTOMATION_LABEL) };
+            write_str128(&mut create.name, CREATE_AUTOMATION_LABEL);
             entries.extend([sep, create]);
         }
-        Box::into_raw(ContextMenu::allocate(shared.clone(), RefCell::new(entries))) as *mut c_void
+        let menu = ComWrapper::new(ContextMenu { shared: shared.clone(), entries: RefCell::new(entries) });
+        menu.to_com_ptr::<IContextMenu>().map_or(std::ptr::null_mut(), |p| p.into_raw())
     }
 }
 
-impl IContextMenu for ContextMenu {
-    unsafe fn get_item_count(&self) -> i32 {
+impl IContextMenuTrait for ContextMenu {
+    unsafe fn getItemCount(&self) -> i32 {
         self.entries.borrow().len() as i32
     }
 
     /// The target is handed out without a new reference.
-    unsafe fn get_item(&self, index: i32, item: *mut IContextMenuItem, target: *mut *mut c_void) -> tresult {
+    unsafe fn getItem(&self, index: i32, item: *mut IContextMenuItem, target: *mut *mut IContextMenuTarget) -> tresult {
         let entries = self.entries.borrow();
         let Some(e) = usize::try_from(index).ok().and_then(|i| entries.get(i)) else { return kInvalidArgument };
         unsafe {
@@ -154,18 +151,18 @@ impl IContextMenu for ContextMenu {
     }
 
     /// Takes a reference to the target, released with the menu or by `removeItem`.
-    unsafe fn add_item(&self, item: *mut IContextMenuItem, target: *mut c_void) -> tresult {
+    unsafe fn addItem(&self, item: *const IContextMenuItem, target: *mut IContextMenuTarget) -> tresult {
         if item.is_null() {
             return kInvalidArgument;
         }
         let (name, tag, flags) = unsafe { ((*item).name, (*item).tag, (*item).flags) };
-        let target = unsafe { VstPtr::<dyn IContextMenuTarget>::shared(target as *mut *mut _) };
+        let target = unsafe { ComRef::from_raw(target) }.map(|r| r.to_com_ptr());
         self.entries.borrow_mut().push(Entry { name, tag, flags, target, host: false });
         kResultOk
     }
 
     /// Removes the first entry with the item's tag and this target.
-    unsafe fn remove_item(&self, item: *mut IContextMenuItem, target: *mut c_void) -> tresult {
+    unsafe fn removeItem(&self, item: *const IContextMenuItem, target: *mut IContextMenuTarget) -> tresult {
         if item.is_null() {
             return kInvalidArgument;
         }
@@ -212,7 +209,7 @@ pub fn done(shared: &Shared, id: u64, pick: Option<usize>) {
     let Some(p) = shared.menu.lock().ok().and_then(|mut m| m.take_if(|p| p.id == id)) else { return };
     if let Some(e) = pick.and_then(|i| p.entries.get(i)).filter(|e| e.pickable()) {
         if let Some(t) = &e.target {
-            unsafe { t.execute_menu_item(e.tag) };
+            unsafe { t.executeMenuItem(e.tag) };
         }
     }
 }

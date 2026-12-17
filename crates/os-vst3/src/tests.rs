@@ -9,6 +9,10 @@
 
 use super::*;
 use os_host::Library as _;
+use vst3::Steinberg::Vst::{Event__type0, IComponentHandlerTrait, IParamValueQueueTrait, IParameterChangesTrait};
+use vst3::Steinberg::{kInvalidArgument, IBStreamTrait};
+use vst3::{ComPtr, ComRef, Interface};
+use vst3::com_scrape_types::Unknown;
 
 /// `<target>/bundled/<name>.vst3` of this test's own build folder, or of the usual ones.
 fn bundle(name: &str) -> Option<PathBuf> {
@@ -53,8 +57,9 @@ fn peak(v: &[f32]) -> f32 {
 
 #[test]
 fn fuid_strings_follow_the_documented_layout() {
-    let id = IID { data: *b"OpenStudioSamplr" };
-    let other = IID { data: [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0xA0, 0xB1, 0xC2, 0xD3, 0xE4, 0xF5, 0x06, 0x17] };
+    let tuid = |b: [u8; 16]| -> TUID { b.map(|x| x as std::ffi::c_char) };
+    let id = tuid(*b"OpenStudioSamplr");
+    let other = tuid([0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0xA0, 0xB1, 0xC2, 0xD3, 0xE4, 0xF5, 0x06, 0x17]);
     if cfg!(windows) {
         // In memory (COM GUID layout) Data1 / Data2 / Data3 are little-endian numbers.
         assert_eq!(fuid_string(&id), "6E65704F74536475696F53616D706C72");
@@ -94,8 +99,6 @@ fn lists_instrument_and_effect_classes() {
     assert_eq!(d.uid(), "vst3:4C656D6F6E53747564696F536D706C72");
     assert!(!d.vendor.is_empty() && !d.version.is_empty());
     assert_eq!(d.path, bundle("Lemon Sampler").unwrap());
-    let Some(eq) = module("Lemon Parametric EQ") else { return };
-    assert!(eq.plugins()[0].is_effect(), "{:?}", eq.plugins()[0].features);
 }
 
 /// An instrument plays notes, saves its state in FL Studio's wrapper layout and loads it into a second instance.
@@ -185,15 +188,14 @@ fn parameters_through_the_hosting_layer() {
 /// The component handler as a plug-in sees it: gestures are reported to the app and values go to the processor.
 #[test]
 fn component_handler_reports_gestures() {
-    use vst3_sys::vst::IComponentHandler;
     let shared = Arc::new(Shared::default());
     let h = Handler::create(shared.clone());
     unsafe {
-        h.get().begin_edit(7);
-        h.get().perform_edit(7, 0.5);
-        h.get().perform_edit(7, 0.75);
-        h.get().end_edit(7);
-        h.get().restart_component(LATENCY_CHANGED);
+        h.get().beginEdit(7);
+        h.get().performEdit(7, 0.5);
+        h.get().performEdit(7, 0.75);
+        h.get().endEdit(7);
+        h.get().restartComponent(LATENCY_CHANGED);
     }
     assert_eq!(
         *shared.events.lock().unwrap(),
@@ -206,12 +208,10 @@ fn component_handler_reports_gestures() {
 /// The memory stream and parameter queues behave as the interfaces document.
 #[test]
 fn host_objects_follow_the_interfaces() {
-    use vst3_sys::base::IBStream;
-    use vst3_sys::vst::{IParamValueQueue, IParameterChanges};
     let s = Stream::create(Vec::new());
     unsafe {
         let mut n = 0;
-        s.get().write(b"abcdef".as_ptr() as *const c_void, 6, &mut n);
+        s.get().write(b"abcdef".as_ptr() as *mut c_void, 6, &mut n);
         assert_eq!(n, 6);
         let mut pos = 0i64;
         s.get().seek(-2, 2, &mut pos);
@@ -222,104 +222,31 @@ fn host_objects_follow_the_interfaces() {
         s.get().tell(&mut pos);
         assert_eq!(pos, 6);
         // Overflowing seek, negative counts, null buffers, and writes past the stream cap return errors.
-        assert_eq!(s.get().seek(i64::MAX, 1, &mut pos), vst3_sys::base::kInvalidArgument);
-        assert_eq!(s.get().read(std::ptr::null_mut(), 4, &mut n), vst3_sys::base::kInvalidArgument);
-        assert_eq!(s.get().write(std::ptr::null(), 4, &mut n), vst3_sys::base::kInvalidArgument);
-        assert_eq!(s.get().read(std::ptr::null_mut(), 0, &mut n), vst3_sys::base::kResultOk);
-        assert_eq!(s.get().write(std::ptr::null(), 0, &mut n), vst3_sys::base::kResultOk);
-        assert_eq!(s.get().seek(i64::MAX, 0, &mut pos), vst3_sys::base::kResultOk);
-        assert_eq!(s.get().write(b"x".as_ptr() as *const c_void, 1, &mut n), vst3_sys::base::kInvalidArgument);
+        assert_eq!(s.get().seek(i64::MAX, 1, &mut pos), kInvalidArgument);
+        assert_eq!(s.get().read(std::ptr::null_mut(), 4, &mut n), kInvalidArgument);
+        assert_eq!(s.get().write(std::ptr::null_mut(), 4, &mut n), kInvalidArgument);
+        assert_eq!(s.get().read(std::ptr::null_mut(), 0, &mut n), kResultOk);
+        assert_eq!(s.get().write(std::ptr::null_mut(), 0, &mut n), kResultOk);
+        assert_eq!(s.get().seek(i64::MAX, 0, &mut pos), kResultOk);
+        assert_eq!(s.get().write(b"x".as_ptr() as *mut c_void, 1, &mut n), kInvalidArgument);
     }
     let pc = ParamChanges::create();
     pc.get().add(3, 0, 0.1);
     pc.get().add(3, 64, 0.9);
     pc.get().add(5, 10, 0.5);
     unsafe {
-        assert_eq!(pc.get().get_parameter_count(), 2);
-        let q = pc.get().get_parameter_data(0).upgrade().unwrap();
-        assert_eq!((q.get_parameter_id(), q.get_point_count()), (3, 2));
+        assert_eq!(pc.get().getParameterCount(), 2);
+        let q = ComRef::from_raw(pc.get().getParameterData(0)).unwrap();
+        assert_eq!((q.getParameterId(), q.getPointCount()), (3, 2));
         let (mut o, mut v) = (0, 0.0);
-        q.get_point(1, &mut o, &mut v);
+        q.getPoint(1, &mut o, &mut v);
         assert_eq!((o, v), (64, 0.9));
     }
     let mut last = Vec::new();
     pc.get().for_each_last(|id, v| last.push((id, v)));
     assert_eq!(last, vec![(3, 0.9), (5, 0.5)]);
     pc.get().clear();
-    assert_eq!(unsafe { pc.get().get_parameter_count() }, 0);
-}
-
-/// An effect in a mixer slot: the default EQ passes the sound through; the main level raises it.
-#[test]
-fn hosts_an_effect() {
-    let Some(m) = module("Lemon Parametric EQ") else { return };
-    let shared = m.clone().create(&m.plugins()[0].id).unwrap();
-    let mut p = shared.lock().unwrap();
-    assert!(p.activate(48000));
-    let src: Vec<f32> = (0..2048).map(|i| (i as f32 * 0.02).sin() * 0.25).collect();
-    let run = |p: &mut dyn os_host::Plugin| {
-        let (mut l, mut r) = (src.clone(), src.clone());
-        for _ in 0..4 {
-            l.copy_from_slice(&src);
-            r.copy_from_slice(&src);
-            p.process_fx(48000, &mut l, &mut r);
-        }
-        peak(&l[1024..])
-    };
-    let flat = run(&mut *p);
-    assert!((flat - 0.25).abs() < 0.03, "passes the input through (peak {flat})");
-    let main = (0..p.param_count()).filter_map(|i| p.param_info(i)).find(|i| i.name == "Main level").expect("main level");
-    assert!(p.set_param(main.id, 1.0));
-    let loud = run(&mut *p);
-    assert!(loud > flat * 4.0, "+18 dB main level (peak {loud} vs {flat})");
-    assert_eq!(p.latency(), 0);
-}
-
-/// Automation (`HostedEffect::param_fx`, by list index) reaches the processor at its frame offset, the controller
-/// follows, and without a stream it is flushed on idle.
-#[test]
-fn automation_is_sample_accurate() {
-    use os_engine::HostedEffect;
-    use os_host::Plugin as _;
-    use vst3_sys::vst::{IParamValueQueue, IParameterChanges};
-    let Some(m) = module("Lemon Parametric EQ") else { return };
-    let mut p = Plugin::new(&m, &m.plugins()[0].id).unwrap();
-    assert!(p.activate(48000));
-    let index = (0..p.param_count()).find(|&i| p.param_info(i).is_some_and(|i| i.name == "Main level")).expect("main level") as u32;
-    let id = p.param_info(index as usize).unwrap().id;
-    let src = vec![0.25f32; 2048];
-    let (mut l, mut r) = (src.clone(), src.clone());
-    p.process_fx(48000, &mut l, &mut r);
-    l.copy_from_slice(&src);
-    r.copy_from_slice(&src);
-    p.param_fx(1024, index, 1.0);
-    p.process_fx(48000, &mut l, &mut r);
-    // The block carried the point at its frame (nih-plug applies it at the block start unless the plug-in asks for
-    // sample-accurate automation, so the sound only shows that it arrived).
-    let mut points = Vec::new();
-    unsafe {
-        for i in 0..p.params_in.get().get_parameter_count() {
-            let q = p.params_in.get().get_parameter_data(i).upgrade().unwrap();
-            let (mut o, mut v) = (0, 0.0);
-            q.get_point(0, &mut o, &mut v);
-            points.push((q.get_parameter_id(), o, v));
-        }
-    }
-    assert_eq!(points, vec![(id, 1024, 1.0)]);
-    assert!(peak(&l[1100..]) > 1.0, "+18 dB ({})", peak(&l[1100..]));
-    p.idle();
-    assert!((p.param_value(id).unwrap() - 1.0).abs() < 1e-6, "the controller follows the automation");
-    // No stream: the value is flushed by idle after a short wait.
-    p.param_fx(0, index, 0.5);
-    p.idle();
-    std::thread::sleep(std::time::Duration::from_millis(60));
-    p.idle();
-    assert!(p.auto.is_empty(), "flushed");
-    l.copy_from_slice(&src);
-    r.copy_from_slice(&src);
-    p.process_fx(48000, &mut l, &mut r);
-    // (The plug-in glides to a new level within the block.)
-    assert!((peak(&l[1800..]) - 0.25).abs() < 0.03, "0 dB after the flushed automation ({})", peak(&l[1800..]));
+    assert_eq!(unsafe { pc.get().getParameterCount() }, 0);
 }
 
 /// The whole path Lemon Studio uses: a pattern on a plug-in channel, played by the engine through the hosted .vst3.
@@ -752,14 +679,14 @@ mod separate {
         assert!(p.activate(48000));
         // As when blocks delivered two notes on 60 (the mock takes no notes).
         let on = |key| Note { time: 0, kind: NoteKind::On, key, velocity: 1.0, ch: 0 };
-        let ids: Vec<i32> = (0..2).map(|_| unsafe { p.note_ids.event(on(60)).unwrap().event.note_on.note_id }).collect();
+        let ids: Vec<i32> = (0..2).map(|_| unsafe { p.note_ids.event(on(60)).unwrap().__field0.noteOn.noteId }).collect();
         p.ledger.start(60, -1);
         p.ledger.start(60, -1);
         Instrument::reset(&mut p);
         Instrument::reset(&mut p);
         assert_eq!(p.queue.iter().filter(|n| n.kind == NoteKind::Off && n.key == 60).count(), 2);
         let queue = std::mem::take(&mut p.queue);
-        let sent: Vec<i32> = queue.into_iter().map(|n| unsafe { p.note_ids.event(n).unwrap().event.note_off.note_id }).collect();
+        let sent: Vec<i32> = queue.into_iter().map(|n| unsafe { p.note_ids.event(n).unwrap().__field0.noteOff.noteId }).collect();
         assert_eq!(sent, ids);
     }
 
@@ -769,8 +696,8 @@ mod separate {
         use super::*;
         use crate::mock::MenuTarget;
         use os_host::{Menu, MenuItem};
-        use vst3_sys::base::{kInvalidArgument, kResultFalse, IUnknown};
-        use vst3_sys::vst::{IContextMenu, IContextMenuItem, IContextMenuTarget};
+        use vst3::Steinberg::Vst::{IContextMenu, IContextMenuItem, IContextMenuTarget, IContextMenuTargetTrait, IContextMenuTrait};
+        use vst3::Steinberg::kResultFalse;
 
         // Item flags.
         const SEPARATOR: i32 = 1;
@@ -779,36 +706,35 @@ mod separate {
         const GROUP_START: i32 = 8 | DISABLED;
         const GROUP_END: i32 = 16 | SEPARATOR;
 
-        /// The references an object has, by an `addRef` / `release` pair (the binding's `release` gives the count from
-        /// before it).
-        fn refs<T: ComInterface + ?Sized>(p: &VstPtr<T>) -> u32 {
+        /// The references an object has, by an `addRef` / `release` pair (`release` gives the count after it).
+        fn refs<I: Interface>(p: &ComPtr<I>) -> u32 {
             unsafe {
-                p.add_ref();
-                p.release() - 1
+                <I as Unknown>::add_ref(p.as_ptr());
+                <I as Unknown>::release(p.as_ptr()) as u32
             }
         }
 
         fn item(name: &str, tag: i32, flags: i32) -> IContextMenuItem {
             let mut it = IContextMenuItem { name: [0; 128], tag, flags };
-            unsafe { host::write_str128(it.name.as_mut_ptr() as *mut u16, name) };
+            host::write_str128(&mut it.name, name);
             it
         }
 
-        fn ptr(t: Option<&VstPtr<dyn IContextMenuTarget>>) -> *mut c_void {
-            t.map_or(std::ptr::null_mut(), |t| t.as_ptr() as *mut c_void)
+        fn ptr(t: Option<&ComPtr<IContextMenuTarget>>) -> *mut IContextMenuTarget {
+            t.map_or(std::ptr::null_mut(), |t| t.as_ptr())
         }
 
-        fn add(menu: &VstPtr<dyn IContextMenu>, name: &str, tag: i32, flags: i32, t: Option<&VstPtr<dyn IContextMenuTarget>>) {
-            assert_eq!(unsafe { menu.add_item(&mut item(name, tag, flags), ptr(t)) }, kResultOk);
+        fn add(menu: &ComPtr<IContextMenu>, name: &str, tag: i32, flags: i32, t: Option<&ComPtr<IContextMenuTarget>>) {
+            assert_eq!(unsafe { menu.addItem(&item(name, tag, flags), ptr(t)) }, kResultOk);
         }
 
         /// Every entry: name, tag, flags, its target.
-        fn entries(menu: &VstPtr<dyn IContextMenu>) -> Vec<(String, i32, i32, *mut c_void)> {
-            (0..unsafe { menu.get_item_count() })
+        fn entries(menu: &ComPtr<IContextMenu>) -> Vec<(String, i32, i32, *mut IContextMenuTarget)> {
+            (0..unsafe { menu.getItemCount() })
                 .map(|i| {
                     let mut it = item("", -1, -1);
-                    let mut t: *mut c_void = std::ptr::null_mut();
-                    assert_eq!(unsafe { menu.get_item(i, &mut it, &mut t) }, kResultOk);
+                    let mut t: *mut IContextMenuTarget = std::ptr::null_mut();
+                    assert_eq!(unsafe { menu.getItem(i, &mut it, &mut t) }, kResultOk);
                     (from_utf16(&it.name), it.tag, it.flags, t)
                 })
                 .collect()
@@ -819,7 +745,7 @@ mod separate {
         }
 
         /// The plug-in pops `menu` up at (x, y) and lets go of it, as plug-ins do; the app takes what it asked for.
-        fn pop(p: &mut Plugin, menu: VstPtr<dyn IContextMenu>, x: i32, y: i32) -> Menu {
+        fn pop(p: &mut Plugin, menu: ComPtr<IContextMenu>, x: i32, y: i32) -> Menu {
             assert_eq!(unsafe { menu.popup(x, y) }, kResultOk);
             drop(menu);
             let m = p.take_menu().expect("the popup reaches the app");
@@ -836,30 +762,30 @@ mod separate {
             let live = probe.live.load(Ordering::Acquire);
             let ctrl = probe.controller();
             let h3 = ctrl.handler3().expect("the component handler is an IComponentHandler3");
-            assert!(h3.cast::<dyn IContextMenu>().is_none());
+            assert!(h3.cast::<IContextMenu>().is_none());
             let menu = ctrl.context_menu(Some(GAIN));
             assert_eq!(refs(&menu), 1, "the plug-in's reference only");
             let e = entries(&menu);
             assert_eq!(e.iter().map(|e| (e.0.as_str(), e.1, e.2)).collect::<Vec<_>>(), [("", 0, SEPARATOR), ("Create automation clip", 1, 0)]);
             assert!(!e[1].3.is_null() && e[0].3 == e[1].3, "the host's own target");
             // The plug-in shows the host entries in a menu of its own: a pick calls their target.
-            let target = unsafe { VstPtr::<dyn IContextMenuTarget>::shared(e[1].3 as *mut *mut _) }.unwrap();
+            let target = unsafe { ComRef::from_raw(e[1].3) }.unwrap().to_com_ptr();
             assert_eq!(refs(&target), 3, "the menu's two entries and the pointer just taken");
             let attention = os_host::Plugin::attention(&p).unwrap();
             let before = attention.count();
-            assert_eq!(unsafe { target.execute_menu_item(e[1].1) }, kResultOk);
-            assert_eq!(unsafe { target.execute_menu_item(99) }, kResultFalse);
+            assert_eq!(unsafe { target.executeMenuItem(e[1].1) }, kResultOk);
+            assert_eq!(unsafe { target.executeMenuItem(99) }, kResultFalse);
             assert!(attention.count() > before, "the pick reaches the UI without it polling");
             assert_eq!(p.take_automation_requests(), [GAIN]);
             assert!(p.take_automation_requests().is_empty());
             drop(target);
             // No parameter, one that cannot be automated (the read-only peak), an unknown one: no host entries.
             for id in [None, Some(PEAK), Some(999)] {
-                assert_eq!(unsafe { ctrl.context_menu(id).get_item_count() }, 0, "{id:?}");
+                assert_eq!(unsafe { ctrl.context_menu(id).getItemCount() }, 0, "{id:?}");
             }
             let mut it = item("", 0, 0);
-            assert_eq!(unsafe { menu.get_item(2, &mut it, std::ptr::null_mut()) }, kInvalidArgument);
-            assert_eq!(unsafe { menu.get_item(-1, &mut it, std::ptr::null_mut()) }, kInvalidArgument);
+            assert_eq!(unsafe { menu.getItem(2, &mut it, std::ptr::null_mut()) }, kInvalidArgument);
+            assert_eq!(unsafe { menu.getItem(-1, &mut it, std::ptr::null_mut()) }, kInvalidArgument);
             assert_eq!(refs(&menu), 1, "getItem took no reference");
             drop(menu);
             assert_eq!(probe.live.load(Ordering::Acquire), live);
@@ -886,16 +812,16 @@ mod separate {
             assert!(e[4].3.is_null());
             assert_eq!(refs(&t), 3, "getItem hands the target out without a reference");
             // Removed by tag and target.
-            assert_eq!(unsafe { menu.remove_item(&mut item("", 12, 0), ptr(None)) }, kResultFalse);
-            assert_eq!(unsafe { menu.remove_item(&mut item("Hard", 12, 0), ptr(Some(&t))) }, kResultOk);
+            assert_eq!(unsafe { menu.removeItem(&item("", 12, 0), ptr(None)) }, kResultFalse);
+            assert_eq!(unsafe { menu.removeItem(&item("Hard", 12, 0), ptr(Some(&t))) }, kResultOk);
             assert_eq!(refs(&t), 2);
             assert_eq!(entries(&menu).iter().map(|e| e.1).collect::<Vec<_>>(), [0, 1, 11, 0]);
-            assert_eq!(unsafe { menu.remove_item(&mut item("Hard", 12, 0), ptr(Some(&t))) }, kResultFalse);
-            assert_eq!(unsafe { menu.add_item(std::ptr::null_mut(), ptr(Some(&t))) }, kInvalidArgument);
+            assert_eq!(unsafe { menu.removeItem(&item("Hard", 12, 0), ptr(Some(&t))) }, kResultFalse);
+            assert_eq!(unsafe { menu.addItem(std::ptr::null_mut(), ptr(Some(&t))) }, kInvalidArgument);
             assert_eq!(refs(&t), 2);
             // The host's entries can go too.
             let host = entries(&menu)[1].3;
-            assert_eq!(unsafe { menu.remove_item(&mut item("", 1, 0), host) }, kResultOk);
+            assert_eq!(unsafe { menu.removeItem(&item("", 1, 0), host) }, kResultOk);
             drop(menu);
             assert_eq!(refs(&t), 1, "the menu let go of its references");
             drop(t);
@@ -1203,7 +1129,7 @@ fn notes_go_on_their_midi_channel() {
     let off = ids.event(Note { time: 0, kind: NoteKind::Off, key: 60, velocity: 0.0, ch: 0 }).expect("off");
     let plain = ids.event(Note { time: 0, kind: NoteKind::On, key: 62, velocity: 1.0, ch: 0 }).expect("on");
     unsafe {
-        assert_eq!((on.event.note_on.channel, off.event.note_off.channel, plain.event.note_on.channel), (3, 3, 0));
+        assert_eq!((on.__field0.noteOn.channel, off.__field0.noteOff.channel, plain.__field0.noteOn.channel), (3, 3, 0));
     }
 }
 
@@ -1212,15 +1138,15 @@ fn notes_go_on_their_midi_channel() {
 #[test]
 fn notes_among_output_events() {
     let on = |at: i32, pitch: i16, velocity: f32| Event {
-        bus_index: 0,
-        sample_offset: at,
-        ppq_position: 0.0,
+        busIndex: 0,
+        sampleOffset: at,
+        ppqPosition: 0.0,
         flags: 0,
-        type_: NOTE_ON_EVENT,
-        event: EventData { note_on: NoteOnEvent { channel: 3, pitch, tuning: 0.0, velocity, length: 0, note_id: -1 } },
+        r#type: NOTE_ON_EVENT,
+        __field0: Event__type0 { noteOn: NoteOnEvent { channel: 3, pitch, tuning: 0.0, velocity, length: 0, noteId: -1 } },
     };
-    let off = Event { type_: NOTE_OFF_EVENT, event: EventData { note_off: NoteOffEvent { channel: 3, pitch: 60, velocity: 0.0, note_id: -1, tuning: 0.0 } }, ..on(9, 0, 0.0) };
-    let other = Event { type_: 4, ..on(5, 61, 1.0) };
+    let off = Event { r#type: NOTE_OFF_EVENT, __field0: Event__type0 { noteOff: NoteOffEvent { channel: 3, pitch: 60, velocity: 0.0, noteId: -1, tuning: 0.0 } }, ..on(9, 0, 0.0) };
+    let other = Event { r#type: 4, ..on(5, 61, 1.0) };
     let list = EventList::create();
     for e in [on(2, 60, 0.5), other, on(6, 64, 0.0), off] {
         list.get().push(e);
@@ -1237,8 +1163,8 @@ fn notes_among_output_events() {
 fn note_offs_carry_their_note_ons_id() {
     let mut ids = NoteIds::new();
     let mut ev = |kind, key, ch| ids.event(Note { time: 0, kind, key, velocity: if kind == NoteKind::Tune { 2.0 } else { 1.0 }, ch }).expect("event");
-    let on_id = |e: Event| unsafe { e.event.note_on.note_id };
-    let off = |e: Event| unsafe { (e.event.note_off.note_id, e.event.note_off.channel) };
+    let on_id = |e: Event| unsafe { e.__field0.noteOn.noteId };
+    let off = |e: Event| unsafe { (e.__field0.noteOff.noteId, e.__field0.noteOff.channel) };
     let a = on_id(ev(NoteKind::On, 60, 2));
     let b = on_id(ev(NoteKind::On, 60, 5));
     let c = on_id(ev(NoteKind::On, 64, 0));
@@ -1246,11 +1172,11 @@ fn note_offs_carry_their_note_ons_id() {
     assert_eq!(off(ev(NoteKind::Off, 64, 0)), (c, 0));
     assert_eq!(off(ev(NoteKind::Off, 60, 0)), (a, 2), "the oldest of the key, on its own channel");
     let t = ev(NoteKind::Tune, 60, 0);
-    assert_eq!(unsafe { t.event.note_expression_value.note_id }, b);
+    assert_eq!(unsafe { t.__field0.noteExpressionValue.noteId }, b);
     assert_eq!(off(ev(NoteKind::Off, 60, 0)), (b, 5));
     assert_eq!(off(ev(NoteKind::Off, 60, 0)), (-1, 5), "nothing held: the pitch");
     let t = ev(NoteKind::Tune, 60, 0);
-    assert_eq!(unsafe { t.event.note_expression_value.note_id }, b, "the latest note in its release");
+    assert_eq!(unsafe { t.__field0.noteExpressionValue.noteId }, b, "the latest note in its release");
 }
 
 /// Past the notes kept per key the oldest is forgotten: its note off ends the pitch, the others keep their ids.
@@ -1260,11 +1186,11 @@ fn note_ids_past_the_per_key_store() {
     let mut ons = Vec::new();
     for _ in 0..HELD_PER_KEY + 1 {
         let e = ids.event(Note { time: 0, kind: NoteKind::On, key: 50, velocity: 1.0, ch: 0 }).unwrap();
-        ons.push(unsafe { e.event.note_on.note_id });
+        ons.push(unsafe { e.__field0.noteOn.noteId });
     }
     assert_eq!(ids.held(50), HELD_PER_KEY);
     let mut offs: Vec<i32> = (0..HELD_PER_KEY + 1)
-        .map(|_| unsafe { ids.event(Note { time: 0, kind: NoteKind::Off, key: 50, velocity: 0.0, ch: 0 }).unwrap().event.note_off.note_id })
+        .map(|_| unsafe { ids.event(Note { time: 0, kind: NoteKind::Off, key: 50, velocity: 0.0, ch: 0 }).unwrap().__field0.noteOff.noteId })
         .collect();
     assert_eq!(offs.pop(), Some(-1));
     assert_eq!(offs, ons[1..]);

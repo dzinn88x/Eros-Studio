@@ -5,97 +5,73 @@
 //! The host-side COM objects a VST3 plug-in talks to: host application (and the messages / attribute lists it creates
 //! for the plug-in), component handler, plug frame, memory stream, event list and parameter changes.
 //!
-//! Each object implements one interface (its first vtable), so a pointer to the object is that interface's pointer.
+//! Objects are `vst3` crate classes (`ComWrapper`): a pointer to the object as interface `I` comes from [`ComExt::raw`].
 //! The context menus the component handler makes are in `context_menu`.
 // spec: plugins/vst3-hosting.md (§4 setup, §5 processing, §6 editor, §7 parameters, §8 state, §9 context menus)
-// The binding's COM macros end statements with `;` inside expressions.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::ffi::CStr;
+use std::ffi::{c_char, c_void, CStr};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
 
-use vst3_sys as vst3_com;
-use vst3_sys::base::{kInvalidArgument, kNoInterface, kResultFalse, kResultOk, tresult, FIDString, IBStream, IUnknown};
-use vst3_sys::gui::{IPlugFrame, IPlugView, ViewRect};
-#[cfg(target_os = "linux")]
-use vst3_sys::gui::linux::{FileDescriptor, IEventHandler, IRunLoop, ITimerHandler, TimerInterval};
-use vst3_sys::utils::{SharedVstPtr, StaticVstPtr};
-use vst3_sys::vst::{
-    Event, IAttributeList, IComponentHandler, IEventList, IHostApplication, IMessage, IParamValueQueue, IParameterChanges,
+use vst3::com_scrape_types::{Guid, Unknown};
+use vst3::Steinberg::Vst::{
+    IAttributeList, IAttributeListTrait, IComponentHandler, IComponentHandler3, IComponentHandlerTrait, IEventList, IEventListTrait, IHostApplication, IHostApplicationTrait,
+    IMessage, IMessageTrait, IParamValueQueue, IParamValueQueueTrait, IParameterChanges, IParameterChangesTrait, ParamID, String128, TChar,
 };
-use vst3_sys::{c_void, ComInterface, IID, VST3};
+#[cfg(target_os = "linux")]
+use vst3::Steinberg::Linux::{FileDescriptor, IEventHandler, IEventHandlerTrait, IRunLoop, IRunLoopTrait, ITimerHandler, ITimerHandlerTrait, TimerInterval};
+use vst3::Steinberg::Vst::Event;
+use vst3::Steinberg::{
+    kInvalidArgument, kNoInterface, kResultFalse, kResultOk, tresult, FIDString, FUnknown, IBStream, IBStreamTrait, IPlugFrame, IPlugFrameTrait, IPlugView,
+    IPlugViewTrait, ViewRect, TUID,
+};
+use vst3::{Class, ComRef, ComWrapper, Interface};
 
-use crate::context_menu::IComponentHandler3;
 
-/// One reference to a host object we created: released when dropped.
-pub struct Com<T: IUnknown> {
-    ptr: *mut T,
+/// A host object we created: one reference, released when dropped.
+pub type Com<T> = ComWrapper<T>;
+
+/// What the rest of the crate does with a [`Com`].
+pub trait ComExt<T> {
+    /// The object itself.
+    fn get(&self) -> &T;
+    /// The object as a pointer to interface `I` (no reference handed over: valid while this lives; a callee that keeps
+    /// it adds its own).
+    fn raw<I: Interface>(&self) -> *mut I;
 }
 
-impl<T: IUnknown> Com<T> {
-    /// Takes the object `allocate` returned (reference count 1).
-    pub fn new(b: Box<T>) -> Com<T> {
-        Com { ptr: Box::into_raw(b) }
+impl<T: Class + 'static> ComExt<T> for ComWrapper<T> {
+    fn get(&self) -> &T {
+        self
     }
 
-    pub fn get(&self) -> &T {
-        // SAFETY: we hold a reference, so the object lives.
-        unsafe { &*self.ptr }
-    }
-
-    /// The object as a pointer to its (first) interface.
-    pub fn raw(&self) -> *mut c_void {
-        self.ptr as *mut c_void
-    }
-
-    /// The object as interface `I` for a method parameter (shared: the callee adds its own reference).
-    pub fn shared<I: ComInterface + ?Sized>(&self) -> SharedVstPtr<I> {
-        // SAFETY: `SharedVstPtr` is a transparent wrapper of the interface pointer; our objects implement their one
-        // interface first.
-        unsafe { std::mem::transmute_copy::<*mut c_void, SharedVstPtr<I>>(&self.raw()) }
-    }
-
-    /// The object as interface `I` for a struct field (no reference handed over).
-    pub fn static_ptr<I: ComInterface + ?Sized>(&self) -> StaticVstPtr<I> {
-        // SAFETY: as `shared`.
-        unsafe { std::mem::transmute_copy::<*mut c_void, StaticVstPtr<I>>(&self.raw()) }
+    fn raw<I: Interface>(&self) -> *mut I {
+        self.as_com_ref::<I>().map_or(std::ptr::null_mut(), |r| r.as_ptr())
     }
 }
 
-impl<T: IUnknown> Drop for Com<T> {
-    fn drop(&mut self) {
-        unsafe { (*self.ptr).release() };
-    }
-}
-
-/// A null interface parameter.
-pub fn null_shared<I: ComInterface + ?Sized>() -> SharedVstPtr<I> {
-    // SAFETY: a transparent wrapper of a (here null) pointer.
-    unsafe { std::mem::transmute_copy::<*mut c_void, SharedVstPtr<I>>(&std::ptr::null_mut()) }
-}
-
-/// A null interface field.
-pub fn null_static<I: ComInterface + ?Sized>() -> StaticVstPtr<I> {
-    // SAFETY: as `null_shared`.
-    unsafe { std::mem::transmute_copy::<*mut c_void, StaticVstPtr<I>>(&std::ptr::null_mut()) }
+/// An id (`TUID`) as the bytes `Interface::IID` holds.
+pub fn guid_of(id: *const TUID) -> Guid {
+    // SAFETY: a `TUID` is 16 bytes.
+    unsafe { *(id as *const Guid) }
 }
 
 /// Writes `s` into a `String128` (UTF-16, NUL terminated, cut to fit).
-pub unsafe fn write_str128(dst: *mut u16, s: &str) {
+pub fn write_str128(dst: &mut String128, s: &str) {
     let mut n = 0;
     for c in s.encode_utf16().take(127) {
-        unsafe { *dst.add(n) = c };
+        dst[n] = c;
         n += 1;
     }
-    unsafe { *dst.add(n) = 0 };
+    dst[n] = 0;
 }
 
 /// A UTF-16 string up to its NUL.
-pub fn from_utf16(s: &[i16]) -> String {
+pub fn from_utf16(s: &[TChar]) -> String {
     let end = s.iter().position(|&c| c == 0).unwrap_or(s.len());
-    String::from_utf16_lossy(&s[..end].iter().map(|&c| c as u16).collect::<Vec<u16>>())
+    String::from_utf16_lossy(&s[..end])
 }
 
 /// What the plug-in told the host through the component handler and the plug frame (shared with the instance).
@@ -150,41 +126,50 @@ impl Shared {
 
 // ---- host application ----
 
-#[VST3(implements(IHostApplication))]
 pub struct HostApp {}
+
+impl Class for HostApp {
+    type Interfaces = (IHostApplication,);
+}
 
 impl HostApp {
     pub fn create() -> Com<HostApp> {
-        Com::new(HostApp::allocate())
+        ComWrapper::new(HostApp {})
     }
 }
 
-/// Hands `obj` (just created, one reference) out as interface `iid`, dropping our reference.
-unsafe fn hand_out<T: IUnknown>(obj: Box<T>, iid: *const IID, out: *mut *mut c_void) -> tresult {
-    let c = Com::new(obj);
-    unsafe { c.get().query_interface(iid, out) }
+/// Hands `obj` (just created, one reference) out as the interface with id `iid`, dropping our reference.
+unsafe fn hand_out<C: Class + 'static>(obj: ComWrapper<C>, iid: *mut TUID, out: *mut *mut c_void) -> tresult {
+    let Some(unknown) = obj.to_com_ptr::<FUnknown>() else { return kNoInterface };
+    match unsafe { <FUnknown as Unknown>::query_interface(unknown.as_ptr(), &guid_of(iid)) } {
+        Some(p) => {
+            unsafe { *out = p };
+            kResultOk
+        }
+        None => kNoInterface,
+    }
 }
 
-impl IHostApplication for HostApp {
-    unsafe fn get_name(&self, name: *mut u16) -> tresult {
+impl IHostApplicationTrait for HostApp {
+    unsafe fn getName(&self, name: *mut String128) -> tresult {
         if name.is_null() {
             return kInvalidArgument;
         }
-        unsafe { write_str128(name, "Lemon Studio") };
+        write_str128(unsafe { &mut *name }, "Lemon Studio");
         kResultOk
     }
 
-    unsafe fn create_instance(&self, cid: *const IID, iid: *const IID, obj: *mut *mut c_void) -> tresult {
+    unsafe fn createInstance(&self, cid: *mut TUID, iid: *mut TUID, obj: *mut *mut c_void) -> tresult {
         if cid.is_null() || iid.is_null() || obj.is_null() {
             return kInvalidArgument;
         }
         unsafe {
             *obj = std::ptr::null_mut();
-            if *cid == <dyn IMessage as ComInterface>::IID {
-                return hand_out(Message::allocate(RefCell::new(c"".to_owned()), AttributeList::create()), iid, obj);
+            if guid_of(cid) == IMessage::IID {
+                return hand_out(ComWrapper::new(Message { id: RefCell::new(c"".to_owned()), attrs: AttributeList::create() }), iid, obj);
             }
-            if *cid == <dyn IAttributeList as ComInterface>::IID {
-                return hand_out(AttributeList::allocate(RefCell::new(HashMap::new())), iid, obj);
+            if guid_of(cid) == IAttributeList::IID {
+                return hand_out(ComWrapper::new(AttributeList { map: RefCell::new(HashMap::new()) }), iid, obj);
             }
         }
         kNoInterface
@@ -193,25 +178,28 @@ impl IHostApplication for HostApp {
 
 // ---- messages between a component and its separate controller ----
 
-#[VST3(implements(IMessage))]
 pub struct Message {
     id: RefCell<std::ffi::CString>,
     attrs: Com<AttributeList>,
 }
 
-impl IMessage for Message {
-    unsafe fn get_message_id(&self) -> FIDString {
+impl Class for Message {
+    type Interfaces = (IMessage,);
+}
+
+impl IMessageTrait for Message {
+    unsafe fn getMessageID(&self) -> FIDString {
         self.id.borrow().as_ptr()
     }
 
-    unsafe fn set_message_id(&self, id: FIDString) {
+    unsafe fn setMessageID(&self, id: FIDString) {
         if !id.is_null() {
             *self.id.borrow_mut() = unsafe { CStr::from_ptr(id) }.to_owned();
         }
     }
 
-    unsafe fn get_attributes(&self) -> StaticVstPtr<dyn IAttributeList> {
-        self.attrs.static_ptr()
+    unsafe fn getAttributes(&self) -> *mut IAttributeList {
+        self.attrs.raw()
     }
 }
 
@@ -222,29 +210,32 @@ enum Attr {
     Bin(Vec<u8>),
 }
 
-#[VST3(implements(IAttributeList))]
 pub struct AttributeList {
     map: RefCell<HashMap<Vec<u8>, Attr>>,
 }
 
+impl Class for AttributeList {
+    type Interfaces = (IAttributeList,);
+}
+
 impl AttributeList {
     fn create() -> Com<AttributeList> {
-        Com::new(AttributeList::allocate(RefCell::new(HashMap::new())))
+        ComWrapper::new(AttributeList { map: RefCell::new(HashMap::new()) })
     }
 }
 
-unsafe fn key(id: *const std::ffi::c_char) -> Option<Vec<u8>> {
+unsafe fn key(id: *const c_char) -> Option<Vec<u8>> {
     (!id.is_null()).then(|| unsafe { CStr::from_ptr(id) }.to_bytes().to_vec())
 }
 
-impl IAttributeList for AttributeList {
-    unsafe fn set_int(&self, id: *const std::ffi::c_char, value: i64) -> tresult {
+impl IAttributeListTrait for AttributeList {
+    unsafe fn setInt(&self, id: *const c_char, value: i64) -> tresult {
         let Some(k) = (unsafe { key(id) }) else { return kInvalidArgument };
         self.map.borrow_mut().insert(k, Attr::Int(value));
         kResultOk
     }
 
-    unsafe fn get_int(&self, id: *const std::ffi::c_char, value: *mut i64) -> tresult {
+    unsafe fn getInt(&self, id: *const c_char, value: *mut i64) -> tresult {
         match (unsafe { key(id) }).and_then(|k| match self.map.borrow().get(&k) {
             Some(Attr::Int(v)) => Some(*v),
             _ => None,
@@ -257,13 +248,13 @@ impl IAttributeList for AttributeList {
         }
     }
 
-    unsafe fn set_float(&self, id: *const std::ffi::c_char, value: f64) -> tresult {
+    unsafe fn setFloat(&self, id: *const c_char, value: f64) -> tresult {
         let Some(k) = (unsafe { key(id) }) else { return kInvalidArgument };
         self.map.borrow_mut().insert(k, Attr::Float(value));
         kResultOk
     }
 
-    unsafe fn get_float(&self, id: *const std::ffi::c_char, value: *mut f64) -> tresult {
+    unsafe fn getFloat(&self, id: *const c_char, value: *mut f64) -> tresult {
         match (unsafe { key(id) }).and_then(|k| match self.map.borrow().get(&k) {
             Some(Attr::Float(v)) => Some(*v),
             _ => None,
@@ -276,8 +267,8 @@ impl IAttributeList for AttributeList {
         }
     }
 
-    /// The documented signature has no size (the string is NUL terminated); the binding's extra argument is ignored.
-    unsafe fn set_string(&self, id: *const std::ffi::c_char, value: *const i16, _size: u32) -> tresult {
+    /// The string is NUL terminated.
+    unsafe fn setString(&self, id: *const c_char, value: *const TChar) -> tresult {
         let Some(k) = (unsafe { key(id) }) else { return kInvalidArgument };
         if value.is_null() {
             return kInvalidArgument;
@@ -285,7 +276,7 @@ impl IAttributeList for AttributeList {
         let mut s = Vec::new();
         let mut i = 0;
         loop {
-            let c = unsafe { *value.add(i) } as u16;
+            let c = unsafe { *value.add(i) };
             if c == 0 || i > 1 << 20 {
                 break;
             }
@@ -297,7 +288,7 @@ impl IAttributeList for AttributeList {
     }
 
     /// `size` is the buffer size in bytes.
-    unsafe fn get_string(&self, id: *const std::ffi::c_char, value: *mut i16, size: u32) -> tresult {
+    unsafe fn getString(&self, id: *const c_char, value: *mut TChar, size: u32) -> tresult {
         let map = self.map.borrow();
         let Some(Attr::Str(s)) = (unsafe { key(id) }).and_then(|k| map.get(&k)) else { return kResultFalse };
         let cap = (size as usize / 2).saturating_sub(1);
@@ -306,13 +297,13 @@ impl IAttributeList for AttributeList {
         }
         let n = s.len().min(cap);
         for (i, &c) in s[..n].iter().enumerate() {
-            unsafe { *value.add(i) = c as i16 };
+            unsafe { *value.add(i) = c };
         }
         unsafe { *value.add(n) = 0 };
         kResultOk
     }
 
-    unsafe fn set_binary(&self, id: *const std::ffi::c_char, ptr: *const c_void, size: u32) -> tresult {
+    unsafe fn setBinary(&self, id: *const c_char, ptr: *const c_void, size: u32) -> tresult {
         let Some(k) = (unsafe { key(id) }) else { return kInvalidArgument };
         let data = if ptr.is_null() || size == 0 { Vec::new() } else { unsafe { std::slice::from_raw_parts(ptr as *const u8, size as usize) }.to_vec() };
         self.map.borrow_mut().insert(k, Attr::Bin(data));
@@ -320,14 +311,14 @@ impl IAttributeList for AttributeList {
     }
 
     /// The data stays owned by the list (valid while the attribute is unchanged).
-    unsafe fn get_binary(&self, id: *const std::ffi::c_char, ptr: *const *mut c_void, size: *mut u32) -> tresult {
+    unsafe fn getBinary(&self, id: *const c_char, ptr: *mut *const c_void, size: *mut u32) -> tresult {
         let map = self.map.borrow();
         let Some(Attr::Bin(b)) = (unsafe { key(id) }).and_then(|k| map.get(&k)) else { return kResultFalse };
         if ptr.is_null() || size.is_null() {
             return kInvalidArgument;
         }
         unsafe {
-            *(ptr as *mut *const u8) = b.as_ptr();
+            *ptr = b.as_ptr() as *const c_void;
             *size = b.len() as u32;
         }
         kResultOk
@@ -337,24 +328,27 @@ impl IAttributeList for AttributeList {
 // ---- component handler ----
 
 /// Also `IComponentHandler3`: context menus (`context_menu`).
-#[VST3(implements(IComponentHandler, IComponentHandler3))]
 pub struct Handler {
     pub(crate) shared: Arc<Shared>,
 }
 
+impl Class for Handler {
+    type Interfaces = (IComponentHandler, IComponentHandler3);
+}
+
 impl Handler {
     pub fn create(shared: Arc<Shared>) -> Com<Handler> {
-        Com::new(Handler::allocate(shared))
+        ComWrapper::new(Handler { shared })
     }
 }
 
-impl IComponentHandler for Handler {
-    unsafe fn begin_edit(&self, id: u32) -> tresult {
+impl IComponentHandlerTrait for Handler {
+    unsafe fn beginEdit(&self, id: ParamID) -> tresult {
         self.shared.event(os_host::ParamEvent::Begin(id));
         kResultOk
     }
 
-    unsafe fn perform_edit(&self, id: u32, value: f64) -> tresult {
+    unsafe fn performEdit(&self, id: ParamID, value: f64) -> tresult {
         self.shared.event(os_host::ParamEvent::Value(id, value));
         // The processor learns every edit of the controller from the host.
         self.shared.push_value(id, value);
@@ -362,12 +356,12 @@ impl IComponentHandler for Handler {
         kResultOk
     }
 
-    unsafe fn end_edit(&self, id: u32) -> tresult {
+    unsafe fn endEdit(&self, id: ParamID) -> tresult {
         self.shared.event(os_host::ParamEvent::End(id));
         kResultOk
     }
 
-    unsafe fn restart_component(&self, flags: i32) -> tresult {
+    unsafe fn restartComponent(&self, flags: i32) -> tresult {
         self.shared.restart.fetch_or(flags, Ordering::AcqRel);
         self.shared.attention.raise();
         os_host::wake();
@@ -377,8 +371,6 @@ impl IComponentHandler for Handler {
 
 // ---- plug frame (editor resizes; on Linux the editor's run loop) ----
 
-#[cfg_attr(target_os = "linux", VST3(implements(IPlugFrame, IRunLoop)))]
-#[cfg_attr(not(target_os = "linux"), VST3(implements(IPlugFrame)))]
 pub struct Frame {
     shared: Arc<Shared>,
     /// What the editor registered with the run loop (Linux): its handler or timer object and the run loop's token.
@@ -386,9 +378,19 @@ pub struct Frame {
     run: Arc<Mutex<Vec<(usize, u64)>>>,
 }
 
+#[cfg(target_os = "linux")]
+impl Class for Frame {
+    type Interfaces = (IPlugFrame, IRunLoop);
+}
+
+#[cfg(not(target_os = "linux"))]
+impl Class for Frame {
+    type Interfaces = (IPlugFrame,);
+}
+
 impl Frame {
     pub fn create(shared: Arc<Shared>) -> Com<Frame> {
-        Com::new(Frame::allocate(shared, Arc::default()))
+        ComWrapper::new(Frame { shared, run: Arc::default() })
     }
 
     /// Drops what a closed editor left registered with the run loop (it should have unregistered in `removed`).
@@ -440,38 +442,39 @@ fn guarded(shared: &Shared, run: &Mutex<Vec<(usize, u64)>>, f: impl FnOnce()) {
 /// Linux: plug-in editors have no message loop of their own; they hand the host their X11 connection's descriptor and
 /// their timers (spec §6), and get the callbacks on the UI thread (`os_host::runloop`), under the instance's guard.
 #[cfg(target_os = "linux")]
-impl IRunLoop for Frame {
-    unsafe fn register_event_handler(&self, h: SharedVstPtr<dyn IEventHandler>, fd: FileDescriptor) -> tresult {
-        let Some(handler) = h.upgrade() else { return kInvalidArgument };
-        let key = { h }.as_ptr() as usize;
+impl IRunLoopTrait for Frame {
+    unsafe fn registerEventHandler(&self, h: *mut IEventHandler, fd: FileDescriptor) -> tresult {
+        // The registration keeps its own reference to the handler.
+        let Some(handler) = (unsafe { ComRef::from_raw(h) }).map(|r| r.to_com_ptr()) else { return kInvalidArgument };
+        let key = h as usize;
         let (shared, run) = (self.shared.clone(), self.run.clone());
-        let token = os_host::runloop::add_fd(fd, os_host::runloop::READ, move |fd, _| guarded(&shared, &run, || unsafe { handler.on_fd_is_set(fd) }));
+        let token = os_host::runloop::add_fd(fd, os_host::runloop::READ, move |fd, _| guarded(&shared, &run, || unsafe { handler.onFDIsSet(fd) }));
         self.keep(key, token);
         kResultOk
     }
 
-    unsafe fn unregister_event_handler(&self, h: SharedVstPtr<dyn IEventHandler>) -> tresult {
-        self.unregister({ h }.as_ptr() as usize);
+    unsafe fn unregisterEventHandler(&self, h: *mut IEventHandler) -> tresult {
+        self.unregister(h as usize);
         kResultOk
     }
 
-    unsafe fn register_timer(&self, t: SharedVstPtr<dyn ITimerHandler>, ms: TimerInterval) -> tresult {
-        let Some(timer) = t.upgrade() else { return kInvalidArgument };
-        let key = { t }.as_ptr() as usize;
+    unsafe fn registerTimer(&self, t: *mut ITimerHandler, ms: TimerInterval) -> tresult {
+        let Some(timer) = (unsafe { ComRef::from_raw(t) }).map(|r| r.to_com_ptr()) else { return kInvalidArgument };
+        let key = t as usize;
         let (shared, run) = (self.shared.clone(), self.run.clone());
-        let token = os_host::runloop::add_timer(std::time::Duration::from_millis(ms), move || guarded(&shared, &run, || unsafe { timer.on_timer() }));
+        let token = os_host::runloop::add_timer(std::time::Duration::from_millis(ms), move || guarded(&shared, &run, || unsafe { timer.onTimer() }));
         self.keep(key, token);
         kResultOk
     }
 
-    unsafe fn unregister_timer(&self, t: SharedVstPtr<dyn ITimerHandler>) -> tresult {
-        self.unregister({ t }.as_ptr() as usize);
+    unsafe fn unregisterTimer(&self, t: *mut ITimerHandler) -> tresult {
+        self.unregister(t as usize);
         kResultOk
     }
 }
 
-impl IPlugFrame for Frame {
-    unsafe fn resize_view(&self, view: SharedVstPtr<dyn IPlugView>, new_size: *mut ViewRect) -> tresult {
+impl IPlugFrameTrait for Frame {
+    unsafe fn resizeView(&self, view: *mut IPlugView, new_size: *mut ViewRect) -> tresult {
         if new_size.is_null() {
             return kInvalidArgument;
         }
@@ -481,8 +484,8 @@ impl IPlugFrame for Frame {
         }
         self.shared.attention.raise();
         // The host frame follows on its next tick; the view hears its new size now.
-        if let Some(v) = view.upgrade() {
-            unsafe { v.on_size(new_size) };
+        if let Some(v) = unsafe { ComRef::from_raw(view) } {
+            unsafe { v.onSize(new_size) };
         }
         os_host::wake();
         kResultOk
@@ -494,15 +497,18 @@ impl IPlugFrame for Frame {
 /// Upper bound on an in-memory plugin state stream (256 MiB).
 const MAX_STREAM_BYTES: usize = 256 * 1024 * 1024;
 
-#[VST3(implements(IBStream))]
 pub struct Stream {
     data: RefCell<Vec<u8>>,
     pos: Cell<usize>,
 }
 
+impl Class for Stream {
+    type Interfaces = (IBStream,);
+}
+
 impl Stream {
     pub fn create(data: Vec<u8>) -> Com<Stream> {
-        Com::new(Stream::allocate(RefCell::new(data), Cell::new(0)))
+        ComWrapper::new(Stream { data: RefCell::new(data), pos: Cell::new(0) })
     }
 
     pub fn bytes(&self) -> Vec<u8> {
@@ -514,7 +520,7 @@ impl Stream {
     }
 }
 
-impl IBStream for Stream {
+impl IBStreamTrait for Stream {
     unsafe fn read(&self, buffer: *mut c_void, num_bytes: i32, num_bytes_read: *mut i32) -> tresult {
         if num_bytes < 0 || (num_bytes > 0 && buffer.is_null()) {
             return kInvalidArgument;
@@ -532,7 +538,7 @@ impl IBStream for Stream {
         kResultOk
     }
 
-    unsafe fn write(&self, buffer: *const c_void, num_bytes: i32, num_bytes_written: *mut i32) -> tresult {
+    unsafe fn write(&self, buffer: *mut c_void, num_bytes: i32, num_bytes_written: *mut i32) -> tresult {
         if num_bytes < 0 || (num_bytes > 0 && buffer.is_null()) {
             return kInvalidArgument;
         }
@@ -584,14 +590,17 @@ impl IBStream for Stream {
 
 // ---- event list (notes into the processor) ----
 
-#[VST3(implements(IEventList))]
 pub struct EventList {
     events: RefCell<Vec<Event>>,
 }
 
+impl Class for EventList {
+    type Interfaces = (IEventList,);
+}
+
 impl EventList {
     pub fn create() -> Com<EventList> {
-        Com::new(EventList::allocate(RefCell::new(Vec::with_capacity(256))))
+        ComWrapper::new(EventList { events: RefCell::new(Vec::with_capacity(256)) })
     }
 
     pub fn clear(&self) {
@@ -608,12 +617,12 @@ impl EventList {
     }
 }
 
-impl IEventList for EventList {
-    unsafe fn get_event_count(&self) -> i32 {
+impl IEventListTrait for EventList {
+    unsafe fn getEventCount(&self) -> i32 {
         self.events.borrow().len() as i32
     }
 
-    unsafe fn get_event(&self, index: i32, e: *mut Event) -> tresult {
+    unsafe fn getEvent(&self, index: i32, e: *mut Event) -> tresult {
         match self.events.borrow().get(index as usize) {
             Some(ev) if !e.is_null() => {
                 unsafe { *e = *ev };
@@ -623,7 +632,7 @@ impl IEventList for EventList {
         }
     }
 
-    unsafe fn add_event(&self, e: *mut Event) -> tresult {
+    unsafe fn addEvent(&self, e: *mut Event) -> tresult {
         if e.is_null() {
             return kInvalidArgument;
         }
@@ -634,37 +643,19 @@ impl IEventList for EventList {
 
 // ---- parameter changes (host -> processor, processor -> host) ----
 
-#[VST3(implements(IParamValueQueue))]
 pub struct ParamQueue {
     id: Cell<u32>,
     points: RefCell<Vec<(i32, f64)>>,
 }
 
-impl IParamValueQueue for ParamQueue {
-    unsafe fn get_parameter_id(&self) -> u32 {
-        self.id.get()
-    }
+impl Class for ParamQueue {
+    type Interfaces = (IParamValueQueue,);
+}
 
-    unsafe fn get_point_count(&self) -> i32 {
-        self.points.borrow().len() as i32
-    }
-
-    unsafe fn get_point(&self, index: i32, sample_offset: *mut i32, value: *mut f64) -> tresult {
-        match self.points.borrow().get(index as usize) {
-            Some(&(o, v)) if !sample_offset.is_null() && !value.is_null() => {
-                unsafe {
-                    *sample_offset = o;
-                    *value = v;
-                }
-                kResultOk
-            }
-            _ => kInvalidArgument,
-        }
-    }
-
-    unsafe fn add_point(&self, sample_offset: i32, value: f64, index: *mut i32) -> tresult {
+impl ParamQueue {
+    /// Adds a point in time order; a second point at the same offset replaces the first. Its index.
+    fn insert(&self, sample_offset: i32, value: f64) -> i32 {
         let mut p = self.points.borrow_mut();
-        // Points are kept in time order; a second point at the same offset replaces the first.
         let i = match p.iter().position(|q| q.0 >= sample_offset) {
             Some(i) if p[i].0 == sample_offset => {
                 p[i].1 = value;
@@ -679,23 +670,54 @@ impl IParamValueQueue for ParamQueue {
                 p.len() - 1
             }
         };
+        i as i32
+    }
+}
+
+impl IParamValueQueueTrait for ParamQueue {
+    unsafe fn getParameterId(&self) -> ParamID {
+        self.id.get()
+    }
+
+    unsafe fn getPointCount(&self) -> i32 {
+        self.points.borrow().len() as i32
+    }
+
+    unsafe fn getPoint(&self, index: i32, sample_offset: *mut i32, value: *mut f64) -> tresult {
+        match self.points.borrow().get(index as usize) {
+            Some(&(o, v)) if !sample_offset.is_null() && !value.is_null() => {
+                unsafe {
+                    *sample_offset = o;
+                    *value = v;
+                }
+                kResultOk
+            }
+            _ => kInvalidArgument,
+        }
+    }
+
+    unsafe fn addPoint(&self, sample_offset: i32, value: f64, index: *mut i32) -> tresult {
+        let i = self.insert(sample_offset, value);
         if !index.is_null() {
-            unsafe { *index = i as i32 };
+            unsafe { *index = i };
         }
         kResultOk
     }
 }
 
-#[VST3(implements(IParameterChanges))]
 pub struct ParamChanges {
     /// Queue objects, reused block after block; the first `used` are this block's.
     queues: RefCell<Vec<Com<ParamQueue>>>,
     used: Cell<usize>,
 }
 
+impl Class for ParamChanges {
+    type Interfaces = (IParameterChanges,);
+}
+
 impl ParamChanges {
     pub fn create() -> Com<ParamChanges> {
-        Com::new(ParamChanges::allocate(RefCell::new(Vec::new()), Cell::new(0)))
+        ComWrapper::new(ParamChanges { queues: RefCell::new(Vec::new()), used: Cell::new(0) })
     }
 
     pub fn clear(&self) {
@@ -705,14 +727,29 @@ impl ParamChanges {
         self.used.set(0);
     }
 
+    /// The queue of parameter `id` in this block (made when it has none): its position.
+    fn slot(&self, id: u32) -> usize {
+        let used = self.used.get();
+        let mut qs = self.queues.borrow_mut();
+        match qs.iter().take(used).position(|q| q.get().id.get() == id) {
+            Some(i) => i,
+            None => {
+                if qs.len() == used {
+                    // Room for an automation point every 64 frames of a full block.
+                    qs.push(ComWrapper::new(ParamQueue { id: Cell::new(0), points: RefCell::new(Vec::with_capacity(72)) }));
+                }
+                qs[used].get().id.set(id);
+                qs[used].get().points.borrow_mut().clear();
+                self.used.set(used + 1);
+                used
+            }
+        }
+    }
+
     /// Adds a point (host side).
     pub fn add(&self, id: u32, offset: i32, value: f64) {
-        let mut index = 0;
-        let q = unsafe { self.add_parameter_data(&id, &mut index) };
-        if let Some(q) = q.upgrade() {
-            let mut i = 0;
-            unsafe { q.add_point(offset, value, &mut i) };
-        }
+        let i = self.slot(id);
+        self.queues.borrow()[i].get().insert(offset, value);
     }
 
     /// Each changed parameter's last value (what the processor reported), without allocating.
@@ -726,43 +763,28 @@ impl ParamChanges {
     }
 }
 
-impl IParameterChanges for ParamChanges {
-    unsafe fn get_parameter_count(&self) -> i32 {
+impl IParameterChangesTrait for ParamChanges {
+    unsafe fn getParameterCount(&self) -> i32 {
         self.used.get() as i32
     }
 
-    unsafe fn get_parameter_data(&self, index: i32) -> StaticVstPtr<dyn IParamValueQueue> {
+    unsafe fn getParameterData(&self, index: i32) -> *mut IParamValueQueue {
         let qs = self.queues.borrow();
         match qs.get(index as usize).filter(|_| (index as usize) < self.used.get()) {
-            Some(q) => q.static_ptr(),
-            None => null_static(),
+            Some(q) => q.raw(),
+            None => std::ptr::null_mut(),
         }
     }
 
-    unsafe fn add_parameter_data(&self, id: *const u32, index: *mut i32) -> StaticVstPtr<dyn IParamValueQueue> {
+    unsafe fn addParameterData(&self, id: *const ParamID, index: *mut i32) -> *mut IParamValueQueue {
         if id.is_null() {
-            return null_static();
+            return std::ptr::null_mut();
         }
-        let id = unsafe { *id };
-        let used = self.used.get();
-        let mut qs = self.queues.borrow_mut();
-        let i = match qs.iter().take(used).position(|q| q.get().id.get() == id) {
-            Some(i) => i,
-            None => {
-                if qs.len() == used {
-                    // Room for an automation point every 64 frames of a full block.
-                    qs.push(Com::new(ParamQueue::allocate(Cell::new(0), RefCell::new(Vec::with_capacity(72)))));
-                }
-                qs[used].get().id.set(id);
-                qs[used].get().points.borrow_mut().clear();
-                self.used.set(used + 1);
-                used
-            }
-        };
+        let i = self.slot(unsafe { *id });
         if !index.is_null() {
             unsafe { *index = i as i32 };
         }
-        qs[i].static_ptr()
+        self.queues.borrow()[i].raw()
     }
 }
 
@@ -773,14 +795,17 @@ mod tests {
     use std::sync::atomic::{AtomicBool, AtomicU32};
 
     /// An editor's timer object that reads a bad address while `fault` is set, as a crashing editor does.
-    #[VST3(implements(ITimerHandler))]
     struct FaultyTimer {
         fault: Arc<AtomicBool>,
         ticks: Arc<AtomicU32>,
     }
 
-    impl ITimerHandler for FaultyTimer {
-        unsafe fn on_timer(&self) {
+    impl Class for FaultyTimer {
+        type Interfaces = (ITimerHandler,);
+    }
+
+    impl ITimerHandlerTrait for FaultyTimer {
+        unsafe fn onTimer(&self) {
             if self.fault.load(Relaxed) {
                 // SAFETY: deliberately not: the read faults and the host's guard catches it.
                 unsafe { std::ptr::read_volatile(std::ptr::dangling::<usize>()) };
@@ -799,12 +824,12 @@ mod tests {
         let shared = Arc::new(Shared::default());
         let frame = Frame::create(shared.clone());
         let (fault, ticks) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicU32::new(0)));
-        let timer = Com::new(FaultyTimer::allocate(fault.clone(), ticks.clone()));
+        let timer = ComWrapper::new(FaultyTimer { fault: fault.clone(), ticks: ticks.clone() });
         let tick = || {
             std::thread::sleep(std::time::Duration::from_millis(5));
             os_host::runloop::dispatch();
         };
-        assert_eq!(unsafe { frame.get().register_timer(timer.shared(), 1) }, kResultOk);
+        assert_eq!(unsafe { frame.get().registerTimer(timer.raw(), 1) }, kResultOk);
         tick();
         assert!(ticks.load(Relaxed) >= 1, "the timer runs");
         fault.store(true, Relaxed);
