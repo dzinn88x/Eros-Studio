@@ -4187,7 +4187,7 @@ mod tests {
         app.state.session.plugins.available = crate::plugins::builtin();
         let r = sampler_row(&app);
         app.plugin_tick();
-        assert!(app.state.session.hosted_rows.contains(&r), "Lemon Sampler hosts the row");
+        assert!(app.state.session.hosted_rows.contains(&r), "Eros Sampler hosts the row");
         let params = |app: &App| {
             let st = app.state.session.plugins.state(r).expect("state");
             let (_, json) = crate::plugins::state_json(&st);

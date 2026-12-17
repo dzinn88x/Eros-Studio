@@ -534,7 +534,7 @@ pub fn open_patchers(s: &mut crate::session::Session, effects: &[crate::plugins:
             continue;
         };
         let Some(patch) = patcher::parse(&slot.state) else {
-            left.push(format!("{place} (a state Lemon Studio does not read)"));
+            left.push(format!("{place} (a state Eros Studio does not read)"));
             continue;
         };
         let order = match patch.serial_chain() {

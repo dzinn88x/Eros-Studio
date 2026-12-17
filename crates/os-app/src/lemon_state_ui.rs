@@ -320,7 +320,7 @@ mod tests {
         made.state.session.control.settle(made.state.session.project.get_mut());
         let m = &mut made.state.session.project.get_mut().mixer;
         m[2].icon = Some(75);
-        m[3].icon = Some(74); // the automation clip's nodes: no picture of Lemon Studio's
+        m[3].icon = Some(74); // the automation clip's nodes: no picture of Eros Studio's
         m[4].icon = Some(80);
         made.save_to(path.clone());
         let mut file = os_flp::FlpFile::parse(&std::fs::read(&path).unwrap()).unwrap();

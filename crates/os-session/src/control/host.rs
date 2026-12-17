@@ -271,7 +271,7 @@ pub fn sample_loads(ses: &mut crate::session::Session) {
         // A row hosted this tick already started from its channel's sample.
         let new = ses.plugins.sampler_path(row).as_deref() != Some(path.as_str());
         if !ses.plugins.set_sampler(row, new.then_some(path.as_str()), &set) {
-            ses.touched.views.push(crate::session::View::Message(format!("Lemon Sampler did not take {path}")));
+            ses.touched.views.push(crate::session::View::Message(format!("Eros Sampler did not take {path}")));
             ses.touched.repaint = true;
         }
     }

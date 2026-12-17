@@ -841,6 +841,7 @@ impl Plugins {
 
     /// Index of the available plugin called `name` (the built-in plugins come first).
     pub fn index_of(&self, name: &str) -> Option<usize> {
+        let name = canonical_name(name);
         self.available.iter().position(|a| a.desc.name == name)
     }
 
@@ -1145,7 +1146,7 @@ impl Plugins {
 pub fn stopped_message(name: &str, code: u32, effect: bool) -> String {
     let now = if effect { "its slot passes the sound through" } else { "its channel is silent" };
     format!(
-        "{}: {now}. Save your project and restart Lemon Studio to use it again",
+        "{}: {now}. Save your project and restart Eros Studio to use it again",
         os_host::guard::stopped_text(name, code)
     )
 }
@@ -1187,8 +1188,13 @@ pub fn retired_count() -> usize {
     RETIRED.with(|r| r.borrow().len())
 }
 
-/// Name of Lemon Studio's sampler plugin: it plays and edits every sampler channel (spec: plugins/lemon-sampler.md §7).
-pub const LEMON_SAMPLER: &str = "Lemon Sampler";
+/// Name of Eros Studio's sampler plugin: it plays and edits every sampler channel (spec: plugins/lemon-sampler.md §7).
+pub const LEMON_SAMPLER: &str = "Eros Sampler";
+/// A plugin name as it is now: an earlier name of a built-in plugin (`OLD_NAMES`: projects, presets and scripts made
+/// before a rename still say it; the class ids did not change) is the current one.
+pub fn canonical_name(name: &str) -> &str {
+    OLD_NAMES.iter().find(|(old, _)| *old == name).map_or(name, |(_, now)| now)
+}
 /// Name of Lemon Studio's parametric EQ plugin.
 pub const LEMON_EQ: &str = "Lemon Parametric EQ";
 /// Lemon Studio's effects compiled in besides the EQ (`builtin_effects`, in this order). They have no file plugin of
@@ -1252,9 +1258,10 @@ pub const EDISON_FILE_NAME: &str = "Edison";
 /// with it are played by Lemon Parametric EQ (spec: plugins/lemon-parametric-eq-2.md §8).
 pub const EQ_FILE_NAME: &str = "Fruity Parametric EQ 2";
 /// The built-in plugins' earlier names, newest first, with their names now: "Lemon Parametric EQ 2" and "Lemon 3x Osc"
-/// (2026-10-13 to 2026-10-14), and the "Open" names before the line was renamed "Lemon". Plugin files and preset
+/// (2026-10-13 to 2026-10-14), "Lemon Sampler" (until the rename to Eros), and the "Open" names before the line was renamed "Lemon". Plugin files and preset
 /// folders made earlier still carry them (spec: plugins/plugin-formats.md, identity).
-pub const OLD_NAMES: [(&str, &str); 5] = [
+pub const OLD_NAMES: [(&str, &str); 6] = [
+    ("Lemon Sampler", LEMON_SAMPLER),
     ("Lemon Parametric EQ 2", LEMON_EQ),
     ("Lemon 3x Osc", crate::osc3::LEMON_TRIO),
     ("Open Sampler", LEMON_SAMPLER),

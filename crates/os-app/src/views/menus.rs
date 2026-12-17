@@ -444,7 +444,7 @@ const HELP: &[Item] = &[
     it("What's new", "").on().cmd(MenuCmd::Web(crate::help_links::WHATS_NEW_URL)),
     it("Check for updates", "").on().cmd(MenuCmd::CheckUpdates),
     SEP,
-    it("Lemon Studio website", "").on().cmd(MenuCmd::Web(crate::help_links::WEBSITE_URL)),
+    it("Eros Studio website", "").on().cmd(MenuCmd::Web(crate::help_links::WEBSITE_URL)),
     it("About...", "").cmd(MenuCmd::Settings(crate::views::settings::ABOUT)),
 ];
 

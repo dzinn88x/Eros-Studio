@@ -24,7 +24,7 @@ fn app(first: &str) -> (App, usize) {
     a.state.session.plugins = crate::plugins::Plugins::default();
     a.state.session.plugins.available = crate::plugins::builtin();
     a.plugin_tick();
-    assert!(a.state.session.hosted_rows.contains(&0), "Lemon Sampler on channel 1");
+    assert!(a.state.session.hosted_rows.contains(&0), "Eros Sampler on channel 1");
     a.sample_from_plugin(first.to_string(), os_hostlink::AudioTo::Slicer);
     let slicer = a.state.session.project.channels.len() - 1;
     assert!(a.state.session.plugins.slicer_file_state(slicer).is_some(), "Lemon Slicer on the last channel");

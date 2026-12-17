@@ -215,7 +215,7 @@ pub fn sync_samplers(ses: &mut crate::session::Session, deadline: Option<std::ti
             }
             Err(e) => {
                 ses.plugins.sampler_failed.push(row);
-                ses.touched.views.push(crate::session::View::Message(format!("Lemon Sampler: {e}")));
+                ses.touched.views.push(crate::session::View::Message(format!("Eros Sampler: {e}")));
             }
         }
     }

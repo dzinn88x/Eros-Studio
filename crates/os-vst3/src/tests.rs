@@ -31,7 +31,7 @@ fn module(name: &str) -> Option<Arc<Module>> {
 }
 
 fn sampler() -> Option<(Arc<Module>, os_host::SharedPlugin)> {
-    let m = module("Lemon Sampler")?;
+    let m = module("Eros Sampler")?;
     let p = m.clone().create(&m.plugins()[0].id).expect("create");
     Some((m, p))
 }
@@ -90,15 +90,15 @@ fn finds_bundles_and_single_file_modules() {
 
 #[test]
 fn lists_instrument_and_effect_classes() {
-    let Some(m) = module("Lemon Sampler") else { return };
+    let Some(m) = module("Eros Sampler") else { return };
     let d = &m.plugins()[0];
     assert_eq!(m.plugins().len(), 1);
-    assert_eq!(d.name, "Lemon Sampler");
+    assert_eq!(d.name, "Eros Sampler");
     assert!(d.is_instrument(), "{:?}", d.features);
     // Its FUID string spells "LemonStudioSmplr" in hex (the module lays the GUID out so that it reads in order).
     assert_eq!(d.uid(), "vst3:4C656D6F6E53747564696F536D706C72");
     assert!(!d.vendor.is_empty() && !d.version.is_empty());
-    assert_eq!(d.path, bundle("Lemon Sampler").unwrap());
+    assert_eq!(d.path, bundle("Eros Sampler").unwrap());
 }
 
 /// An instrument plays notes, saves its state in FL Studio's wrapper layout and loads it into a second instance.
@@ -260,7 +260,7 @@ fn engine_plays_a_pattern() {
     }
     let ch = os_model::Channel {
         id: os_model::Id::NONE,
-        index: 0, kind: os_model::ChannelKind::Plugin, name: None, plugin: Some("Lemon Sampler".into()), plugin_state: None, color: None,
+        index: 0, kind: os_model::ChannelKind::Plugin, name: None, plugin: Some("Eros Sampler".into()), plugin_state: None, color: None,
         enabled: true, volume: 0.78125, pan: 0.0, pitch_cents: 0, mixer_track: 0, sample_path: None,
         layer_children: vec![], envelopes: Default::default(), rack: Default::default(), misc: Default::default(), sound: Default::default(),
         lemon_icon: None,
@@ -296,7 +296,7 @@ fn mono_portamento_glides_through_the_tuning_expression() {
     let misc = os_model::ChannelMisc { mono: true, porta: true, slide: 1.0, ..Default::default() };
     let ch = os_model::Channel {
         id: os_model::Id::NONE,
-        index: 0, kind: os_model::ChannelKind::Plugin, name: None, plugin: Some("Lemon Sampler".into()), plugin_state: None, color: None,
+        index: 0, kind: os_model::ChannelKind::Plugin, name: None, plugin: Some("Eros Sampler".into()), plugin_state: None, color: None,
         enabled: true, volume: 0.78125, pan: 0.0, pitch_cents: 0, mixer_track: 0, sample_path: None,
         layer_children: vec![], envelopes: Default::default(), rack: Default::default(), misc, sound: Default::default(),
         lemon_icon: None,
@@ -1090,7 +1090,7 @@ mod window {
     #[test]
     #[ignore = "shows an offscreen window"]
     fn editor_shots() {
-        for (name, setup) in [("Lemon Sampler", true), ("Lemon Parametric EQ", false)] {
+        for (name, setup) in [("Eros Sampler", true), ("Lemon Parametric EQ", false)] {
             let Some(m) = module(name) else { continue };
             let shared = m.clone().create(&m.plugins()[0].id).unwrap();
             let mut p = shared.lock().unwrap();

@@ -139,7 +139,7 @@ pub fn rpc_in(
                 c.name = n.chars().take(40).collect();
             }
             Ok(
-                json!({ "app": "Lemon Studio", "version": crate::version::VERSION, "protocol": PROTOCOL, "name": c.name, "level": c.level }),
+                json!({ "app": "Eros Studio", "version": crate::version::VERSION, "protocol": PROTOCOL, "name": c.name, "level": c.level }),
             )
         }
         "describe" => Ok(super::describe()),

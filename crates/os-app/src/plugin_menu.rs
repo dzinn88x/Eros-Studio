@@ -227,7 +227,7 @@ pub fn add_generator(app: &mut App, index: usize, after: Option<usize>) -> Optio
         let view_h = crate::views::rack::panel(r).h;
         s.rack_scroll = (crate::views::rack::content_h(s) - view_h).max(0.0);
     }
-    sampler.then(|| "Added a sampler channel (Lemon Sampler)".into())
+    sampler.then(|| "Added a sampler channel (Eros Sampler)".into())
 }
 
 /// Whether generator `d` is the built-in Lemon Sampler (a channel of its own kind, no plugin).

@@ -304,7 +304,7 @@ pub fn save_body(path: &Path, h: &Header, body: &Body) -> std::io::Result<()> {
 /// or made for another plugin (`id` given and different from the file's).
 pub fn load(path: &Path, id: &str) -> Result<(Header, Body), String> {
     let bytes = read(path)?;
-    let (h, rest) = decode(&bytes).ok_or_else(|| format!("{} is not a Lemon Studio preset", shown_name(path)))?;
+    let (h, rest) = decode(&bytes).ok_or_else(|| format!("{} is not a Eros Studio preset", shown_name(path)))?;
     if !id.is_empty() && !h.id.is_empty() && !crate::plugins::same_uid(&h.id, id) {
         return Err(format!("{} belongs to {}", shown_name(path), if h.plugin.is_empty() { &h.id } else { &h.plugin }));
     }
@@ -621,7 +621,7 @@ mod tests {
     #[test]
     fn preset_files_round_trip() {
         let h = Header {
-            plugin: "Lemon Sampler".into(),
+            plugin: "Eros Sampler".into(),
             id: "org.lemonstudio.lemon-sampler".into(),
             format: "clap".into(),
             body: String::new(),
@@ -648,7 +648,7 @@ mod tests {
         let dir = tmp("legacy_ids");
         let p = dir.join("Old.ospreset");
         let old = Header {
-            plugin: "Lemon Sampler".into(),
+            plugin: "Eros Sampler".into(),
             id: "clap:org.openstudio.open-sampler".into(),
             format: "clap".into(),
             body: String::new(),
@@ -860,7 +860,7 @@ mod tests {
         save(&file_for(&root.join("Open Sampler"), "Kick"), &Header::default(), b"x").unwrap();
         save(&file_for(&root.join("Open Thing"), "Pad"), &Header::default(), b"x").unwrap();
         let dir = dir_in(&root, crate::plugins::LEMON_SAMPLER);
-        assert_eq!(dir, root.join("Lemon Sampler"));
+        assert_eq!(dir, root.join("Eros Sampler"));
         assert_eq!(list_in(&dir).len(), 1);
         assert!(!root.join("Open Sampler").exists());
         assert_eq!(dir_in(&root, "Thing"), root.join("Thing"));

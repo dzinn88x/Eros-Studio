@@ -808,7 +808,7 @@ pub fn category(d: &Descriptor) -> &'static str {
 }
 
 /// The built-in plugins' vendor in the menus.
-pub const BUILTIN_VENDOR: &str = "Lemon Studio";
+pub const BUILTIN_VENDOR: &str = "Eros Studio";
 pub const NO_VENDOR: &str = "(unknown vendor)";
 
 /// A plugin as the menus list it.
@@ -1212,7 +1212,7 @@ mod tests {
     #[test]
     fn installed_copies_of_built_in_plugins_are_skipped() {
         for name in [
-            "Lemon Sampler.clap",
+            "Eros Sampler.clap",
             "Lemon Parametric EQ.vst3",
             "Lemon Limiter.clap",
             "Lemon Chorus.vst3",
@@ -1315,7 +1315,7 @@ mod tests {
         w("added/Vendor/Deep/Er/Fx.vst3");
         w("added/Bundle.vst3/Contents/x86_64-win/Bundle.vst3");
         w("added/Bundle.vst3/Contents/x86_64-win/Inner.clap");
-        w("added/Lemon Sampler.clap");
+        w("added/Eros Sampler.clap");
         w("added/Open Parametric EQ 2.vst3/Contents/x86_64-win/Open Parametric EQ 2.vst3");
         w("added/readme.txt");
         // A macOS CLAP bundle: a plugin on macOS, a plain folder elsewhere.

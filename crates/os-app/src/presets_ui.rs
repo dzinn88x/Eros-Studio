@@ -133,7 +133,7 @@ pub fn run(app: &mut App, c: PCmd) -> Option<String> {
         PCmd::Rename(key) => {
             let cur = own_current(app, key)?;
             let dlg = crate::filedlg::FileDlg::new(crate::filedlg::Mode::Save, "Rename preset", "preset", crate::dialog::Then::RenamePreset(key, cur.clone()))
-                .filter("Lemon Studio preset", &[EXT])
+                .filter("Eros Studio preset", &[EXT])
                 .start(cur.parent())
                 .name(&format!("{}.{EXT}", shown_name(&cur)));
             app.file_dialog(dlg);
@@ -180,7 +180,7 @@ fn save_as(app: &mut App, key: usize) -> Option<String> {
     let _ = std::fs::create_dir_all(&dir);
     let start = app.state.session.plugins.presets.get(&key).map(|p| shown_name(p)).unwrap_or_else(|| "New preset".into());
     let dlg = crate::filedlg::FileDlg::new(crate::filedlg::Mode::Save, "Save preset as", "preset", crate::dialog::Then::SavePreset(key))
-        .filter("Lemon Studio preset", &[EXT])
+        .filter("Eros Studio preset", &[EXT])
         .start(Some(&dir))
         .name(&format!("{start}.{EXT}"));
     app.file_dialog(dlg);
@@ -388,7 +388,7 @@ mod tests {
     fn presets_of_a_hosted_plugin() {
         let (mut app, dir, _env) = hosted_sampler("hosted");
         let h = header(&app, 0).unwrap();
-        assert_eq!(h.plugin, "Lemon Sampler");
+        assert_eq!(h.plugin, "Eros Sampler");
         assert!(h.id.starts_with("clap:"));
         let state = app.state.session.plugins.state(0).unwrap();
         // Two presets: the default state, and one with a sample path.
@@ -540,7 +540,7 @@ mod tests {
         app.state.show_browser = false;
         run(&mut app, PCmd::Browse(0));
         assert!(app.state.show_browser);
-        assert_eq!(app.state.browser_sel.as_deref(), Some(format!("{}/Lemon Sampler", crate::views::browser::presets_key()).as_str()));
+        assert_eq!(app.state.browser_sel.as_deref(), Some(format!("{}/Eros Sampler", crate::views::browser::presets_key()).as_str()));
         let rows = crate::views::browser::rows(&app.state);
         assert!(rows.iter().any(|r| r.label == "Snare" && matches!(&r.item, crate::views::browser::Item::Preset(p) if Path::new(p) == copy)));
         let _ = std::fs::remove_dir_all(&dir);

@@ -30,7 +30,7 @@ pub const PLUGINS_URL: &str = "https://getlemonstudio.app/wiki/plugins/";
 /// The wiki's page on each of Lemon Studio's own plugins that can sit in a mixer slot, as (plugin, page under
 /// `PLUGINS_URL`).
 const PLUGIN_PAGES: [(&str, &str); 29] = [
-    ("Lemon Sampler", "instruments/lemon-sampler"),
+    ("Eros Sampler", "instruments/lemon-sampler"),
     ("Lemon Trio", "instruments/lemon-trio"),
     ("Citrus", "instruments/citrus"),
     ("Smith", "instruments/smith"),
@@ -111,7 +111,7 @@ mod tests {
             ("Troubleshooting", super::TROUBLESHOOTING_URL),
             ("Report a bug", super::REPORT_BUG_URL),
             ("What's new", super::WHATS_NEW_URL),
-            ("Lemon Studio website", super::WEBSITE_URL),
+            ("Eros Studio website", super::WEBSITE_URL),
         ] {
             assert!(works(HELP_MENU, item_at(HELP_MENU, at(label)).unwrap()));
             app.menu_item(HELP_MENU, at(label));

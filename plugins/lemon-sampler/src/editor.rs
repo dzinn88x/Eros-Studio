@@ -163,7 +163,7 @@ impl SamplerHandle {
 }
 
 fn unsupported() -> std::io::Error {
-    std::io::Error::new(std::io::ErrorKind::Unsupported, "not supported by Lemon Sampler's editor")
+    std::io::Error::new(std::io::ErrorKind::Unsupported, "not supported by Eros Sampler's editor")
 }
 
 impl EditorHandle for SamplerHandle {
@@ -1742,7 +1742,7 @@ mod win32 {
                 tracking: false,
                 slot: slot.clone(),
             });
-            let title = wide("Lemon Sampler");
+            let title = wide("Eros Sampler");
             let hwnd = CreateWindowExW(
                 0,
                 class.as_ptr(),

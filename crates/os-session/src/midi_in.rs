@@ -236,7 +236,7 @@ pub struct MidiIn {
 }
 
 /// The name Lemon Studio's connections show in the system's MIDI routing (ALSA / JACK clients).
-pub const CLIENT: &str = "Lemon Studio";
+pub const CLIENT: &str = "Eros Studio";
 
 /// Whether `name` is one of Lemon Studio's own ports (ALSA lists the ports of its output connections as inputs too):
 /// read, it would hear everything Lemon Studio sends (its MIDI out, the clock) as if a device had played it.
@@ -404,8 +404,8 @@ mod tests {
         assert_eq!(parse(&[0xc0, 5]), Some(Msg::Program { ch: 0, p: 5 }));
         assert_eq!(parse(&[0xf2, 0x10, 0x01]), Some(Msg::Spp(144)));
         assert!(
-            own("Lemon Studio:Lemon Studio 131:0")
-                && !own("Lemon Studio test:out 130:0")
+            own("Eros Studio:Eros Studio 131:0")
+                && !own("Eros Studio test:out 130:0")
                 && !own("Launchkey MK4 61:Launchkey MK4 61 MIDI In 24:0")
         );
         assert_eq!(parse(&[0xfa]), Some(Msg::Start));
@@ -460,7 +460,7 @@ mod tests {
         }
         let midi = MidiIn::open(&crate::settings_file::SettingsStore::memory(), wake);
         let names = midi.open_names();
-        let out = midir::MidiOutput::new("Lemon Studio test").expect("MIDI output");
+        let out = midir::MidiOutput::new("Eros Studio test").expect("MIDI output");
         let port = out.ports().into_iter().find(|p| out.port_name(p).is_ok_and(|n| names.contains(&n)));
         let Some(port) = port else { panic!("no loopback port among the inputs {names:?}") };
         let mut conn = out.connect(&port, "loopback").expect("open the loopback output");

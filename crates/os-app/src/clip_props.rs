@@ -344,7 +344,7 @@ mod tests {
             crate::playlist::add_audio_clip(&mut a.state, &wav.to_string_lossy(), 0, 0).expect("audio clip added");
             let row = a.state.session.project.channels.len() - 1;
             a.plugin_tick();
-            assert!(a.state.session.hosted_rows.contains(&row), "Lemon Sampler hosts the audio clip channel");
+            assert!(a.state.session.hosted_rows.contains(&row), "Eros Sampler hosts the audio clip channel");
             a.state.session.transport.set_instruments(a.state.session.plugins.instruments());
             a.state.playlist.sel = vec![clips(&a.state.session).len() - 1];
             if rev {
@@ -409,7 +409,7 @@ mod tests {
         };
         let copy_on = |a: &App, row: usize| {
             let p = &a.state.session.plugins;
-            let info = p.param_infos(row).into_iter().find(|i| i.name == lemon_sampler::params::REVERSED_COPY).expect("Lemon Sampler");
+            let info = p.param_infos(row).into_iter().find(|i| i.name == lemon_sampler::params::REVERSED_COPY).expect("Eros Sampler");
             p.param_value(row, info.id).expect("its value") > 0.5
         };
         let mut a = fresh();

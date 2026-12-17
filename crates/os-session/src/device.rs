@@ -53,7 +53,7 @@ pub fn heal_sound_server() {
     #[cfg(all(target_os = "linux", feature = "device"))]
     if !cfg!(any(test, feature = "test-util")) || HEAL_IN_TESTS.load(Ordering::Relaxed) {
         for card in sound_server::heal() {
-            eprintln!("sound server: opened {card} again (it gave up while Lemon Studio had it through ALSA)");
+            eprintln!("sound server: opened {card} again (it gave up while Eros Studio had it through ALSA)");
         }
     }
 }

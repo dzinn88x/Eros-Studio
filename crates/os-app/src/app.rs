@@ -1874,10 +1874,10 @@ impl App {
             let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
             let saved = if v.trim().is_empty() { "an older version".to_string() } else { format!("version {}", v.trim()) };
             let rest = format!(
-                ".\n\nIt was saved by {saved}, in an older file layout that Lemon Studio could not convert.\n\nOpen the project in \
+                ".\n\nIt was saved by {saved}, in an older file layout that Eros Studio could not convert.\n\nOpen the project in \
                  version 24.2 or later, save it again, then open the new copy here."
             );
-            self.tell(crate::dialog::Kind::Info, "Project not supported", crate::dialog::spans(&["Lemon Studio cannot open ", &name, &rest]));
+            self.tell(crate::dialog::Kind::Info, "Project not supported", crate::dialog::spans(&["Eros Studio cannot open ", &name, &rest]));
         }
         match result {
             Ok((file, project)) => {
@@ -1950,7 +1950,7 @@ impl App {
         let path = self.state.session.path.clone();
         let name = path.as_deref().map(as_lemon).and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).unwrap_or_else(|| format!("Untitled.{EXT}"));
         let dlg = FileDlg::new(Mode::Save, "Save project as", "project", crate::dialog::Then::SaveProject(next))
-            .filter("Lemon Studio project", &[EXT])
+            .filter("Eros Studio project", &[EXT])
             .start(path.as_deref().and_then(|p| p.parent()))
             .name(&name);
         self.file_dialog(dlg);
@@ -2487,7 +2487,7 @@ impl App {
     fn open_dialog(&mut self) {
         let start = self.state.session.path.as_ref().and_then(|p| p.parent().map(std::path::Path::to_path_buf));
         let dlg = crate::filedlg::FileDlg::new(crate::filedlg::Mode::Open, "Open project", "project", crate::dialog::Then::OpenProject)
-            .filter("Lemon Studio project", &["lemon", "flp", "zip"])
+            .filter("Eros Studio project", &["lemon", "flp", "zip"])
             .start(start.as_deref());
         self.file_dialog(dlg);
     }
@@ -4825,7 +4825,7 @@ impl App {
         s.selected_channel = row;
         s.rack.select_only(row);
         s.session.dirty = true;
-        s.message = Some(format!("{} loaded in Lemon Sampler", stem.unwrap_or_default()));
+        s.message = Some(format!("{} loaded in Eros Sampler", stem.unwrap_or_default()));
         self.invalidate();
     }
 
@@ -10021,7 +10021,7 @@ impl App {
         let _ = std::fs::create_dir_all(&dir);
         let start = self.state.bar.user_current().map_or_else(|| "My toolbar".to_string(), |p| p.name.clone());
         let dlg = FileDlg::new(Mode::Save, "Save toolbar preset as", "toolbar preset", crate::dialog::Then::SaveToolbarPreset)
-            .filter("Lemon Studio toolbar preset", &[EXT])
+            .filter("Eros Studio toolbar preset", &[EXT])
             .start(Some(&dir))
             .name(&format!("{start}.{EXT}"));
         self.file_dialog(dlg);
@@ -10421,7 +10421,7 @@ mod tests {
         let p = default_project(&crate::settings_file::store());
         assert_eq!(p.channels.len(), 1);
         let c = &p.channels[0];
-        assert_eq!((c.kind, c.name.as_deref(), c.sample_path.as_deref(), c.mixer_track), (ChannelKind::Sampler, Some("Lemon Sampler"), None, 1));
+        assert_eq!((c.kind, c.name.as_deref(), c.sample_path.as_deref(), c.mixer_track), (ChannelKind::Sampler, Some("Eros Sampler"), None, 1));
         // Its starting Lemon Sampler state names no sample and carries the channel's envelope records.
         let st = crate::plugins::sampler_state(&crate::settings_file::store(), c);
         let json = String::from_utf8_lossy(&st[8..]).to_string();
@@ -14029,7 +14029,7 @@ mod tests {
         let r = hit_rect(&app, &Action::Settings(SAct::Check("Soft takeover")));
         click(&mut app, &mut c, r);
         assert_eq!(app.state.message.as_deref(), Some("Soft takeover: on"));
-        assert!(app.hits.iter().any(|h| h.action == Action::Settings(SAct::Body) && h.hint == "Lemon Studio has no MIDI scripts"));
+        assert!(app.hits.iter().any(|h| h.action == Action::Settings(SAct::Body) && h.hint == "Eros Studio has no MIDI scripts"));
         assert!(app.hits.iter().any(|h| h.action == Action::Settings(SAct::Number("Performance mode MIDI channel"))));
         let r = hit_rect(&app, &Action::Settings(SAct::Tab(PROJECT)));
         click(&mut app, &mut c, r);
@@ -14321,7 +14321,7 @@ mod tests {
                 (Kind::Question, "Confirm", spans(&["Save the changes to ", "Demo.flp", " before closing?"]), &[Answer::Yes, Answer::No, Answer::Cancel][..], "question"),
                 (Kind::Warning, "Confirm save as", spans(&["", "Demo.flp", " already exists.\nDo you want to replace it?"]), &[Answer::Yes, Answer::No][..], "warning"),
                 (Kind::Error, "Error", spans(&["The file doesn't exist or has been moved."]), &[Answer::Ok][..], "error"),
-                (Kind::Info, "Project not supported", spans(&["Lemon Studio cannot open ", "Old.flp", ".\n\nIt was saved by version 12.3, in an older file layout that Lemon Studio could not convert."]), &[Answer::Ok][..], "info"),
+                (Kind::Info, "Project not supported", spans(&["Eros Studio cannot open ", "Old.flp", ".\n\nIt was saved by version 12.3, in an older file layout that Eros Studio could not convert."]), &[Answer::Ok][..], "info"),
             ] {
                 let mut m = Msg::new(kind, title, text, buttons, Then::Nothing);
                 // As in the app, the replace question starts on No.
@@ -15357,11 +15357,11 @@ mod tests {
         let row = app.state.session.project.channels.len() - 1;
         assert_eq!(app.state.session.project.channels[row].kind, ChannelKind::AudioClip);
         app.plugin_tick();
-        assert!(app.state.session.hosted_rows.contains(&row), "Lemon Sampler hosts the audio clip channel");
+        assert!(app.state.session.hosted_rows.contains(&row), "Eros Sampler hosts the audio clip channel");
         assert_eq!(app.state.session.plugins.sampler_path(row).as_deref(), Some(path.as_str()));
         app.toggle_channel_window(row);
         assert!(!app.state.shown(Win::Plugin), "no information window");
-        assert_eq!(app.state.session.pending_open, Some(row), "Lemon Sampler's window opens");
+        assert_eq!(app.state.session.pending_open, Some(row), "Eros Sampler's window opens");
     }
 
     /// An M4A (AAC or ALAC) dropped on the playlist becomes an audio clip there, as a WAV does.
@@ -15470,7 +15470,7 @@ mod tests {
             crate::playlist::add_audio_clip(&mut a.state, &wav.to_string_lossy(), 0, 0).expect("audio clip added");
             let row = a.state.session.project.channels.len() - 1;
             a.plugin_tick();
-            assert!(a.state.session.hosted_rows.contains(&row), "Lemon Sampler hosts the audio clip channel");
+            assert!(a.state.session.hosted_rows.contains(&row), "Eros Sampler hosts the audio clip channel");
             let st = crate::plugins::with_params(&a.state.session.plugins.state(row).unwrap(), &[("keep_disk", json!({ "bool": keep }))]).unwrap();
             assert!(a.state.session.plugins.set_state(row, &st));
             if keep {
@@ -15529,7 +15529,7 @@ mod tests {
         crate::playlist::add_audio_clip(&mut a.state, &wav.to_string_lossy(), 0, 0).expect("audio clip added");
         let row = a.state.session.project.channels.len() - 1;
         a.plugin_tick();
-        assert!(a.state.session.hosted_rows.contains(&row), "Lemon Sampler hosts the audio clip channel");
+        assert!(a.state.session.hosted_rows.contains(&row), "Eros Sampler hosts the audio clip channel");
         a.state.session.transport.set_instruments(a.state.session.plugins.instruments());
         let first = *crate::edit::playlist::arr_mut(&mut a.state.session).clips.last().unwrap();
         let second = os_model::Clip { position: first.position + first.length / 2, ..first };
@@ -15669,7 +15669,7 @@ mod tests {
         assert_eq!((reopened.envelopes, reopened.sound), (saved.envelopes, saved.sound));
         let (m, n) = (reopened.misc, saved.misc);
         assert_eq!((m.root, m.fine, m.main_pitch, m.add_key, m.key_range), (n.root, n.fine, n.main_pitch, n.add_key, n.key_range));
-        let st = b.state.session.plugins.state(row).expect("Lemon Sampler hosted again");
+        let st = b.state.session.plugins.state(row).expect("Eros Sampler hosted again");
         let v: serde_json::Value = serde_json::from_slice(&st[8..]).unwrap();
         for (id, want) in &edits {
             let got = &v["params"][*id];
@@ -15775,7 +15775,7 @@ mod tests {
         }
         assert!(!app.loading(), "loading ends");
         for &r in &rows {
-            assert!(app.state.session.hosted_rows.contains(&r), "row {r} has its Lemon Sampler");
+            assert!(app.state.session.hosted_rows.contains(&r), "row {r} has its Eros Sampler");
             assert_eq!(app.state.session.plugins.sampler_path(r).as_deref(), Some(wav.as_str()));
         }
         let _ = std::fs::remove_file(&wav);
@@ -17114,7 +17114,7 @@ mod tests {
             let hr = hit_rect(&app, &Action::RackAdd);
             click(&mut app, &mut a, hr);
             let pick = crate::plugin_palette::cmd_of(&app.state, crate::plugins::LEMON_SAMPLER);
-            crate::playlist::run(&mut app, pick.expect("the palette lists Lemon Sampler"));
+            crate::playlist::run(&mut app, pick.expect("the palette lists Eros Sampler"));
             app.close_plugin_palette();
             frame(&mut app, &mut a, None);
         }
@@ -22098,7 +22098,7 @@ mod tests {
         app.state.session.plugins.available = crate::plugins::builtin();
         app.sync_samplers(None);
         app.mark_saved();
-        assert!(app.state.session.hosted_rows.contains(&1), "Lemon Sampler plays the sampler channels");
+        assert!(app.state.session.hosted_rows.contains(&1), "Eros Sampler plays the sampler channels");
         app.state.rack.sel = [1, 3].into();
         let entry = views::menus::MENUS[TOOLS_MENU].cols.iter().flat_map(|(_, items)| items.iter()).position(|it| it.label == DECLICK_LABEL).unwrap();
         frame(&mut app, &mut c, None);
@@ -22532,7 +22532,7 @@ mod tests {
         let empty = left(&mut app, &mut c, "");
         assert_eq!(left(&mut app, &mut c, "P1"), empty, "a short name is right-aligned");
         // The first letter shows: names differing only there draw differently.
-        let (a, b) = (left(&mut app, &mut c, "Lemon Sampler and more"), left(&mut app, &mut c, "Wemon Sampler and more"));
+        let (a, b) = (left(&mut app, &mut c, "Eros Sampler and more"), left(&mut app, &mut c, "Wemon Sampler and more"));
         assert!(a != empty && a != b, "a long name shows its start");
     }
 
@@ -23141,7 +23141,7 @@ mod tests {
         let s = &app.state;
         assert_eq!(crate::rack::groups(&s.session.project)[1].members.iter().copied().collect::<Vec<_>>(), [5]);
         assert_eq!((s.playlist.source, s.playlist.picker, pl::clips(&s.session).len()), (Some(ClipSource::Channel(5)), PickKind::Audio, clips));
-        assert_eq!(s.session.pending_open, Some(5), "its settings (Lemon Sampler's window) open");
+        assert_eq!(s.session.pending_open, Some(5), "its settings (Eros Sampler's window) open");
         assert!(app.unsaved());
         // Automation clip.
         app.state.session.pending_open = None;
@@ -23329,7 +23329,7 @@ mod tests {
         app.state.session.plugins.available = crate::plugins::builtin();
         app.sync_samplers(None);
         app.mark_saved();
-        assert!(app.state.session.hosted_rows.contains(&a) && app.state.session.hosted_rows.contains(&b), "Lemon Sampler plays the audio clips");
+        assert!(app.state.session.hosted_rows.contains(&a) && app.state.session.hosted_rows.contains(&b), "Eros Sampler plays the audio clips");
         let sampler = |app: &App, row: usize| {
             let p = app.state.session.plugins.hosted[&row].plugin.lock().unwrap();
             let mut st = [0u32; 4];
@@ -23382,7 +23382,7 @@ mod tests {
         assert_eq!(methods(&app), [0, 0, 0, 0, 0, sm::STRETCH_PRO, sm::STRETCH_PRO]);
         assert_eq!(app.state.session.project.channels[a].sound.stretch[..3], kept);
         assert!(app.unsaved() && app.state.session.dirty, "a change to the project, played at once");
-        assert_eq!((sampler(&app, a), sampler(&app, b), sampler(&app, 0)), (sm::STRETCH_PRO, sm::STRETCH_PRO, 0), "Lemon Sampler follows");
+        assert_eq!((sampler(&app, a), sampler(&app, b), sampler(&app, 0)), (sm::STRETCH_PRO, sm::STRETCH_PRO, 0), "Eros Sampler follows");
         // The rack's options menu: Switch selected... > e2 speech, on the selected audio clip channel only (Enter = Ok).
         app.state.rack.sel = [0, b].into();
         let rack = crate::rack::options_menu(&app.state, 0.0, 0.0);

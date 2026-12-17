@@ -18,10 +18,10 @@ use std::time::SystemTime;
 
 /// (cargo package, library file stem, display name).
 const PLUGINS: &[(&str, &str, &str)] =
-    &[("lemon-sampler", "lemon_sampler", "Lemon Sampler")];
+    &[("lemon-sampler", "lemon_sampler", "Eros Sampler")];
 /// The plugins' earlier display names: an install removes bundles left under them (same plugin ids, so a DAW would
 /// list each plugin twice).
-const OLD_NAMES: &[&str] = &["Lemon Parametric EQ 2", "Lemon 3x Osc", "Open Sampler", "Open Parametric EQ 2", "Open 3x Osc"];
+const OLD_NAMES: &[&str] = &["Lemon Sampler", "Lemon Parametric EQ 2", "Lemon 3x Osc", "Open Sampler", "Open Parametric EQ 2", "Open 3x Osc"];
 
 fn copy_dir(src: &Path, dst: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(dst)?;

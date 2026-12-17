@@ -1345,7 +1345,7 @@ fn a_hosted_slots_scaling_and_help() {
     let knob = std::sync::Arc::new(std::sync::Mutex::new(Knob { desc, value: [0.5, 0.5], events: Vec::new() }));
     let fx = crate::plugins::fx_key(1, 0);
     a.state.session.plugins.hosted.insert(fx, crate::plugins::Hosted::new(knob));
-    crate::edit::mixer::track_mut(&mut a.state.session, 1).unwrap().slots[0] = Some(crate::plugins::new_slot("Lemon Sampler"));
+    crate::edit::mixer::track_mut(&mut a.state.session, 1).unwrap().slots[0] = Some(crate::plugins::new_slot("Eros Sampler"));
     crate::mixer::select(&mut a.state, 1, false);
     let scaling = |a: &App| slot_menu(a, 0, 0.0, 0.0).items.into_iter().find(|i| i.label == "Scaling").unwrap();
     let m = scaling(&a);
@@ -1358,7 +1358,7 @@ fn a_hosted_slots_scaling_and_help() {
     assert_eq!((a.state.session.plugins.scale_for(fx, 1.0), scaling(&a).children[2].mark), (1.25, Mark::Radio(true)));
     run(&mut a, MCmd::SlotScale(0, None));
     assert_eq!(a.state.session.plugins.scale_for(fx, 1.5), 1.5, "Main");
-    assert_eq!(run(&mut a, MCmd::SlotHelp(0)), Some(format!("Opening {}", crate::help_links::plugin_page("Lemon Sampler"))));
+    assert_eq!(run(&mut a, MCmd::SlotHelp(0)), Some(format!("Opening {}", crate::help_links::plugin_page("Eros Sampler"))));
     // No instance (an effect the engine plays itself has no editor): greyed.
     a.state.session.plugins.hosted.clear();
     assert!(!scaling(&a).enabled);

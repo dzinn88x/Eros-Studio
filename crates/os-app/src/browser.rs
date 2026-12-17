@@ -1540,7 +1540,7 @@ mod tests {
         // "Add to plugin database (flag as favorite)" of a hosted plugin toggles the same star.
         app.state.session.project = crate::locked::Locked::new(crate::projects::test_project());
         let row = 0;
-        app.state.session.plugins.create(row, 0).expect("Lemon Sampler hosted");
+        app.state.session.plugins.create(row, 0).expect("Eros Sampler hosted");
         assert!(app.browser_cmd(BCmd::Star(row)).is_some_and(|m| m.contains("no longer")));
         assert!(!app.state.plugdb.prefs.is_favorite(&uid));
         assert_eq!(labels(&app), Vec::<String>::new());

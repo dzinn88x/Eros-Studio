@@ -87,7 +87,7 @@ fn plugin_editors_follow_the_scale() {
     };
     let mut pl = { let mut p = Plugins::default(); p.available = builtin(); p.scale = 1.5; p.set_rate(48000); p };
     let mut host = native_host();
-    let index = pl.index_of(LEMON_SAMPLER).expect("built-in Lemon Sampler");
+    let index = pl.index_of(LEMON_SAMPLER).expect("built-in Eros Sampler");
     pl.create_with(0, index, None).unwrap();
     let info = ChannelInfo { name: LEMON_SAMPLER.into(), target: "Bus 1".into(), enabled: true, volume: 0.78, pan: 0.0, pitch_cents: 0, range: 2, track: 1, max_track: 125, misc: None, icon: None };
     host.open_window(&mut pl, 0, info).unwrap();
@@ -122,11 +122,11 @@ fn plugin_window_shots() {
     let mut pl = { let mut p = Plugins::default(); p.available = vec![Available { lib, desc }]; p.scale = 1.0; p };
     let mut host = native_host();
     pl.create(0, 0).unwrap();
-    let info = ChannelInfo { name: "Lemon Sampler".into(), target: "Bus 1".into(), enabled: true, volume: 0.78, pan: 0.0, pitch_cents: 0, range: 2, track: 1, max_track: 125, misc: None, icon: None };
+    let info = ChannelInfo { name: "Eros Sampler".into(), target: "Bus 1".into(), enabled: true, volume: 0.78, pan: 0.0, pitch_cents: 0, range: 2, track: 1, max_track: 125, misc: None, icon: None };
     host.open_window(&mut pl, 0, info).unwrap();
     pump(&mut host, &mut pl, 400);
     let hwnd = host.editors[&0].window.as_ref().unwrap().hwnd();
-    assert!(host.editors[&0].link.is_some(), "Lemon Sampler should join the strip");
+    assert!(host.editors[&0].link.is_some(), "Eros Sampler should join the strip");
     capture(hwnd, &dir.join("win_sample.bmp"));
     click(hwnd, 68, 47); // second page tab
     pump(&mut host, &mut pl, 300);
@@ -318,7 +318,7 @@ fn plugin_editor_stress() {
     let mut pl = { let mut p = Plugins::default(); p.available = vec![Available { lib, desc }]; p.scale = 1.0; p };
     let mut host = native_host();
     pl.create(0, 0).unwrap();
-    let info = ChannelInfo { name: "Lemon Sampler".into(), target: "Bus 1".into(), enabled: true, volume: 0.78, pan: 0.0, pitch_cents: 0, range: 2, track: 1, max_track: 125, misc: None, icon: None };
+    let info = ChannelInfo { name: "Eros Sampler".into(), target: "Bus 1".into(), enabled: true, volume: 0.78, pan: 0.0, pitch_cents: 0, range: 2, track: 1, max_track: 125, misc: None, icon: None };
     host.open_window(&mut pl, 0, info).unwrap();
     pump(&mut host, &mut pl, 300);
     let frame = host.editors[&0].window.as_ref().unwrap().hwnd();
@@ -410,7 +410,7 @@ fn plugin_knob_drag_holds_the_cursor() {
     let mut pl = { let mut p = Plugins::default(); p.available = vec![Available { lib, desc }]; p.scale = 1.0; p };
     let mut host = native_host();
     pl.create(0, 0).unwrap();
-    let info = ChannelInfo { name: "Lemon Sampler".into(), target: "Bus 1".into(), enabled: true, volume: 0.78, pan: 0.0, pitch_cents: 0, range: 2, track: 1, max_track: 125, misc: None, icon: None };
+    let info = ChannelInfo { name: "Eros Sampler".into(), target: "Bus 1".into(), enabled: true, volume: 0.78, pan: 0.0, pitch_cents: 0, range: 2, track: 1, max_track: 125, misc: None, icon: None };
     host.open_window(&mut pl, 0, info).unwrap();
     pump(&mut host, &mut pl, 300);
     let frame = host.editors[&0].window.as_ref().unwrap().hwnd();
@@ -485,7 +485,7 @@ fn plugin_knob_edit_changes_the_sound() {
     let mut pl = { let mut p = Plugins::default(); p.available = vec![Available { lib, desc }]; p.scale = 1.0; p.set_rate(48000); p };
     let mut host = native_host();
     pl.create(0, 0).unwrap();
-    let info = ChannelInfo { name: "Lemon Sampler".into(), target: "Bus 1".into(), enabled: true, volume: 0.78, pan: 0.0, pitch_cents: 0, range: 2, track: 1, max_track: 125, misc: None, icon: None };
+    let info = ChannelInfo { name: "Eros Sampler".into(), target: "Bus 1".into(), enabled: true, volume: 0.78, pan: 0.0, pitch_cents: 0, range: 2, track: 1, max_track: 125, misc: None, icon: None };
     host.open_window(&mut pl, 0, info).unwrap();
     pump(&mut host, &mut pl, 300);
     // A bright 2 s saw so a low-pass is audible.
@@ -569,7 +569,7 @@ fn app_hears_plugin_knob_edits() {
     let mut pl = { let mut p = Plugins::default(); p.available = vec![Available { lib, desc }]; p.scale = 1.0; p };
     let mut host = native_host();
     pl.create(0, 0).unwrap();
-    let info = ChannelInfo { name: "Lemon Sampler".into(), target: "Bus 1".into(), enabled: true, volume: 0.78, pan: 0.0, pitch_cents: 0, range: 2, track: 1, max_track: 125, misc: None, icon: None };
+    let info = ChannelInfo { name: "Eros Sampler".into(), target: "Bus 1".into(), enabled: true, volume: 0.78, pan: 0.0, pitch_cents: 0, range: 2, track: 1, max_track: 125, misc: None, icon: None };
     host.open_window(&mut pl, 0, info).unwrap();
     pump(&mut host, &mut pl, 300);
     // A bright 2 s saw so a low-pass is audible.
@@ -585,7 +585,7 @@ fn app_hears_plugin_knob_edits() {
     pump(&mut host, &mut pl, 300);
     let mut project = os_app::projects::test_project();
     project.channels.clear();
-    let row = os_app::projects::add_plugin_channel(&mut project, "Lemon Sampler");
+    let row = os_app::projects::add_plugin_channel(&mut project, "Eros Sampler");
     assert_eq!(row, 0);
     let transport = os_app::transport::Transport::new(None);
     transport.update(&project);
@@ -840,7 +840,7 @@ fn swing_reaches_hosted_sampler() {
 fn builtin_lemon_sampler_takes_a_sample() {
     let mut pl = { let mut p = Plugins::default(); p.available = builtin(); p.scale = 1.0; p.set_rate(48000); p };
     let mut host = native_host();
-    let index = pl.index_of(LEMON_SAMPLER).expect("built-in Lemon Sampler");
+    let index = pl.index_of(LEMON_SAMPLER).expect("built-in Eros Sampler");
     let mut ch = os_app::projects::test_project().channels.remove(0);
     ch.envelopes[1].enabled = true;
     ch.envelopes[1].attack = 65536 / 2;
@@ -1002,7 +1002,7 @@ fn hosted_instrument_voices_follow_the_plugins() {
 fn builtin_lemon_sampler_takes_the_stretch_settings() {
     let mut pl = { let mut p = Plugins::default(); p.available = builtin(); p.scale = 1.0; p.set_rate(48000); p };
     let mut host = native_host();
-    let index = pl.index_of(LEMON_SAMPLER).expect("built-in Lemon Sampler");
+    let index = pl.index_of(LEMON_SAMPLER).expect("built-in Eros Sampler");
     let wav = std::env::temp_dir().join(format!("os-app-sampler-stretch-{}.wav", std::process::id()));
     let tone: Vec<f32> = (0..48000)
         .flat_map(|i| {
@@ -1062,7 +1062,7 @@ fn builtin_lemon_sampler_takes_the_sample_settings() {
     use os_model::SampleFx;
     let mut pl = { let mut p = Plugins::default(); p.available = builtin(); p.scale = 1.0; p.set_rate(48000); p };
     let mut host = native_host();
-    let index = pl.index_of(LEMON_SAMPLER).expect("built-in Lemon Sampler");
+    let index = pl.index_of(LEMON_SAMPLER).expect("built-in Eros Sampler");
     let saved = |pl: &Plugins, row| {
         let st = pl.hosted[&row].plugin.lock().unwrap().save_state().unwrap();
         serde_json::from_slice::<serde_json::Value>(&st[8..]).unwrap()
@@ -1141,7 +1141,7 @@ fn lemon_sampler_root_page_edits_give_the_channel_settings() {
 fn lemon_sampler_state_without_a_sample_plays_nothing() {
     let mut pl = { let mut p = Plugins::default(); p.available = builtin(); p.scale = 1.0; p.set_rate(48000); p };
     let mut host = native_host();
-    let index = pl.index_of(LEMON_SAMPLER).expect("built-in Lemon Sampler");
+    let index = pl.index_of(LEMON_SAMPLER).expect("built-in Eros Sampler");
     let wav = std::env::temp_dir().join(format!("os-app-sampler-cleared-{}.wav", std::process::id()));
     let tone: Vec<f32> = (0..9600).flat_map(|i| [((i as f32) * 0.0576).sin() * 0.5; 2]).collect();
     os_engine::wav::write_f32_stereo(&mut std::fs::File::create(&wav).unwrap(), 48000, &tone).unwrap();
@@ -1173,7 +1173,7 @@ fn lemon_sampler_state_without_a_sample_plays_nothing() {
 fn lemon_sampler_stretch_parameters_give_the_channel_settings() {
     let mut pl = { let mut p = Plugins::default(); p.available = builtin(); p.scale = 1.0; p.set_rate(48000); p };
     let mut host = native_host();
-    let index = pl.index_of(LEMON_SAMPLER).expect("built-in Lemon Sampler");
+    let index = pl.index_of(LEMON_SAMPLER).expect("built-in Eros Sampler");
     let mut ch = os_app::projects::test_project().channels.remove(0);
     let read = |pl: &Plugins| {
         let p = pl.hosted[&0].plugin.lock().unwrap();
@@ -1281,7 +1281,7 @@ fn drop_on_plugin_window_loads_the_sample() {
     let mut pl = { let mut p = Plugins::default(); p.available = builtin(); p.scale = 1.0; p.set_rate(48000); p };
     let mut host = native_host();
     pl.create(0, pl.index_of(LEMON_SAMPLER).unwrap()).unwrap();
-    let info = ChannelInfo { name: "Lemon Sampler".into(), target: "Bus 1".into(), enabled: true, volume: 0.78, pan: 0.0, pitch_cents: 0, range: 2, track: 1, max_track: 125, misc: None, icon: None };
+    let info = ChannelInfo { name: "Eros Sampler".into(), target: "Bus 1".into(), enabled: true, volume: 0.78, pan: 0.0, pitch_cents: 0, range: 2, track: 1, max_track: 125, misc: None, icon: None };
     host.open_window(&mut pl, 0, info).unwrap();
     pump(&mut host, &mut pl, 300);
     let frame = host.editors[&0].window.as_ref().unwrap().hwnd();
@@ -1316,7 +1316,7 @@ fn bundled(file: &str) -> Option<PathBuf> {
 /// the same plugin in both formats gets format labels in the picker and each label finds its own entry.
 #[test]
 fn vst3_plugins_host_like_clap_ones() {
-    let (Some(clap), Some(vst3)) = (bundled("Lemon Sampler.clap"), bundled("Lemon Sampler.vst3")) else { return };
+    let (Some(clap), Some(vst3)) = (bundled("Eros Sampler.clap"), bundled("Eros Sampler.vst3")) else { return };
     let available = |p: &std::path::Path, load: fn(&std::path::Path) -> Result<Arc<dyn Library>, String>| {
         let lib = load(p).unwrap();
         Available { desc: lib.plugins()[0].clone(), lib }
@@ -1325,7 +1325,7 @@ fn vst3_plugins_host_like_clap_ones() {
             available(&clap, |p| os_clap::Library::load(p).map(|l| l as Arc<dyn Library>)),
             available(&vst3, |p| os_vst3::Module::load(p).map(|l| l as Arc<dyn Library>)),
         ]; p.scale = 1.0; p.set_rate(48000); p };
-    assert_eq!(pl.index_of("Lemon Sampler"), Some(0), "a name finds the first");
+    assert_eq!(pl.index_of("Eros Sampler"), Some(0), "a name finds the first");
     pl.create(0, 1).unwrap();
     let d = pl.descriptor(0).unwrap();
     assert_eq!(d.format, os_host::Format::Vst3);
@@ -1352,7 +1352,7 @@ fn vst3_plugins_host_like_clap_ones() {
 #[test]
 #[allow(deprecated)]
 fn vst3_plugins_save_and_reopen() {
-    let (Some(smp), Some(eq)) = (bundled("Lemon Sampler.vst3"), bundled("Lemon Parametric EQ.vst3")) else { return };
+    let (Some(smp), Some(eq)) = (bundled("Eros Sampler.vst3"), bundled("Lemon Parametric EQ.vst3")) else { return };
     let load = |p: &std::path::Path| {
         let lib = os_vst3::Module::load(p).map(|l| l as Arc<dyn Library>).unwrap();
         Available { desc: lib.plugins()[0].clone(), lib }
@@ -1366,7 +1366,7 @@ fn vst3_plugins_save_and_reopen() {
     a.state.session.path = None;
     a.state.session.plugins.available = vec![load(&smp)];
     a.state.session.plugins.effects = vec![load(&eq)];
-    let row = os_app::projects::add_plugin_channel(a.state.session.project.get_mut(), "Lemon Sampler");
+    let row = os_app::projects::add_plugin_channel(a.state.session.project.get_mut(), "Eros Sampler");
     a.state.session.plugins.create(row, 0).unwrap();
     a.state.session.hosted_rows.push(row);
     let json = format!("{{\"version\":\"0.0.1\",\"params\":{{}},\"fields\":{{\"sample-path\":{}}}}}", json_text(&json_text(&wav.to_string_lossy())));
@@ -1392,7 +1392,7 @@ fn vst3_plugins_save_and_reopen() {
     // The file names each class by its id.
     let saved = os_flp::project::load(&os_flp::FlpFile::parse(&std::fs::read(&path).unwrap()).unwrap()).unwrap();
     let r = os_app::project_plugins::wrapped_channel(&saved.channels[row]).unwrap();
-    assert_eq!((r.format.as_str(), r.id.as_str(), r.name.as_str()), ("vst3", a.state.session.plugins.available[0].desc.id.as_str(), "Lemon Sampler"));
+    assert_eq!((r.format.as_str(), r.id.as_str(), r.name.as_str()), ("vst3", a.state.session.plugins.available[0].desc.id.as_str(), "Eros Sampler"));
     assert_eq!(r.state, ch_state);
     let s = os_app::project_plugins::wrapped_slot(saved.mixer[3].slots[2].as_ref().unwrap()).unwrap();
     assert_eq!((s.format.as_str(), s.id.as_str()), ("vst3", a.state.session.plugins.effects[0].desc.id.as_str()));
@@ -1422,7 +1422,7 @@ fn vst3_plugins_save_and_reopen() {
 fn vst3_window_shots() {
     let Some(dir) = std::env::var_os("OS_SHOT_DIR") else { return };
     let dir = std::path::PathBuf::from(dir);
-    for (file, effect) in [("Lemon Sampler.vst3", false), ("Lemon Parametric EQ.vst3", true)] {
+    for (file, effect) in [("Eros Sampler.vst3", false), ("Lemon Parametric EQ.vst3", true)] {
         let Some(path) = bundled(file) else { continue };
         let lib = os_vst3::Module::load(&path).unwrap();
         let a = Available { desc: lib.plugins()[0].clone(), lib };
@@ -1942,7 +1942,7 @@ fn a_crashed_plugin_is_stopped_and_reported_once() {
     let engine = fx.clone();
     std::thread::spawn(move || engine.lock().unwrap().process_fx(48000, &mut [0.5; 8], &mut [0.5; 8])).join().unwrap();
     let told: Vec<String> = host.idle(&mut pl, |_| None).into_iter().filter_map(|r| if let Request::Stopped(k, t) = r { Some(format!("{k}: {t}")) } else { None }).collect();
-    assert_eq!(told, [format!("{key}: Faulty stopped after a memory error: its slot passes the sound through. Save your project and restart Lemon Studio to use it again")]);
+    assert_eq!(told, [format!("{key}: Faulty stopped after a memory error: its slot passes the sound through. Save your project and restart Eros Studio to use it again")]);
     assert!(!host.idle(&mut pl, |_| None).iter().any(|r| matches!(r, Request::Stopped(..))), "told once");
     let (mut l, mut r) = ([0.5f32; 8], [0.5f32; 8]);
     fx.lock().unwrap().process_fx(48000, &mut l, &mut r);

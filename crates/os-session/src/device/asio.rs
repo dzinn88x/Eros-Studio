@@ -124,7 +124,7 @@ pub fn open(
     mix.set_width((channels / 2).max(1));
     let ty = driver.output_data_type().map_err(|e| e.to_string())?;
     let (format, big) =
-        Format::of(&ty).ok_or_else(|| format!("the driver's sample format ({ty:?}) is not one Lemon Studio writes"))?;
+        Format::of(&ty).ok_or_else(|| format!("the driver's sample format ({ty:?}) is not one Eros Studio writes"))?;
     let range = driver.buffersize_range().map_err(|e| e.to_string())?;
     let sizes = sizes(&range);
     // A length it refuses after all: its own.

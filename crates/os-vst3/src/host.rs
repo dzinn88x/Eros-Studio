@@ -155,7 +155,7 @@ impl IHostApplicationTrait for HostApp {
         if name.is_null() {
             return kInvalidArgument;
         }
-        write_str128(unsafe { &mut *name }, "Lemon Studio");
+        write_str128(unsafe { &mut *name }, "Eros Studio");
         kResultOk
     }
 

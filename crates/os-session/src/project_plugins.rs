@@ -19,7 +19,7 @@ use os_flp::wrapper::{self, WRAPPER};
 use os_host::{Descriptor, Format};
 use os_model::{Channel, ChannelKind, PluginRef, Project, SlotPlugin};
 
-use crate::plugins::{format_name, fx_of, Available, Plugins};
+use crate::plugins::{canonical_name, format_name, fx_of, Available, Plugins};
 
 /// A plugin compiled into Lemon Studio (its library is this program).
 pub fn is_builtin(d: &Descriptor) -> bool {
@@ -293,9 +293,9 @@ pub fn find(list: &[Available], r: &PluginRef) -> Option<usize> {
     let format = Format::parse(&r.format);
     let tests: [&dyn Fn(&Descriptor) -> bool; 4] = [
         &|d| !r.id.is_empty() && Some(d.format) == format && crate::plugins::same_uid(&d.id, &r.id),
-        &|d| !r.path.is_empty() && same_file(&d.path, &r.path) && d.name == r.name,
-        &|d| Some(d.format) == format && d.name == r.name,
-        &|d| d.name == r.name,
+        &|d| !r.path.is_empty() && same_file(&d.path, &r.path) && canonical_name(&d.name) == canonical_name(&r.name),
+        &|d| Some(d.format) == format && canonical_name(&d.name) == canonical_name(&r.name),
+        &|d| canonical_name(&d.name) == canonical_name(&r.name),
     ];
     tests.iter().find_map(|t| list.iter().position(|a| t(&a.desc)))
 }

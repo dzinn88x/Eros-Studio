@@ -57,19 +57,19 @@ fn folder() -> Option<PathBuf> {
 /// What the update replaces: the program file on Windows, the AppImage on Linux, the `.app` on macOS. An error says
 /// why this copy cannot be updated (in words for the user).
 pub fn target() -> Result<PathBuf, String> {
-    let exe = std::env::current_exe().map_err(|e| format!("Lemon Studio could not find its own program file: {e}"))?;
+    let exe = std::env::current_exe().map_err(|e| format!("Eros Studio could not find its own program file: {e}"))?;
     #[cfg(target_os = "linux")]
     let target = {
         let _ = exe;
         match std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.is_absolute()) {
             Some(p) => p,
-            None => return Err("This copy of Lemon Studio is not running from its AppImage, so it can't update itself.".into()),
+            None => return Err("This copy of Eros Studio is not running from its AppImage, so it can't update itself.".into()),
         }
     };
     #[cfg(target_os = "macos")]
     let target = {
         let Some(app) = exe.ancestors().find(|p| p.extension().is_some_and(|x| x == "app")).map(std::path::Path::to_path_buf) else {
-            return Err(format!("This copy of Lemon Studio is not inside its {}.app, so it can't update itself.", crate::version::NAME));
+            return Err(format!("This copy of Eros Studio is not inside its {}.app, so it can't update itself.", crate::version::NAME));
         };
         // An app opened from where it was downloaded (still quarantined) runs from a read-only copy macOS made.
         if app.to_string_lossy().contains("/AppTranslocation/") {
@@ -79,21 +79,21 @@ pub fn target() -> Result<PathBuf, String> {
     };
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let target = exe;
-    let dir = target.parent().ok_or("Lemon Studio's program file has no folder.")?;
+    let dir = target.parent().ok_or("Eros Studio's program file has no folder.")?;
     let probe = dir.join(format!(".lemonstudio-update-check-{}", std::process::id()));
     match std::fs::write(&probe, b"") {
         Ok(()) => {
             let _ = std::fs::remove_file(&probe);
             Ok(target)
         }
-        Err(_) => Err(format!("Lemon Studio can't replace itself in {}: that folder can't be written to. Download the new version from the release page instead.", dir.display())),
+        Err(_) => Err(format!("Eros Studio can't replace itself in {}: that folder can't be written to. Download the new version from the release page instead.", dir.display())),
     }
 }
 
 /// The updater, written out of this program into the updates folder (again whenever it differs).
 fn updater() -> Result<PathBuf, String> {
     let bytes = UPDATER.ok_or("This build has no updater.")?;
-    let dir = folder().ok_or("Lemon Studio has no user folder to update from.")?;
+    let dir = folder().ok_or("Eros Studio has no user folder to update from.")?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let path = dir.join(UPDATER_NAME);
     if std::fs::read(&path).is_ok_and(|b| b == bytes) {
@@ -277,16 +277,16 @@ impl Updates {
         let told = outcome.and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).map(|v| {
             let version = v.get("version").and_then(|x| x.as_str()).unwrap_or("").to_string();
             if v.get("ok").and_then(|x| x.as_bool()) == Some(true) {
-                (true, format!("Lemon Studio was updated to {version}."))
+                (true, format!("Eros Studio was updated to {version}."))
             } else {
                 let why = v.get("message").and_then(|x| x.as_str()).unwrap_or("unknown error");
-                (false, format!("The update to Lemon Studio {version} could not be installed: {why}"))
+                (false, format!("The update to Eros Studio {version} could not be installed: {why}"))
             }
         });
         let off = std::env::var_os(NO_CHECK).is_some_and(|v| v == "1");
         if enabled() && !off && crate::prefs::check(&crate::prefs::AUTO_CHECK_UPDATES) && target().is_ok()
             && let Err(e) = self.start(crate::prefs::check(&crate::prefs::AUTO_DOWNLOAD_UPDATES)) {
-                eprintln!("Lemon Studio: update check: {e}");
+                eprintln!("Eros Studio: update check: {e}");
             }
         told
     }
@@ -305,7 +305,7 @@ impl Updates {
     pub fn on_exit(&mut self) {
         let Some(install) = self.install.take() else { return };
         if let Err(e) = apply(&install) {
-            eprintln!("Lemon Studio: the update could not start: {e}");
+            eprintln!("Eros Studio: the update could not start: {e}");
             if let Some(f) = folder() {
                 let record = serde_json::json!({ "ok": false, "version": install.version, "message": e });
                 let _ = std::fs::write(f.join("result.json"), record.to_string());
@@ -354,7 +354,7 @@ fn apply(install: &Install) -> Result<(), String> {
 pub fn offer_text(f: &Found) -> Vec<(String, bool)> {
     const MAX_NOTES: usize = 8;
     let mut t = vec![
-        ("Lemon Studio ".to_string(), false),
+        ("Eros Studio ".to_string(), false),
         (f.version.clone(), true),
         (format!(" is available. You have {}.", VERSION), false),
     ];
@@ -368,7 +368,7 @@ pub fn offer_text(f: &Found) -> Vec<(String, bool)> {
         }
         t.push((s, false));
     }
-    t.push(("\n\nInstalling closes Lemon Studio (asking about unsaved changes first) and opens the new version.".into(), false));
+    t.push(("\n\nInstalling closes Eros Studio (asking about unsaved changes first) and opens the new version.".into(), false));
     t
 }
 
@@ -392,7 +392,7 @@ impl crate::app::App {
         if !enabled() {
             return info(
                 self,
-                "This copy of Lemon Studio was built from its source code, so it doesn't update itself: update it with git pull, then cargo run -p lemonstudio --release (see the README).",
+                "This copy of Eros Studio was built from its source code, so it doesn't update itself: update it with git pull, then cargo run -p lemonstudio --release (see the README).",
             );
         }
         if let Err(e) = target() {
@@ -443,12 +443,12 @@ impl crate::app::App {
                     self.updates.asked = false;
                     let channel = crate::version::releases();
                     let text = match other {
-                        Event::Current => format!("You have the newest version of Lemon Studio, {}.", crate::version::text()),
-                        Event::NoRelease => format!("There is no {channel} release of Lemon Studio yet."),
-                        Event::Unsupported => format!("The newest {channel} release of Lemon Studio has no build for this system yet."),
+                        Event::Current => format!("You have the newest version of Eros Studio, {}.", crate::version::text()),
+                        Event::NoRelease => format!("There is no {channel} release of Eros Studio yet."),
+                        Event::Unsupported => format!("The newest {channel} release of Eros Studio has no build for this system yet."),
                         Event::Failed(m) => {
-                            eprintln!("Lemon Studio: update check: {m}");
-                            format!("Lemon Studio could not check for updates: {m}")
+                            eprintln!("Eros Studio: update check: {m}");
+                            format!("Eros Studio could not check for updates: {m}")
                         }
                         Event::Progress(..) | Event::Found(_) => continue,
                     };
@@ -506,7 +506,7 @@ impl crate::app::App {
     pub fn update_put_off(&mut self) {
         if let Some(i) = self.updates.install.as_mut().filter(|i| i.relaunch) {
             i.relaunch = false;
-            self.state.message = Some(format!("Lemon Studio {} installs when Lemon Studio closes", i.version));
+            self.state.message = Some(format!("Eros Studio {} installs when Eros Studio closes", i.version));
         }
     }
 }
