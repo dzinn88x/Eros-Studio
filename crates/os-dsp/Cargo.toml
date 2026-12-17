@@ -12,5 +12,5 @@ workspace = true
 doctest = false
 
 [dependencies]
-# Time stretching and pitch shifting (MIT).
-signalsmith-stretch = "0.1.3"
+# Time stretching and pitch shifting.
+astretch = { git = "https://github.com/Estrol/astretch", rev = "4a778b349fc7e0f8fb218bf9599e208edc046efc" }
