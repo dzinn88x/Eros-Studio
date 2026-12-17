@@ -14,7 +14,7 @@ use std::any::Any;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use nice_plug::context::gui::GuiContext;
@@ -32,8 +32,8 @@ use crate::Shared;
 pub struct SamplerEditor {
     pub params: Arc<SamplerParams>,
     pub shared: Arc<Shared>,
-    /// DPI scale as f32 bits.
-    pub scale: AtomicU32,
+    /// DPI scale as f32 bits (shared with the open editor's handle: the host's `set_scale` comes after `spawn`).
+    pub scale: Arc<AtomicU32>,
     /// The open editor window (0 = closed): parameter changes post a repaint to it.
     #[cfg_attr(not(windows), allow(dead_code))]
     hwnd: Arc<AtomicIsize>,
@@ -47,12 +47,50 @@ impl SamplerEditor {
         SamplerEditor {
             params,
             shared,
-            scale: AtomicU32::new(1f32.to_bits()),
+            scale: Arc::new(AtomicU32::new(1f32.to_bits())),
             hwnd: Arc::new(AtomicIsize::new(0)),
             #[cfg(any(target_os = "linux", target_os = "macos"))]
             slot: Default::default(),
         }
     }
+}
+
+/// What an editor needs to open its window once the host gives a parent: nice-plug's CLAP wrapper spawns the editor
+/// with no parent (`create`), and parents it later (`set_parent`).
+struct Pending {
+    params: Arc<SamplerParams>,
+    shared: Arc<Shared>,
+    context: GuiContext,
+    hwnd: Arc<AtomicIsize>,
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    slot: os_plugkit::gui::Slot,
+}
+
+/// Opens the editor's window inside `parent`; the returned value closes it when dropped.
+fn open_in(parent: ParentWindowHandle, scale: f32, p: Pending) -> Result<Box<dyn Any + Send>, Box<dyn std::error::Error>> {
+    #[cfg(not(windows))]
+    let _ = &p.hwnd;
+    Ok(match parent {
+        #[cfg(windows)]
+        ParentWindowHandle::Win32Hwnd(hwnd) => Box::new(win32::open(hwnd.get(), scale, p.params, p.shared, p.context, p.hwnd)),
+        #[cfg(target_os = "linux")]
+        ParentWindowHandle::XlibWindow(window) => Box::new(gui::open(window as u32, scale, p.params, p.shared, p.context, &p.slot)),
+        #[cfg(target_os = "linux")]
+        ParentWindowHandle::XcbWindow(window) => Box::new(gui::open(window.get(), scale, p.params, p.shared, p.context, &p.slot)),
+        // macOS hosts set no scale (sizes are points): the editor paints at its window's backing scale.
+        #[cfg(target_os = "macos")]
+        ParentWindowHandle::AppKitNsView(view) => {
+            let view = view.as_ptr() as usize;
+            let scale = os_plugkit::gui::backing_scale(view);
+            Box::new(gui::open(view, scale, p.params, p.shared, p.context, &p.slot))
+        }
+        // Elsewhere no editor opens yet.
+        #[allow(unreachable_patterns)]
+        _ => {
+            let _ = (p.context, scale);
+            return Err("no editor window for this kind of parent window".into());
+        }
+    })
 }
 
 impl Editor for SamplerEditor {
@@ -66,39 +104,28 @@ impl Editor for SamplerEditor {
         context: GuiContext,
         _host: Option<nice_plug::editor::HostMethods>,
     ) -> Result<SpawnedEditor<Self::Handle>, Box<dyn std::error::Error>> {
-        let Some(parent) = parent else { return Err("Lemon Sampler's editor needs a parent window".into()) };
         // A scale the host gave beats the one kept from earlier.
-        let scale = fallback_scale_factor.map_or_else(|| f32::from_bits(self.scale.load(Ordering::Relaxed)), |s| s as f32);
-        self.scale.store(scale.to_bits(), Ordering::Relaxed);
-        let open: Box<dyn Any + Send> = match parent {
-            #[cfg(windows)]
-            ParentWindowHandle::Win32Hwnd(hwnd) => {
-                Box::new(win32::open(hwnd.get(), scale, self.params.clone(), self.shared.clone(), context, self.hwnd.clone()))
-            }
-            #[cfg(target_os = "linux")]
-            ParentWindowHandle::XlibWindow(window) => {
-                Box::new(gui::open(window as u32, scale, self.params.clone(), self.shared.clone(), context, &self.slot))
-            }
-            #[cfg(target_os = "linux")]
-            ParentWindowHandle::XcbWindow(window) => {
-                Box::new(gui::open(window.get(), scale, self.params.clone(), self.shared.clone(), context, &self.slot))
-            }
-            // macOS hosts set no scale (sizes are points): the editor paints at its window's backing scale.
-            #[cfg(target_os = "macos")]
-            ParentWindowHandle::AppKitNsView(view) => {
-                let view = view.as_ptr() as usize;
-                let scale = os_plugkit::gui::backing_scale(view);
-                Box::new(gui::open(view, scale, self.params.clone(), self.shared.clone(), context, &self.slot))
-            }
-            // Elsewhere no editor opens yet.
-            _ => {
-                let _ = (context, scale);
-                return Err("no editor window for this kind of parent window".into());
-            }
+        if let Some(s) = fallback_scale_factor {
+            self.scale.store((s as f32).to_bits(), Ordering::Relaxed);
+        }
+        let pending = Pending {
+            params: self.params.clone(),
+            shared: self.shared.clone(),
+            context,
+            hwnd: self.hwnd.clone(),
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            slot: self.slot.clone(),
+        };
+        // With a parent the window opens now; without one (CLAP `create`) when the host calls `set_parent`.
+        let (open, pending) = match parent {
+            Some(parent) => (Some(open_in(parent, f32::from_bits(self.scale.load(Ordering::Relaxed)), pending)?), None),
+            None => (None, Some(pending)),
         };
         Ok(SpawnedEditor {
             handle: SamplerHandle {
-                _open: open,
+                open: Mutex::new(open),
+                pending: Mutex::new(pending),
+                scale: self.scale.clone(),
                 #[cfg(windows)]
                 hwnd: self.hwnd.clone(),
                 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -109,13 +136,17 @@ impl Editor for SamplerEditor {
     }
 
     fn size(&self) -> NativeSize<u32> {
-        NativeSize { width: view::EDITOR_W, height: view::EDITOR_H }
+        // The size in pixels at the host's scale (macOS: points, the window follows its backing scale itself).
+        let k = if cfg!(target_os = "macos") { 1.0 } else { f32::from_bits(self.scale.load(Ordering::Relaxed)).max(0.5) };
+        NativeSize { width: (view::EDITOR_W as f32 * k).round() as u32, height: (view::EDITOR_H as f32 * k).round() as u32 }
     }
 }
 
 /// The open editor: dropping it closes the window.
 pub struct SamplerHandle {
-    _open: Box<dyn Any + Send>,
+    open: Mutex<Option<Box<dyn Any + Send>>>,
+    pending: Mutex<Option<Pending>>,
+    scale: Arc<AtomicU32>,
     #[cfg(windows)]
     hwnd: Arc<AtomicIsize>,
     #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -143,8 +174,17 @@ impl EditorHandle for SamplerHandle {
         Err(unsupported())
     }
 
-    fn set_parent(&self, _parent: ParentWindowHandle, _window: &Self::Window) -> Result<(), Self::Error> {
-        Err(unsupported())
+    fn set_parent(&self, parent: ParentWindowHandle, _window: &Self::Window) -> Result<(), Self::Error> {
+        let Some(pending) = self.pending.lock().unwrap().take() else { return Err(unsupported()) };
+        let opened = open_in(parent, f32::from_bits(self.scale.load(Ordering::Relaxed)), pending).map_err(|e| std::io::Error::other(e.to_string()))?;
+        *self.open.lock().unwrap() = Some(opened);
+        Ok(())
+    }
+
+    // The host's scale comes after `create`, before the parent: the window then opens at it.
+    fn set_fallback_scale_factor(&self, scale_factor: f64, _window: &Self::Window) -> Result<(), Self::Error> {
+        self.scale.store((scale_factor as f32).to_bits(), Ordering::Relaxed);
+        Ok(())
     }
 
     // The window is made visible by its parent and sized by the plugin.

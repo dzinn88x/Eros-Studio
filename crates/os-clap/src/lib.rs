@@ -2741,6 +2741,33 @@ mod tests {
         assert_eq!(p.desc().uid(), "clap:org.lemonstudio.lemon-sampler");
     }
 
+    /// The sampler's editor opens in a host window on X11 (needs a display: `xvfb-run`; skipped without one).
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn lemon_sampler_editor_opens_on_x11() {
+        use x11rb::connection::Connection;
+        use x11rb::protocol::xproto::{ConnectionExt, CreateWindowAux, WindowClass};
+        let Some(lib) = lemon_sampler() else { return };
+        let Ok((conn, screen)) = x11rb::connect(None) else {
+            eprintln!("no X display; skipped");
+            return;
+        };
+        let root = conn.setup().roots[screen].root;
+        let win = conn.generate_id().unwrap();
+        conn.create_window(0, win, root, 0, 0, 900, 700, 0, WindowClass::INPUT_OUTPUT, 0, &CreateWindowAux::new()).unwrap();
+        conn.map_window(win).unwrap();
+        conn.flush().unwrap();
+        let mut p = Plugin::new(&lib, &lib.plugins[0].id).unwrap();
+        assert!(p.has_editor());
+        let size = p.open_editor(win as usize as *mut c_void, 1.0).expect("the editor opens");
+        assert!(size.0 > 100 && size.1 > 100, "{size:?}");
+        std::thread::sleep(std::time::Duration::from_millis(800));
+        // The editor made a child window in ours.
+        let tree = conn.query_tree(win).unwrap().reply().unwrap();
+        assert!(!tree.children.is_empty(), "the editor has a window inside the host's");
+        p.close_editor();
+    }
+
     #[test]
     fn hosts_lemon_sampler() {
         let Some(lib) = lemon_sampler() else {

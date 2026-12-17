@@ -20,6 +20,8 @@ os-hostlink.workspace = true
 
 
 [dev-dependencies]
+# A window to parent the editor into (the test needs an X server).
+x11rb = "0.13"
 os-model.workspace = true
 # The built-in EQ, linked (no exported entry points), for the parameter tests.
 # The built-in Lemon Sampler, linked, for the portamento test.
