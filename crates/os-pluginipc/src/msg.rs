@@ -14,8 +14,35 @@ use crate::Gone;
 /// Largest message accepted (a plugin's saved state can be large).
 pub const MAX: usize = 64 << 20;
 
+/// One parameter of the plugin, as the helper describes it (the host's `ParamInfo` without the dependency).
+#[derive(Clone, Debug, PartialEq)]
+pub struct WireParam {
+    pub id: u32,
+    pub name: String,
+    pub unit: String,
+    pub group: String,
+    pub min: f64,
+    pub max: f64,
+    pub default: f64,
+    pub steps: u32,
+    /// Bit 0 automatable, 1 read only, 2 hidden, 3 bypass, 4 enumerated.
+    pub flags: u8,
+}
+
+/// Most parameters one plugin may list (a hostile helper cannot make the DAW allocate without bound).
+pub const MAX_PARAMS: usize = 100_000;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Msg {
+    /// DAW → helper: the parameter list.
+    GetParams,
+    Params(Vec<WireParam>),
+    /// DAW → helper: the current normalized value of each id; the answer has one per id, NaN for an unknown id.
+    GetValues(Vec<u32>),
+    Values(Vec<f64>),
+    /// DAW → helper: the plugin's text for a value of a parameter; the answer is empty when it has none.
+    GetText { id: u32, value: f64 },
+    Text(Option<String>),
     /// DAW → helper: load the plugin at this path (`class` picks one inside a file; empty = the first).
     Load { path: String, class: String, rate: u32 },
     /// Helper → DAW: the plugin is loaded; the shape it wants.
@@ -78,6 +105,49 @@ impl Msg {
                 b.push(*open as u8);
             }
             Msg::Bye => b.push(10),
+            Msg::GetParams => b.push(11),
+            Msg::Params(v) => {
+                b.push(12);
+                b.extend_from_slice(&(v.len() as u32).to_le_bytes());
+                for p in v {
+                    b.extend_from_slice(&p.id.to_le_bytes());
+                    put_str(&mut b, &p.name);
+                    put_str(&mut b, &p.unit);
+                    put_str(&mut b, &p.group);
+                    for f in [p.min, p.max, p.default] {
+                        b.extend_from_slice(&f.to_le_bytes());
+                    }
+                    b.extend_from_slice(&p.steps.to_le_bytes());
+                    b.push(p.flags);
+                }
+            }
+            Msg::GetValues(ids) => {
+                b.push(13);
+                for i in ids {
+                    b.extend_from_slice(&i.to_le_bytes());
+                }
+            }
+            Msg::Values(vs) => {
+                b.push(14);
+                for v in vs {
+                    b.extend_from_slice(&v.to_le_bytes());
+                }
+            }
+            Msg::GetText { id, value } => {
+                b.push(15);
+                b.extend_from_slice(&id.to_le_bytes());
+                b.extend_from_slice(&value.to_le_bytes());
+            }
+            Msg::Text(t) => {
+                b.push(16);
+                match t {
+                    Some(t) => {
+                        b.push(1);
+                        put_str(&mut b, t);
+                    }
+                    None => b.push(0),
+                }
+            }
         }
         b
     }
@@ -101,8 +171,75 @@ impl Msg {
             8 => Msg::SetState(r.to_vec()),
             9 => Msg::Editor { open: *r.first().ok_or(Gone::Garbled)? != 0 },
             10 => Msg::Bye,
+            11 => Msg::GetParams,
+            12 => {
+                let mut c = Cursor(r);
+                let n = c.u32()? as usize;
+                if n > MAX_PARAMS {
+                    return Err(Gone::Garbled);
+                }
+                let mut v = Vec::with_capacity(n.min(1024));
+                for _ in 0..n {
+                    v.push(WireParam {
+                        id: c.u32()?,
+                        name: c.str()?,
+                        unit: c.str()?,
+                        group: c.str()?,
+                        min: c.f64()?,
+                        max: c.f64()?,
+                        default: c.f64()?,
+                        steps: c.u32()?,
+                        flags: c.u8()?,
+                    });
+                }
+                Msg::Params(v)
+            }
+            13 => {
+                if r.len() % 4 != 0 || r.len() / 4 > MAX_PARAMS {
+                    return Err(Gone::Garbled);
+                }
+                Msg::GetValues(r.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect())
+            }
+            14 => {
+                if r.len() % 8 != 0 || r.len() / 8 > MAX_PARAMS {
+                    return Err(Gone::Garbled);
+                }
+                Msg::Values(r.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect())
+            }
+            15 => {
+                let mut c = Cursor(r);
+                Msg::GetText { id: c.u32()?, value: c.f64()? }
+            }
+            16 => {
+                let mut c = Cursor(r);
+                Msg::Text(if c.u8()? != 0 { Some(c.str()?) } else { None })
+            }
             _ => return Err(Gone::Garbled),
         })
+    }
+}
+
+/// Reads fields off the front of a message; every read is bounds-checked.
+struct Cursor<'a>(&'a [u8]);
+
+impl<'a> Cursor<'a> {
+    fn take(&mut self, n: usize) -> Result<&'a [u8], Gone> {
+        let (a, b) = self.0.split_at_checked(n).ok_or(Gone::Garbled)?;
+        self.0 = b;
+        Ok(a)
+    }
+    fn u8(&mut self) -> Result<u8, Gone> {
+        Ok(self.take(1)?[0])
+    }
+    fn u32(&mut self) -> Result<u32, Gone> {
+        Ok(u32::from_le_bytes(self.take(4)?.try_into().unwrap()))
+    }
+    fn f64(&mut self) -> Result<f64, Gone> {
+        Ok(f64::from_le_bytes(self.take(8)?.try_into().unwrap()))
+    }
+    fn str(&mut self) -> Result<String, Gone> {
+        let n = self.u32()? as usize;
+        String::from_utf8(self.take(n)?.to_vec()).map_err(|_| Gone::Garbled)
     }
 }
 
@@ -240,6 +377,17 @@ mod tests {
             Msg::SetState(vec![]),
             Msg::Editor { open: true },
             Msg::Bye,
+            Msg::GetParams,
+            Msg::Params(vec![
+                WireParam { id: 3, name: "Cutoff".into(), unit: "Hz".into(), group: "Filter".into(), min: 20.0, max: 20000.0, default: 0.5, steps: 0, flags: 1 },
+                WireParam { id: 4, name: "Mode".into(), unit: "".into(), group: "".into(), min: 0.0, max: 3.0, default: 0.0, steps: 3, flags: 17 },
+            ]),
+            Msg::Params(vec![]),
+            Msg::GetValues(vec![3, 4, 9]),
+            Msg::Values(vec![0.25, f64::MAX]),
+            Msg::GetText { id: 3, value: 0.75 },
+            Msg::Text(Some("440 Hz".into())),
+            Msg::Text(None),
         ];
         for m in &all {
             a.send(m).unwrap();
@@ -255,6 +403,10 @@ mod tests {
         assert_eq!(Msg::decode(&[99]), Err(Gone::Garbled));
         assert_eq!(Msg::decode(&[1, 255, 255, 255, 255]), Err(Gone::Garbled), "a length past the end");
         assert_eq!(Msg::decode(&[4, 1, 0]), Err(Gone::Garbled), "truncated");
+        assert_eq!(Msg::decode(&[12, 255, 255, 255, 255]), Err(Gone::Garbled), "a parameter count far past the cap");
+        assert_eq!(Msg::decode(&[12, 2, 0, 0, 0, 1, 0, 0, 0]), Err(Gone::Garbled), "parameters promised, none sent");
+        assert_eq!(Msg::decode(&[13, 1, 2, 3]), Err(Gone::Garbled), "a partial id");
+        assert_eq!(Msg::decode(&[14, 1, 2, 3]), Err(Gone::Garbled), "a partial value");
         let (a, b) = Wire::pair().unwrap();
         // A length over the cap.
         unsafe { libc::send(a.fd.as_raw_fd(), (u32::MAX).to_le_bytes().as_ptr().cast(), 4, 0) };

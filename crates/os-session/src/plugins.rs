@@ -471,7 +471,7 @@ impl Library for LazyLibrary {
             && let (Some(d), Some(helper)) = (self.plugins.iter().find(|d| d.id == id), os_sandbox::plugin::helper_path())
             && os_sandbox::plugin::runs_here(d)
         {
-            return Ok(os_sandbox::plugin::create(d.clone(), helper));
+            return os_sandbox::plugin::create(d.clone(), helper);
         }
         let real = self.real.get_or_init(|| load_file(&self.path, self.format)).clone()?;
         if !real.plugins().iter().any(|d| d.id == id) {

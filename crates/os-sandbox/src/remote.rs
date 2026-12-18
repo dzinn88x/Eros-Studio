@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use os_pluginipc::Gone;
 use os_pluginipc::audio::{Audio, Event, MAX_EVENTS, Shape};
-use os_pluginipc::msg::{Msg, Wire};
+use os_pluginipc::msg::{Msg, Wire, WireParam};
 
 /// How long the helper may take to load a plugin.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(20);
@@ -142,6 +142,35 @@ impl Remote {
             _ => Err(Gone::Garbled),
         });
         self.mark(r)
+    }
+
+    fn ask(&mut self, m: &Msg) -> Result<Msg, Gone> {
+        let r = self.wire.send(m).and_then(|()| self.wire.recv(Some(STATE_TIMEOUT)));
+        self.mark(r)
+    }
+
+    /// The plugin's parameters.
+    pub fn params(&mut self) -> Result<Vec<WireParam>, Gone> {
+        match self.ask(&Msg::GetParams)? {
+            Msg::Params(p) => Ok(p),
+            _ => self.mark(Err(Gone::Garbled)),
+        }
+    }
+
+    /// The normalized value of each of `ids` (NaN for one the plugin does not know).
+    pub fn values(&mut self, ids: &[u32]) -> Result<Vec<f64>, Gone> {
+        match self.ask(&Msg::GetValues(ids.to_vec()))? {
+            Msg::Values(v) if v.len() == ids.len() => Ok(v),
+            _ => self.mark(Err(Gone::Garbled)),
+        }
+    }
+
+    /// The plugin's text for `value` of parameter `id`.
+    pub fn text(&mut self, id: u32, value: f64) -> Result<Option<String>, Gone> {
+        match self.ask(&Msg::GetText { id, value })? {
+            Msg::Text(t) => Ok(t),
+            _ => self.mark(Err(Gone::Garbled)),
+        }
     }
 
     pub fn load_state(&mut self, state: &[u8]) -> Result<(), Gone> {

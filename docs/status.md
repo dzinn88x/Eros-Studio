@@ -800,6 +800,12 @@ VST2 loading, and nothing is wired into `os_host::Guarded`, so `guard_unix.c` is
   Sampler (note, 10 000-frame call, state round trip), helper SIGKILLed (silence, `stopped()`, attention raised, effect
   passes through, last state kept, no restart), SIGABRT, SIGSTOP hang (timeout, killed), bad file refused. `cargo clippy
   --workspace --all-targets` clean; os-session tests pass.
-- Not done, so it stays opt-in: the parameter list (no automation of the plugin's parameters), the editor (needs X11
-  embedding), controllers / pitch bend / transport / sidechain / extra outputs / notes out, VST3 and VST2, restart after a
+- Step 4: parameters. The helper lists them (`GetParams`), reads values (`GetValues`) and the plugin's own text for a
+  value (`GetText`); `RemotePlugin` has `param_count/info/value/text` and `set_param` (the cache is refreshed on every UI
+  tick through `idle`). The helper now starts when the plugin is created (48 kHz, restarted with its state if the rate
+  differs), so the list exists before the engine activates it, and a plugin that fails to load is refused at creation like
+  in process. Tested against the same plugin loaded in process: same parameter count and identical `ParamInfo` for every
+  one, a set value read back, the same text, an unknown id refused (`cargo test -p os-sandbox`, 7 tests; os-pluginipc 9).
+- Not done, so it stays opt-in: the editor (needs X11
+  embedding), parameter changes the plugin makes itself (needs the editor), controllers / pitch bend / transport / sidechain / extra outputs / notes out, VST3 and VST2, restart after a
   crash from the UI, packaging the helper next to the app. `guard_unix.c` is still what protects the default path.

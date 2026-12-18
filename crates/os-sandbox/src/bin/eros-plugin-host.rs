@@ -140,12 +140,38 @@ mod unix {
                 Ok(Msg::SetState(s)) => {
                     plugin.lock().unwrap().load_state(&s);
                 }
+                Ok(Msg::GetParams) => {
+                    let list = {
+                        let p = plugin.lock().unwrap();
+                        (0..p.param_count().min(os_pluginipc::msg::MAX_PARAMS)).filter_map(|i| p.param_info(i)).map(|i| wire_param(&i)).collect()
+                    };
+                    if wire.send(&Msg::Params(list)).is_err() {
+                        break;
+                    }
+                }
+                Ok(Msg::GetValues(ids)) => {
+                    let v = plugin.lock().unwrap().param_values(&ids).into_iter().map(|v| v.unwrap_or(f64::NAN)).collect();
+                    if wire.send(&Msg::Values(v)).is_err() {
+                        break;
+                    }
+                }
+                Ok(Msg::GetText { id, value }) => {
+                    let t = plugin.lock().unwrap().param_text(id, value);
+                    if wire.send(&Msg::Text(t)).is_err() {
+                        break;
+                    }
+                }
                 Ok(Msg::Bye) | Err(Gone::Peer) | Err(Gone::Garbled) => break,
                 Ok(_) => {}
                 Err(Gone::Timeout) => plugin.lock().unwrap().idle(),
             }
         }
         std::process::exit(0);
+    }
+
+    fn wire_param(i: &os_host::ParamInfo) -> os_pluginipc::msg::WireParam {
+        let flags = u8::from(i.automatable) | u8::from(i.read_only) << 1 | u8::from(i.hidden) << 2 | u8::from(i.bypass) << 3 | u8::from(i.enumerated) << 4;
+        os_pluginipc::msg::WireParam { id: i.id, name: i.name.clone(), unit: i.unit.clone(), group: i.group.clone(), min: i.min, max: i.max, default: i.default, steps: i.steps, flags }
     }
 
     fn load(path: &Path, class: &str, rate: u32) -> Result<os_host::SharedPlugin, String> {

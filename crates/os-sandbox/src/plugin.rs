@@ -10,13 +10,14 @@
 //! of its parameters, only its own state), its editor, notes it puts out, extra outputs, sidechain, transport.
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use os_engine::{HostedEffect, Instrument};
 use os_host::guard::RUNTIME_ERROR;
-use os_host::{Attention, Descriptor, Kind, Plugin, SharedPlugin};
+use os_host::{Attention, Descriptor, Kind, ParamInfo, Plugin, SharedPlugin};
 use os_pluginipc::Gone;
 
 use crate::{Remote, Spawn};
@@ -39,20 +40,25 @@ pub fn enabled() -> bool {
     std::env::var_os("EROS_SANDBOX").is_some_and(|v| v != "0" && !v.is_empty())
 }
 
-/// Creates plugin `desc` (a CLAP plugin) in a helper process. The process starts on [`Plugin::activate`].
-pub fn create(desc: Descriptor, helper: PathBuf) -> SharedPlugin {
-    let attention = Arc::new(Attention::default());
-    Arc::new(std::sync::Mutex::new(RemotePlugin {
+/// Creates plugin `desc` (a CLAP plugin) in a helper process, at 48 kHz until [`Plugin::activate`] says otherwise.
+/// `Err`: the helper could not start or the plugin did not load (what the plugin said, or that its helper ended).
+pub fn create(desc: Descriptor, helper: PathBuf) -> Result<SharedPlugin, String> {
+    let mut p = RemotePlugin {
         desc,
         helper,
         remote: RefCell::new(None),
         rate: 0,
         state: RefCell::new(None),
         stopped: None,
-        attention,
+        attention: Arc::new(Attention::default()),
         events: Vec::new(),
         scratch: [Vec::new(), Vec::new()],
-    }))
+        params: Vec::new(),
+        index_of: HashMap::new(),
+        values: RefCell::new(Vec::new()),
+    };
+    p.start(48_000)?;
+    Ok(Arc::new(std::sync::Mutex::new(p)))
 }
 
 pub struct RemotePlugin {
@@ -69,6 +75,29 @@ pub struct RemotePlugin {
     events: Vec<(u32, [u8; 3])>,
     /// An effect's input, copied out of the buffers it overwrites.
     scratch: [Vec<f32>; 2],
+    /// The parameters, listed once at start (they stay listed if the helper ends).
+    params: Vec<ParamInfo>,
+    index_of: HashMap<u32, usize>,
+    /// Their values as last read (refreshed on every UI tick).
+    values: RefCell<Vec<f64>>,
+}
+
+fn param_info(p: &os_pluginipc::msg::WireParam) -> ParamInfo {
+    ParamInfo {
+        id: p.id,
+        name: p.name.clone(),
+        unit: p.unit.clone(),
+        group: p.group.clone(),
+        min: p.min,
+        max: p.max,
+        default: p.default,
+        steps: p.steps,
+        automatable: p.flags & 1 != 0,
+        read_only: p.flags & 2 != 0,
+        hidden: p.flags & 4 != 0,
+        bypass: p.flags & 8 != 0,
+        enumerated: p.flags & 16 != 0,
+    }
 }
 
 fn code_of(why: Gone, signal: Option<i32>) -> u32 {
@@ -81,6 +110,23 @@ fn code_of(why: Gone, signal: Option<i32>) -> u32 {
 }
 
 impl RemotePlugin {
+    /// Starts the helper at `rate` and reads the parameter list the first time.
+    fn start(&mut self, rate: u32) -> Result<(), String> {
+        *self.remote.get_mut() = None;
+        let spawn = Spawn { helper: &self.helper, path: &self.desc.path, id: &self.desc.id, rate, max_frames: MAX_FRAMES };
+        let mut r = Remote::spawn(spawn)?;
+        if self.params.is_empty() {
+            let list = r.params().map_err(|g| format!("the plugin helper ended while listing parameters ({g:?})"))?;
+            self.params = list.iter().map(param_info).collect();
+            self.index_of = self.params.iter().enumerate().map(|(i, p)| (p.id, i)).collect();
+        }
+        let ids: Vec<u32> = self.params.iter().map(|p| p.id).collect();
+        *self.values.get_mut() = r.values(&ids).unwrap_or_else(|_| vec![f64::NAN; ids.len()]);
+        *self.remote.get_mut() = Some(r);
+        self.rate = rate;
+        Ok(())
+    }
+
     /// Notes the helper's end, once: the instance is stopped from now on.
     fn check(&mut self) {
         if self.stopped.is_some() {
@@ -185,17 +231,13 @@ impl Plugin for RemotePlugin {
         if self.remote.borrow().is_some() && self.rate == rate {
             return true;
         }
-        // (Re)start at the new rate with the state the plugin had.
+        // A new rate: start again with the state the plugin had.
         let state = self.save_state();
-        *self.remote.get_mut() = None;
-        let spawn = Spawn { helper: &self.helper, path: &self.desc.path, id: &self.desc.id, rate, max_frames: MAX_FRAMES };
-        match Remote::spawn(spawn) {
-            Ok(mut r) => {
-                if let Some(s) = &state {
-                    let _ = r.load_state(s);
+        match self.start(rate) {
+            Ok(()) => {
+                if let Some(s) = state {
+                    self.load_state(&s);
                 }
-                *self.remote.get_mut() = Some(r);
-                self.rate = rate;
                 true
             }
             Err(why) => {
@@ -209,6 +251,49 @@ impl Plugin for RemotePlugin {
 
     fn idle(&mut self) {
         self.check();
+        if self.stopped.is_some() || self.params.is_empty() {
+            return;
+        }
+        let ids: Vec<u32> = self.params.iter().map(|p| p.id).collect();
+        if let Some(r) = self.remote.get_mut().as_mut()
+            && let Ok(v) = r.values(&ids)
+        {
+            *self.values.get_mut() = v;
+        }
+    }
+
+    fn param_count(&self) -> usize {
+        self.params.len()
+    }
+
+    fn param_info(&self, index: usize) -> Option<ParamInfo> {
+        self.params.get(index).cloned()
+    }
+
+    fn param_value(&self, id: u32) -> Option<f64> {
+        let v = *self.values.borrow().get(*self.index_of.get(&id)?)?;
+        (!v.is_nan()).then_some(v)
+    }
+
+    fn param_text(&self, id: u32, value: f64) -> Option<String> {
+        if self.stopped.is_some() || !self.index_of.contains_key(&id) {
+            return None;
+        }
+        self.remote.borrow_mut().as_mut()?.text(id, value.clamp(0.0, 1.0)).ok().flatten()
+    }
+
+    fn set_param(&mut self, id: u32, value: f64) -> bool {
+        let Some(&i) = self.index_of.get(&id) else { return false };
+        let value = value.clamp(0.0, 1.0);
+        if let Some(v) = self.values.get_mut().get_mut(i) {
+            *v = value;
+        }
+        if self.stopped.is_none()
+            && let Some(r) = self.remote.get_mut().as_mut()
+        {
+            let _ = r.set_param(id, value);
+        }
+        true
     }
 
     fn has_editor(&self) -> bool {

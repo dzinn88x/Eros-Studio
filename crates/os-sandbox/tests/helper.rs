@@ -111,7 +111,7 @@ mod as_a_plugin {
         let path = sampler()?;
         let lib = os_clap::Library::load(&path).expect("load");
         let desc = lib.plugins[0].clone();
-        Some(os_sandbox::plugin::create(desc, PathBuf::from(env!("CARGO_BIN_EXE_eros-plugin-host"))))
+        Some(os_sandbox::plugin::create(desc, PathBuf::from(env!("CARGO_BIN_EXE_eros-plugin-host"))).expect("created"))
     }
 
     #[test]
@@ -174,5 +174,30 @@ mod as_a_plugin {
         assert!(l.iter().all(|&x| x == 0.25) && r.iter().all(|&x| x == 0.5));
         assert_eq!(p.save_state().unwrap(), state, "the last state is still there");
         assert!(!p.activate(44_100), "a stopped instance is not started again");
+    }
+
+    #[test]
+    fn its_parameters_are_listed_set_read_back_and_named_like_the_plugins_own() {
+        let _one = super::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(shared) = remote_sampler() else { return };
+        // The same plugin loaded in this process, for comparison.
+        let lib = os_clap::Library::load(&sampler().unwrap()).unwrap();
+        let id = lib.plugins[0].id.clone();
+        let local = os_host::Library::create(lib, &id).unwrap();
+        let (local, mut remote) = (local.lock().unwrap(), shared.lock().unwrap());
+        assert!(remote.param_count() > 5, "the sampler has parameters");
+        assert_eq!(remote.param_count(), local.param_count());
+        for i in 0..local.param_count() {
+            assert_eq!(remote.param_info(i), local.param_info(i), "parameter {i}");
+        }
+        let info = (0..remote.param_count()).filter_map(|i| remote.param_info(i)).find(|p| p.automatable && !p.read_only && p.steps == 0).expect("a continuous parameter");
+        assert!(remote.set_param(info.id, 0.75));
+        assert_eq!(remote.param_value(info.id), Some(0.75), "at once from what was set");
+        remote.idle();
+        let back = remote.param_value(info.id).unwrap();
+        assert!((back - 0.75).abs() < 1e-6, "and still after the helper's own value is read: {back}");
+        assert_eq!(remote.param_text(info.id, 0.75), local.param_text(info.id, 0.75), "the plugin's own text for it");
+        assert!(!remote.set_param(0xDEAD_BEEF, 0.5), "an unknown id is refused");
+        assert_eq!(remote.param_value(0xDEAD_BEEF), None);
     }
 }
