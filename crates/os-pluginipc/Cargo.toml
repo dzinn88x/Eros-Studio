@@ -1,0 +1,15 @@
+[package]
+name = "os-pluginipc"
+description = "Eros Studio: how the DAW talks to a plugin that runs in a helper process (shared memory audio, control messages, crash detection)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

@@ -2737,6 +2737,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "os-pluginipc"
+version = "0.0.1"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "os-plugkit"
 version = "0.0.1"
 dependencies = [

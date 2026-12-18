@@ -771,3 +771,11 @@ were deleted. CLAP hosting (`os-clap`) is still on its own CLAP bindings.
 - Windows host: the two new link messages are handled in `win32.rs` by analogy; not compiled here.
 - `os-dsp`'s stretcher is the user's `astretch` (a git dependency, rev 4a778b3) with a `SendStretch` wrapper; so
   `Cargo.lock` has one git source again.
+
+## Crash containment without C: step 1 (os-pluginipc)
+Design in `docs/crash-guard-design.md` (option A, helper process per plugin; the Windows `guard.c` stays). Step 1 is the
+transport only: `crates/os-pluginipc` (Unix): `Shm` (memfd / shm_open), `Bell` (socket-pair doorbell that reports a
+dead peer), `Audio` (one block through shared memory, one wake-up each way, timeout), `msg` (control messages, bounded
+and validated). Tested: 8 unit tests, including a forked helper that dies of SIGSEGV mid-block (the host gets
+`Gone::Peer`, silence, and the child really ended by SIGSEGV). Not done yet: the `eros-plugin-host` binary, plugin
+loading, editor embedding, wiring into `os_host::Guarded`; `guard_unix.c` is still in use.
