@@ -56,7 +56,9 @@ pub fn refresh(path: &str, sample: Option<Arc<Sample>>) {
 
 fn run(path: String, sample: Option<Arc<Sample>>) {
     let result = sample
-        .or_else(|| os_engine::sample::load_shared(Path::new(&path)).ok())
+        // Decoded apart from the sample library (`load`, not `load_shared`): the analysis must not become the holder
+        // of a file that the library tracks.
+        .or_else(|| os_engine::sample::load(Path::new(&path)).ok().map(Arc::new))
         .map_or(Analysis { bpm: None, key: None }, |s| os_dsp::analysis::analyze(&s.left, &s.right, s.rate));
     registry().lock().unwrap().insert(path, State::Done(result));
 }
