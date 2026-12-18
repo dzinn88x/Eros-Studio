@@ -195,6 +195,10 @@ pub enum LinkMsg {
     Notes(isize),
     /// The user changed the plugin's saved state in its own window (no parameter the host sees moved).
     Edited,
+    /// Light the piano roll's notes of this key: tonic, minor.
+    Scale(u8, bool),
+    /// Set the project tempo (BPM x 1000).
+    Tempo(i64),
 }
 
 /// Mouse input on the lifted popup (see `lift_show`); positions in the main window (physical px).
@@ -222,6 +226,8 @@ pub fn take_link() -> Vec<(isize, LinkMsg)> {
                 os_hostlink::Cmd::Audio => LinkMsg::Audio(arg != 0),
                 os_hostlink::Cmd::Notes => LinkMsg::Notes(arg),
                 os_hostlink::Cmd::Edited => LinkMsg::Edited,
+                os_hostlink::Cmd::ScaleToRoll => os_hostlink::unpack_scale(arg).map_or(LinkMsg::Changed, |(r, m)| LinkMsg::Scale(r, m)),
+                os_hostlink::Cmd::SetTempo => LinkMsg::Tempo(arg as i64),
                 _ => LinkMsg::Changed,
             };
             (area as isize, m)

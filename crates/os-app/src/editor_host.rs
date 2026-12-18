@@ -138,6 +138,12 @@ pub enum Request {
     /// The user changed a Lemon plugin's saved state in its own window (host link `Edited`): row.
     #[cfg_attr(not(plugin_windows), allow(dead_code))]
     Edited(usize),
+    /// A Lemon plugin's sample key for the piano roll's Scale highlighting (host link `ScaleToRoll`): tonic, minor.
+    #[cfg_attr(not(plugin_windows), allow(dead_code))]
+    PianoScale(u8, bool),
+    /// A Lemon plugin's tempo for the project (host link `SetTempo`).
+    #[cfg_attr(not(plugin_windows), allow(dead_code))]
+    ProjectTempo(f64),
     /// The window was clicked (or docked / detached): it goes to the front of the app's window stack.
     Raise(usize),
     /// The menu arrow was clicked: open the window menu at this screen point.
@@ -677,6 +683,8 @@ impl EditorHost {
                 (Some(row), crate::plugin_window::LinkMsg::Notes(token)) => out.push(Request::Notes(row, os_hostlink::take_notes(token))),
                 (None, crate::plugin_window::LinkMsg::Notes(token)) => drop(os_hostlink::take_notes(token)),
                 (Some(row), crate::plugin_window::LinkMsg::Edited) => out.push(Request::Edited(row)),
+                (_, crate::plugin_window::LinkMsg::Scale(r, m)) => out.push(Request::PianoScale(r, m)),
+                (_, crate::plugin_window::LinkMsg::Tempo(b)) => out.push(Request::ProjectTempo(b as f64 / 1000.0)),
                 _ => {}
             }
         }

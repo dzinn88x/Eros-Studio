@@ -742,3 +742,32 @@ written the same way. With nih-plug gone too, `Cargo.lock` has no git sources. T
 os-vst3` (37 tests, including the built Lemon Sampler bundle) and the whole workspace. Not tested: Windows and macOS
 code paths, and third-party VST3 plug-ins (none are installed here). Three tests that needed the removed Parametric EQ
 were deleted. CLAP hosting (`os-clap`) is still on its own CLAP bindings.
+
+## Eros Studio: editor, name, tempo and key
+
+- **The sampler's editor opens on Linux.** nice-plug's CLAP wrapper spawns the editor with no parent window (`create`) and
+  parents it later (`set_parent`); the sampler refused a spawn without a parent, so `create` failed and no window
+  opened. It now opens in `set_parent` (and takes the host's scale from `set_scale`). Test:
+  `os-clap::lemon_sampler_editor_opens_on_x11` (needs a display: `xvfb-run cargo test -p os-clap`; it skips without one).
+  Not tested by eye: how the window looks and reacts; only that it opens inside the host's window under Xvfb.
+- **Name.** The program is "Eros Studio" and the sampler "Eros Sampler" everywhere the user reads it (window title,
+  menus, messages, plugin name, bundle `Eros Sampler.clap/.vst3`). Unchanged on purpose: plugin ids (CLAP id, VST3
+  class id), the user's folders, file types, copyright lines. A project, preset folder or script that says "Lemon
+  Sampler" still finds the plugin (`plugins::OLD_NAMES`, `canonical_name`); `bundle-plugins` removes an old
+  "Lemon Sampler" bundle.
+- **Tempo and key of a loaded sample** (`os-dsp::analysis`, `lemon-sampler::analysis`): found on a thread of their own
+  after each load (`Shared::set_file`), kept by file path. Tempo: the beat finder (60..200 BPM) folded into 60..180;
+  key: a chromagram against the Krumhansl-Schmuckler major and minor profiles. The sampler's window is titled
+  `Eros Sampler — Guitar_Loop.wav (124.0 BPM · F# Minor)`, `(Analyzing…)` meanwhile, while the channel still has its
+  default name. Tested on synthetic sounds only (scales, hits); not measured against real music, so a wrong answer
+  on a real loop is possible.
+- **PITCH knob menu:** *Apply to Piano Roll Scale* (the host sets Scale highlighting to Major or Minor Natural at that
+  tonic; host link `ScaleToRoll`), *Fit Sample Pitch to Project Scale* (the fewest semitones, −6..+6, counting the
+  relative key; the host keeps the roll's scale in `os_hostlink::project_scale`, read by the built-in plugin; only a
+  Major or Minor Natural scale counts).
+- **TIME knob menu:** *Detect Tempo*, *Sync Sample to Project BPM* (TIME = the sample's beats, from its detected tempo,
+  at the project tempo; Resample becomes Auto), *Set Project Tempo to Sample* (host link `SetTempo`, one undo step),
+  *Fit to Bars ▸ 1, 2, 4, 8, 16*.
+- Windows host: the two new link messages are handled in `win32.rs` by analogy; not compiled here.
+- `os-dsp`'s stretcher is the user's `astretch` (a git dependency, rev 4a778b3) with a `SendStretch` wrapper; so
+  `Cargo.lock` has one git source again.

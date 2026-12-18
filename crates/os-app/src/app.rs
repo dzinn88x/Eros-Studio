@@ -2641,6 +2641,13 @@ impl App {
                     }
                 }
             }
+        // The plugins built in read the piano roll's scale (Eros Sampler's "Fit Sample Pitch to Project Scale"): Major
+        // (Ionian) or Minor Natural (Aeolian) only.
+        os_hostlink::set_project_scale(self.state.session.project.scale_highlight.and_then(|h| match h.mode {
+            0 => Some((h.root.rem_euclid(12) as u8, false)),
+            10 => Some((h.root.rem_euclid(12) as u8, true)),
+            _ => None,
+        }));
         // Plugin housekeeping on every platform (callbacks, parameter flushes, restarts, rate changes); the plugin
         // windows' requests come with it.
         #[cfg(plugin_windows)]
@@ -2856,6 +2863,18 @@ impl App {
                     }
                     Request::Edited(row) => {
                         crate::presets_ui::window_edit(self, row);
+                        self.invalidate();
+                        continue;
+                    }
+                    Request::PianoScale(root, minor) => {
+                        // Major (Ionian) and Minor Natural (Aeolian) in `os_model::SCALES`.
+                        let mode = if minor { 10 } else { 0 };
+                        crate::edit::notes::put_scale_highlight(&mut self.state.session, os_model::ScaleHighlight { mode, root: i32::from(root) });
+                        self.invalidate();
+                        continue;
+                    }
+                    Request::ProjectTempo(bpm) => {
+                        self.tempo_edit(bpm, None);
                         self.invalidate();
                         continue;
                     }
@@ -10428,6 +10447,20 @@ mod tests {
     /// comments too), and a save keeps the FL effect with that state and the project's controller links.
     // spec: plugins/lemon-formula-controller.md "Opened projects"
     /// Writes the toolbar with a live-looking signal to OS_MONITOR_SHOT (a look-and-feel check, not an assertion).
+    /// A sampler channel's window is titled with its sample and the sample's tempo and key; a renamed channel keeps its name.
+    #[cfg(plugin_windows)]
+    #[test]
+    fn sampler_window_title_names_the_sample_tempo_and_key() {
+        let mut p = default_project(&crate::settings_file::store());
+        let path = "/tmp/title-test/Guitar_Loop.wav";
+        p.channels[0].sample_path = Some(path.into());
+        p.channels[0].name = Some(crate::plugins::LEMON_SAMPLER.into());
+        lemon_sampler::analysis::set_for_test(path, os_dsp::analysis::Analysis { bpm: Some(124.0), key: Some(os_dsp::analysis::Key { root: 6, minor: true }) });
+        assert_eq!(channel_info(&p, 0).unwrap().name, "Eros Sampler — Guitar_Loop.wav (124.0 BPM · F# Minor)");
+        p.channels[0].name = Some("My drums".into());
+        assert_eq!(channel_info(&p, 0).unwrap().name, "My drums");
+    }
+
     #[test]
     fn new_project_is_one_empty_lemon_sampler() {
         let p = default_project(&crate::settings_file::store());

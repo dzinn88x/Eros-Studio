@@ -617,6 +617,11 @@ unsafe extern "system" fn area_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                 Some(os_hostlink::Cmd::Audio) => LinkMsg::Audio(lp != 0),
                 Some(os_hostlink::Cmd::Notes) => LinkMsg::Notes(lp),
                 Some(os_hostlink::Cmd::Edited) => LinkMsg::Edited,
+                Some(os_hostlink::Cmd::ScaleToRoll) => match os_hostlink::unpack_scale(lp) {
+                    Some((r, m)) => LinkMsg::Scale(r, m),
+                    None => return 0,
+                },
+                Some(os_hostlink::Cmd::SetTempo) => LinkMsg::Tempo(lp as i64),
                 _ => return 0,
             };
             if let Ok(mut q) = LINK.lock() {

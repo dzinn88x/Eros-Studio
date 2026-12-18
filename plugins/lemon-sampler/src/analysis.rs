@@ -103,3 +103,43 @@ pub fn window_title(path: &str) -> String {
         None => base,
     }
 }
+
+/// Tests: the result for `path`, as if it had been found.
+#[doc(hidden)]
+pub fn set_for_test(path: &str, a: Analysis) {
+    registry().lock().unwrap().insert(path.to_string(), State::Done(a));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use os_dsp::analysis::Key;
+
+    #[test]
+    fn titles_say_analyzing_then_tempo_and_key() {
+        let path = "/music/Guitar_Loop.wav";
+        assert_eq!(window_title(path), "Eros Sampler — Guitar_Loop.wav");
+        registry().lock().unwrap().insert(path.into(), State::Analyzing);
+        assert_eq!(window_title(path), "Eros Sampler — Guitar_Loop.wav (Analyzing…)");
+        set_for_test(path, Analysis { bpm: Some(124.0), key: Some(Key { root: 6, minor: true }) });
+        assert_eq!(window_title(path), "Eros Sampler — Guitar_Loop.wav (124.0 BPM · F# Minor)");
+        set_for_test(path, Analysis { bpm: None, key: None });
+        assert_eq!(window_title(path), "Eros Sampler — Guitar_Loop.wav");
+    }
+
+    /// A file is analysed on a thread of its own, once.
+    #[test]
+    fn a_requested_file_is_analysed_in_the_background() {
+        let path = "test://silent-loop";
+        let s = Arc::new(Sample { rate: 44100, left: vec![0.0; 88200], right: vec![0.0; 88200] });
+        request(path, Some(s));
+        for _ in 0..200 {
+            if done(path).is_some() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        // Silence: no key; the tempo is the whole-bars guess.
+        assert_eq!(done(path), Some(Analysis { bpm: Some(120.0), key: None }));
+    }
+}

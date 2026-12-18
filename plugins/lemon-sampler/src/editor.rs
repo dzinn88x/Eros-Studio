@@ -445,6 +445,18 @@ pub enum Cmd {
     Browse,
     /// "Create automation clip" (host link).
     Automate,
+    /// **(Eros Studio)** PITCH menu: light the piano roll's notes of the sample's key.
+    ApplyScale,
+    /// PITCH menu: move PITCH by the fewest semitones that put the sample in the project's scale.
+    FitPitch,
+    /// TIME menu: find the sample's tempo again and show it.
+    DetectBpm,
+    /// TIME menu: stretch the sample from its own tempo to the project's.
+    SyncBpm,
+    /// TIME menu: the project plays at the sample's tempo.
+    SetProjectTempo,
+    /// TIME menu, Fit to Bars: the sample lasts this many bars at the project's tempo.
+    FitBars(i32),
 }
 
 /// A menu to show: rows, what each does, submenus by row.
@@ -521,6 +533,10 @@ pub enum Act {
     PasteAudio,
     /// Ask the host for an automation clip on this parameter (host link).
     Automate(String),
+    /// Ask the host to light the piano roll's notes of this key (tonic, minor).
+    PianoScale(u8, bool),
+    /// Ask the host to play the project at this tempo (BPM).
+    ProjectTempo(f64),
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -654,6 +670,13 @@ impl Logic {
     /// Turning PITCH in Resample mode switches the mode to Auto; MUL and TIME leave it alone (spec §5.6).
     fn stretch_touch(&mut self, id: &str) {
         if id == "ts_pitch" && self.vals.plain("ts_mode") as i32 == 0 {
+            self.edit_plain("ts_mode", params::STRETCH_AUTO as f32);
+        }
+    }
+
+    /// A TIME that changes the length keeps the pitch only with a stretch method: Resample becomes Auto.
+    fn ensure_stretch(&mut self) {
+        if self.vals.plain("ts_mode") as i32 == 0 {
             self.edit_plain("ts_mode", params::STRETCH_AUTO as f32);
         }
     }
@@ -1202,6 +1225,28 @@ impl Logic {
 
     fn knob_menu(&self, id: &str) -> MenuDef {
         let mut m = MenuDef::new(MenuStyle::Context);
+        let found = crate::analysis::done(&self.shared.loaded_path());
+        let key = found.and_then(|a| a.key);
+        let bpm = found.and_then(|a| a.bpm);
+        if id == "ts_pitch" {
+            let named = key.map_or(String::new(), |k| format!(" ({})", k.name()));
+            m.add(MenuItem::item(&format!("Apply to Piano Roll Scale{named}")).enabled(key.is_some() && self.hosted), Cmd::ApplyScale);
+            m.add(MenuItem::item("Fit Sample Pitch to Project Scale").enabled(key.is_some() && os_hostlink::project_scale().is_some()), Cmd::FitPitch);
+            m.sep();
+        }
+        if id == "ts_time" {
+            let named = bpm.map_or(String::new(), |b| format!(" ({b:.1} BPM)"));
+            m.add(MenuItem::item(&format!("Detect Tempo{named}")).enabled(self.shared.has_sample()), Cmd::DetectBpm);
+            m.add(MenuItem::item("Sync Sample to Project BPM").enabled(bpm.is_some()), Cmd::SyncBpm);
+            m.add(MenuItem::item(&format!("Set Project Tempo to Sample{named}")).enabled(bpm.is_some() && self.hosted), Cmd::SetProjectTempo);
+            let i = m.add(MenuItem::item("Fit to Bars").sub().enabled(self.shared.has_sample()), Cmd::None);
+            let mut s = MenuDef::new(MenuStyle::Context);
+            for n in [1, 2, 4, 8, 16] {
+                s.add(MenuItem::item(&format!("{n} {}", if n == 1 { "bar" } else { "bars" })), Cmd::FitBars(n));
+            }
+            m.subs.push((i, s));
+            m.sep();
+        }
         if id == "ts_time" {
             let cur = params::time_steps(self.vals.norm(id));
             let on = |s: i32| (cur - f64::from(s)).abs() < 1e-3;
@@ -1281,6 +1326,53 @@ impl Logic {
                     self.realtime_picked();
                 }
                 self.hint_for(&id);
+            }
+            Cmd::ApplyScale => {
+                if let Some(k) = crate::analysis::done(&self.shared.loaded_path()).and_then(|a| a.key) {
+                    self.hint = format!("Piano roll scale: {}", k.name());
+                    return vec![Act::PianoScale(k.root, k.minor), Act::Repaint];
+                }
+            }
+            Cmd::FitPitch => {
+                let key = crate::analysis::done(&self.shared.loaded_path()).and_then(|a| a.key);
+                if let (Some(k), Some((root, minor))) = (key, os_hostlink::project_scale()) {
+                    let target = os_dsp::analysis::Key { root, minor };
+                    let st = k.semitones_to(target);
+                    self.stretch_touch("ts_pitch");
+                    self.edit("ts_pitch", ((f64::from(st) * 100.0 + 1200.0) / 2400.0) as f32);
+                    self.hint = format!("Pitch {st:+} semitones: {} into {}", k.name(), target.name());
+                }
+            }
+            Cmd::DetectBpm => {
+                let path = self.shared.loaded_path();
+                crate::analysis::refresh(&path, self.shared.raw.lock().ok().and_then(|r| r.clone()));
+                self.hint = match crate::analysis::done(&path).and_then(|a| a.bpm) {
+                    Some(b) => format!("Detecting the tempo again (it was {b:.1} BPM)"),
+                    None => "Detecting the tempo...".into(),
+                };
+            }
+            Cmd::SyncBpm => {
+                let secs = self.shared.secs().unwrap_or(0.0);
+                if let (Some(b), true) = (crate::analysis::done(&self.shared.loaded_path()).and_then(|a| a.bpm), secs > 0.0) {
+                    // The sample's own beats, played at the project's tempo: its length in steps (a quarter beat), to
+                    // the 1/48 step the knob keeps.
+                    let steps = (secs * f64::from(b) / 60.0 * 4.0 * 48.0).round() / 48.0;
+                    self.ensure_stretch();
+                    self.edit("ts_time", params::time_norm(steps));
+                    self.hint = format!("Synced from {b:.1} BPM to {:.1} BPM", self.shared.tempo());
+                }
+            }
+            Cmd::SetProjectTempo => {
+                if let Some(b) = crate::analysis::done(&self.shared.loaded_path()).and_then(|a| a.bpm) {
+                    self.hint = format!("Project tempo: {b:.1} BPM");
+                    return vec![Act::ProjectTempo(f64::from(b)), Act::Repaint];
+                }
+            }
+            Cmd::FitBars(n) => {
+                // Sixteen steps a bar: the sample lasts `n` bars at the project's tempo, whatever its own.
+                self.ensure_stretch();
+                self.edit("ts_time", params::time_norm(f64::from(n) * 16.0));
+                self.hint_for("ts_time");
             }
             Cmd::Reload => return vec![Act::Reload],
             Cmd::SaveAs => return vec![Act::SaveAs],
@@ -2046,6 +2138,12 @@ mod win32 {
                             os_hostlink::to_host(self.hwnd as isize, os_hostlink::Cmd::Automate, i as isize);
                         }
                     }
+                    Act::PianoScale(root, minor) => {
+                        os_hostlink::to_host(self.hwnd as isize, os_hostlink::Cmd::ScaleToRoll, os_hostlink::pack_scale(root, minor));
+                    }
+                    Act::ProjectTempo(bpm) => {
+                        os_hostlink::to_host(self.hwnd as isize, os_hostlink::Cmd::SetTempo, (bpm * 1000.0).round() as isize);
+                    }
                     Act::Note(k, v, on) => {
                         let ans = os_hostlink::to_host(self.hwnd as isize, os_hostlink::Cmd::Note, os_hostlink::pack_note(k, v, on));
                         if ans != 1 {
@@ -2169,7 +2267,7 @@ mod win32 {
                     }
                     1
                 }
-                Cmd::Changed | Cmd::Note | Cmd::Automate | Cmd::Audio | Cmd::Resizable | Cmd::SetSize | Cmd::Notes | Cmd::Edited => 0,
+                Cmd::Changed | Cmd::Note | Cmd::Automate | Cmd::Audio | Cmd::Resizable | Cmd::SetSize | Cmd::Notes | Cmd::Edited | Cmd::ScaleToRoll | Cmd::SetTempo => 0,
             }
         }
 
@@ -2878,6 +2976,12 @@ mod gui {
                             self.link.to_host(Cmd::Automate, i as isize);
                         }
                     }
+                    Act::PianoScale(root, minor) => {
+                        self.link.to_host(Cmd::ScaleToRoll, os_hostlink::pack_scale(root, minor));
+                    }
+                    Act::ProjectTempo(bpm) => {
+                        self.link.to_host(Cmd::SetTempo, (bpm * 1000.0).round() as isize);
+                    }
                     // Hosted, the host plays the preview notes on its live stream; otherwise the plugin does.
                     Act::Note(k, v, on) => {
                         if self.link.to_host(Cmd::Note, os_hostlink::pack_note(k, v, on)) != 1
@@ -3162,6 +3266,50 @@ mod tests {
         l.pick(&MenuReq::Knob("ts_time".into()), Cmd::Time(16), 0.0, 0.0);
         l.pick(&req, Cmd::Choice(2), 0.0, 0.0);
         assert!((time(&l) - 768.0).abs() < 0.05, "{}", time(&l));
+    }
+
+    // Eros Studio: the Pitch and Time menus use the sample's tempo and key.
+    #[test]
+    fn pitch_and_time_menus_use_the_samples_tempo_and_key() {
+        let shared = Arc::new(Shared::default());
+        // 8 s at 130 BPM project tempo; the sample itself is 120 BPM, in F# minor.
+        *shared.raw.lock().unwrap() = Some(Arc::new(os_engine::Sample { rate: 1000, left: vec![0.0; 8000], right: vec![0.0; 8000] }));
+        shared.set_tempo(130.0);
+        *shared.loaded_path.lock().unwrap() = "test://menus".into();
+        crate::analysis::set_for_test("test://menus", os_dsp::analysis::Analysis { bpm: Some(120.0), key: Some(os_dsp::analysis::Key { root: 6, minor: true }) });
+        let mut l = Logic::new(Arc::new(SamplerParams::default()), shared, None);
+        paint(&mut l);
+        let shown = |m: &MenuDef| format!("{:?}", m.items);
+        let time = l.menu(&MenuReq::Knob("ts_time".into()));
+        assert!(shown(&time).contains("Detect Tempo (120.0 BPM)"), "{}", shown(&time));
+        assert!(shown(&time).contains("Set Project Tempo to Sample (120.0 BPM)"));
+        assert!(shown(&time).contains("Sync Sample to Project BPM"));
+        let bars = time.subs.iter().map(|(_, s)| s.cmds.clone()).next().expect("Fit to Bars");
+        assert_eq!(bars, vec![Cmd::FitBars(1), Cmd::FitBars(2), Cmd::FitBars(4), Cmd::FitBars(8), Cmd::FitBars(16)]);
+        let pitch = l.menu(&MenuReq::Knob("ts_pitch".into()));
+        assert!(shown(&pitch).contains("Apply to Piano Roll Scale (F# Minor)"), "{}", shown(&pitch));
+        assert!(shown(&pitch).contains("Fit Sample Pitch to Project Scale"));
+        // Detect Tempo / the project's tempo and scale go to the host.
+        let req = MenuReq::Knob("ts_time".into());
+        assert_eq!(l.pick(&req, Cmd::SetProjectTempo, 0.0, 0.0), vec![Act::ProjectTempo(120.0), Act::Repaint]);
+        assert_eq!(l.pick(&MenuReq::Knob("ts_pitch".into()), Cmd::ApplyScale, 0.0, 0.0), vec![Act::PianoScale(6, true), Act::Repaint]);
+        // Sync: 8 s of 120 BPM is 16 beats = 64 steps, as a stretch (Resample becomes Auto).
+        let steps = |l: &Logic| params::time_steps(l.vals.norm("ts_time"));
+        l.pick(&req, Cmd::SyncBpm, 0.0, 0.0);
+        assert!((steps(&l) - 64.0).abs() < 0.05, "{}", steps(&l));
+        assert_eq!(l.vals.plain("ts_mode") as i32, params::STRETCH_AUTO);
+        // Fit to Bars: a bar is 16 steps.
+        l.pick(&req, Cmd::FitBars(2), 0.0, 0.0);
+        assert!((steps(&l) - 32.0).abs() < 0.05, "{}", steps(&l));
+        // Fit pitch into A minor: F# minor's notes are 3 semitones below A minor's.
+        os_hostlink::set_project_scale(Some((9, true)));
+        l.pick(&MenuReq::Knob("ts_pitch".into()), Cmd::FitPitch, 0.0, 0.0);
+        assert_eq!(params::ts_cents(l.vals.norm("ts_pitch")), 300.0);
+        // C major is A minor's notes: the same move.
+        os_hostlink::set_project_scale(Some((0, false)));
+        l.pick(&MenuReq::Knob("ts_pitch".into()), Cmd::FitPitch, 0.0, 0.0);
+        assert_eq!(params::ts_cents(l.vals.norm("ts_pitch")), 300.0, "C major is A minor's notes");
+        os_hostlink::set_project_scale(None);
     }
 
     // spec §2.1, §2.2, §4: TIME counts bars:steps:ticks, its menu leaves the method alone, drags land on whole steps.

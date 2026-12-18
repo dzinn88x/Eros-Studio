@@ -83,6 +83,11 @@ pub enum Cmd {
     /// the host sees (a curve dragged, a sample loaded, a menu choice). Sent once per edit, when it is done (a drag at
     /// its release). The host makes it an undo step and counts the project as changed, and answers 1; 0 = not handled.
     Edited = 15,
+    /// Plugin -> host: light the piano roll's notes of the sample's key (Eros Sampler's Pitch menu), `lparam` =
+    /// [`pack_scale`]. The host sets the roll's Scale highlighting (Major or Minor Natural) and answers 1.
+    ScaleToRoll = 16,
+    /// Plugin -> host: set the project's tempo (Eros Sampler's Time menu), `lparam` = BPM x 1000. The host answers 1.
+    SetTempo = 17,
 }
 
 impl Cmd {
@@ -103,9 +108,35 @@ impl Cmd {
             13 => Cmd::SetSize,
             14 => Cmd::Notes,
             15 => Cmd::Edited,
+            16 => Cmd::ScaleToRoll,
+            17 => Cmd::SetTempo,
             _ => return None,
         })
     }
+}
+
+/// A key (tonic 0 = C .. 11 = B, minor or not) as a message value: 1 + tonic + 12 when minor, so 0 is no key.
+pub fn pack_scale(root: u8, minor: bool) -> isize {
+    1 + isize::from(root % 12) + if minor { 12 } else { 0 }
+}
+
+/// A [`pack_scale`] value as (tonic, minor); `None` for 0 (no key) or anything out of range.
+pub fn unpack_scale(v: isize) -> Option<(u8, bool)> {
+    (1..=24).contains(&v).then(|| (((v - 1) % 12) as u8, v > 12))
+}
+
+/// The project's scale as the piano roll shows it (a [`pack_scale`] value, 0 = none that is a plain major or minor).
+/// Plugins built into the host share its process, so the host keeps it here for them to read.
+static PROJECT_SCALE: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+/// Host: the piano roll's scale now (`None`: none, or one that is neither Major nor Minor Natural).
+pub fn set_project_scale(scale: Option<(u8, bool)>) {
+    PROJECT_SCALE.store(scale.map_or(0, |(r, m)| pack_scale(r, m)), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Plugin: the project's scale, as the host last set it.
+pub fn project_scale() -> Option<(u8, bool)> {
+    unpack_scale(PROJECT_SCALE.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 /// Where an audio file sent with [`Cmd::Audio`] goes (the message's `lparam`).
