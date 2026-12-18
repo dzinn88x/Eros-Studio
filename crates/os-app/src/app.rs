@@ -10131,12 +10131,24 @@ fn typing_semitone(code: KeyCode) -> Option<i32> {
     })
 }
 
+/// The title of a sampler channel's window while the channel is called what it was made as (the plugin's name or the
+/// sample's own): `Eros Sampler — Guitar_Loop.wav (124.0 BPM · F# Minor)`. A channel the user renamed keeps its name.
+fn sampler_title(ch: &os_model::Channel) -> Option<String> {
+    if !matches!(ch.kind, ChannelKind::Sampler | ChannelKind::AudioClip) {
+        return None;
+    }
+    let path = ch.sample_path.as_deref().filter(|p| !p.is_empty())?;
+    let stem = std::path::Path::new(path).file_stem().map(|s| s.to_string_lossy().into_owned());
+    let default = ch.name.as_deref().is_none_or(|n| n == crate::plugins::LEMON_SAMPLER || stem.as_deref() == Some(n));
+    default.then(|| lemon_sampler::analysis::window_title(path))
+}
+
 /// What a plugin window's strip shows for rack row `row` (spec: ui/plugin-window.md).
 #[cfg(plugin_windows)]
 pub fn channel_info(p: &Project, row: usize) -> Option<crate::plugin_window::ChannelInfo> {
     let ch = p.channels.get(row)?;
     Some(crate::plugin_window::ChannelInfo {
-        name: ch.name.clone().unwrap_or_else(|| format!("Channel {}", ch.index + 1)),
+        name: sampler_title(ch).unwrap_or_else(|| ch.name.clone().unwrap_or_else(|| format!("Channel {}", ch.index + 1))),
         // The mixer track's own name when it has one, else "Master" / "Insert N".
         target: p
             .mixer

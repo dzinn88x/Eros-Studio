@@ -6,6 +6,7 @@
 //!
 // spec: plugins/lemon-sampler.md, plugins/plugin-formats.md
 
+pub mod analysis;
 pub mod dsp;
 #[cfg(feature = "editor")]
 pub mod editor;
@@ -13,6 +14,9 @@ pub mod fx;
 pub mod params;
 pub mod stream;
 pub mod view;
+
+/// The sampler's name as the host shows it.
+pub const NAME_SHOWN: &str = "Eros Sampler";
 
 use std::num::NonZeroU32;
 use std::io::{Read, Seek, SeekFrom};
@@ -366,6 +370,8 @@ impl Shared {
 
     /// `set_loaded` without building the played sample.
     fn set_file(&self, s: Option<Arc<Sample>>, path: &str, source: fx::Source, layout: Option<stream::Layout>, params: &SamplerParams) {
+        // The new file's tempo and key are found in the background (a file seen before keeps its result).
+        analysis::request(path, s.clone());
         {
             // All of it under the lock of `raw`, with the version: a decode made for an earlier load is never kept.
             let mut raw = self.raw.lock().unwrap();
@@ -777,7 +783,7 @@ impl LemonSampler {
 }
 
 impl Plugin for LemonSampler {
-    const NAME: &'static str = "Eros Sampler";
+    const NAME: &'static str = NAME_SHOWN;
     const VENDOR: &'static str = "Eros Studio";
     const URL: &'static str = "";
     const EMAIL: &'static str = "";
