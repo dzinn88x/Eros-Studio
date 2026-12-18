@@ -777,5 +777,13 @@ Design in `docs/crash-guard-design.md` (option A, helper process per plugin; the
 transport only: `crates/os-pluginipc` (Unix): `Shm` (memfd / shm_open), `Bell` (socket-pair doorbell that reports a
 dead peer), `Audio` (one block through shared memory, one wake-up each way, timeout), `msg` (control messages, bounded
 and validated). Tested: 8 unit tests, including a forked helper that dies of SIGSEGV mid-block (the host gets
-`Gone::Peer`, silence, and the child really ended by SIGSEGV). Not done yet: the `eros-plugin-host` binary, plugin
-loading, editor embedding, wiring into `os_host::Guarded`; `guard_unix.c` is still in use.
+`Gone::Peer`, silence, and the child really ended by SIGSEGV). Step 2 (`crates/os-sandbox`): the program
+`eros-plugin-host` loads a CLAP plugin (through `os-clap`) and serves the DAW over the os-pluginipc channels; `Remote`
+is the DAW's side (spawn, process block, set parameter, MIDI note on/off, save/load state; a dead or hung helper gives
+silence and `Gone`, a hung one is killed). Tested against the real bundled Eros Sampler in a real helper process
+(`cargo test -p os-sandbox`, needs `cargo run -p bundle-plugins`): load, 20 blocks with a note, parameter, state round
+trip; the helper killed with SIGABRT (DAW gets `Gone::Peer`, silence, signal seen); the helper stopped with SIGSTOP
+(`Gone::Timeout`, helper killed); a missing file refused with a reason. A SIGSEGV sent by `kill` is swallowed by Rust's
+own handler, so a real fault is covered by the forked test in os-pluginipc instead. Not done yet: the helper handles
+only note on/off MIDI (no controllers, bend, transport, sidechain, extra outputs), no editor (needs embedding), VST3 and
+VST2 loading, and nothing is wired into `os_host::Guarded`, so `guard_unix.c` is still what protects the app today.

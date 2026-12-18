@@ -17,7 +17,7 @@ pub const MAX: usize = 64 << 20;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Msg {
     /// DAW → helper: load the plugin at this path (`class` picks one inside a file; empty = the first).
-    Load { path: String, class: String },
+    Load { path: String, class: String, rate: u32 },
     /// Helper → DAW: the plugin is loaded; the shape it wants.
     Loaded { inputs: u32, outputs: u32, latency: u32 },
     /// Helper → DAW: loading failed.
@@ -38,10 +38,11 @@ impl Msg {
     pub fn encode(&self) -> Vec<u8> {
         let mut b = Vec::new();
         match self {
-            Msg::Load { path, class } => {
+            Msg::Load { path, class, rate } => {
                 b.push(1);
                 put_str(&mut b, path);
                 put_str(&mut b, class);
+                b.extend_from_slice(&rate.to_le_bytes());
             }
             Msg::Loaded { inputs, outputs, latency } => {
                 b.push(2);
@@ -87,8 +88,9 @@ impl Msg {
         Ok(match tag {
             1 => {
                 let (path, rest) = get_str(r)?;
-                let (class, _) = get_str(rest)?;
-                Msg::Load { path, class }
+                let (class, rest) = get_str(rest)?;
+                let rate = u32::from_le_bytes(rest.get(..4).ok_or(Gone::Garbled)?.try_into().unwrap());
+                Msg::Load { path, class, rate }
             }
             2 => Msg::Loaded { inputs: u32_at(0)?, outputs: u32_at(4)?, latency: u32_at(8)? },
             3 => Msg::Failed(get_str(r)?.0),
@@ -123,7 +125,7 @@ pub struct Wire {
 impl Wire {
     pub fn pair() -> io::Result<(Wire, Wire)> {
         let mut fds = [0; 2];
-        if unsafe { libc::socketpair(libc::AF_UNIX, libc::SOCK_STREAM, 0, fds.as_mut_ptr()) } != 0 {
+        if unsafe { libc::socketpair(libc::AF_UNIX, libc::SOCK_STREAM | SOCK_CLOEXEC, 0, fds.as_mut_ptr()) } != 0 {
             return Err(io::Error::last_os_error());
         }
         for f in fds {
@@ -134,6 +136,10 @@ impl Wire {
 
     pub fn from_fd(fd: OwnedFd) -> Wire {
         Wire { fd }
+    }
+
+    pub fn raw_fd(&self) -> std::os::fd::RawFd {
+        self.fd.as_raw_fd()
     }
 
     pub fn send(&self, m: &Msg) -> Result<(), Gone> {
@@ -209,6 +215,13 @@ const NOSIGNAL: libc::c_int = libc::MSG_NOSIGNAL;
 #[cfg(not(any(target_os = "linux", target_os = "android")))]
 const NOSIGNAL: libc::c_int = 0;
 
+/// Close-on-exec from the start: a descriptor made first and marked later can leak into a process another thread forks
+/// in between. (macOS has no such flag for sockets; the helper is started from one thread there, see `Remote::spawn`.)
+#[cfg(any(target_os = "linux", target_os = "android"))]
+const SOCK_CLOEXEC: libc::c_int = libc::SOCK_CLOEXEC;
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+const SOCK_CLOEXEC: libc::c_int = 0;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -217,7 +230,7 @@ mod tests {
     fn every_message_survives_the_wire() {
         let (a, b) = Wire::pair().unwrap();
         let all = [
-            Msg::Load { path: "/x/y.clap".into(), class: "".into() },
+            Msg::Load { path: "/x/y.clap".into(), class: "".into(), rate: 48000 },
             Msg::Loaded { inputs: 2, outputs: 2, latency: 64 },
             Msg::Failed("nope".into()),
             Msg::SetParam { id: 7, value: 0.25 },

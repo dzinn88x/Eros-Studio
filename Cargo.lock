@@ -2773,6 +2773,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "os-sandbox"
+version = "0.0.1"
+dependencies = [
+ "libc",
+ "os-clap",
+ "os-engine",
+ "os-host",
+ "os-pluginipc",
+]
+
+[[package]]
 name = "os-session"
 version = "0.0.1"
 dependencies = [

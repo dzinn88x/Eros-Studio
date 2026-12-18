@@ -1,0 +1,160 @@
+// Copyright (C) 2026 ItsAlphaNeon
+// SPDX-License-Identifier: GPL-3.0-or-later
+// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+
+//! The DAW's side of a plugin helper process.
+
+use std::io;
+use std::os::fd::AsRawFd;
+use std::os::unix::process::CommandExt;
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::time::Duration;
+
+use os_pluginipc::Gone;
+use os_pluginipc::audio::{Audio, Shape};
+use os_pluginipc::msg::{Msg, Wire};
+
+/// How long the helper may take to load a plugin.
+const LOAD_TIMEOUT: Duration = Duration::from_secs(20);
+/// How long one block may take before the helper counts as hung. Generous: a stalled helper must not stall the DAW for
+/// ever, but a slow offline render is not a hang.
+const BLOCK_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// What to start.
+pub struct Spawn<'a> {
+    /// The `eros-plugin-host` program.
+    pub helper: &'a Path,
+    /// The plugin file and, inside it, the plugin's id.
+    pub path: &'a Path,
+    pub id: &'a str,
+    pub rate: u32,
+    pub max_frames: u32,
+}
+
+/// A plugin running in a helper process.
+pub struct Remote {
+    child: Child,
+    wire: Wire,
+    audio: Audio,
+    /// What the plugin said it needs.
+    pub inputs: u32,
+    pub outputs: u32,
+    pub latency: u32,
+    dead: Option<Gone>,
+}
+
+impl Remote {
+    pub fn spawn(s: Spawn) -> Result<Remote, String> {
+        let shape = Shape { inputs: 2, outputs: 2, max_frames: s.max_frames };
+        let (audio, shm_fd, bell) = Audio::host(shape).map_err(|e| e.to_string())?;
+        let (mine, theirs) = Wire::pair().map_err(|e| e.to_string())?;
+        let keep = [shm_fd.as_raw_fd(), bell.raw_fd(), theirs.raw_fd()];
+        let mut cmd = Command::new(s.helper);
+        cmd.arg(format!("--fds={},{},{}", keep[0], keep[1], keep[2])).arg(format!("--shape={},{},{}", shape.inputs, shape.outputs, shape.max_frames));
+        cmd.stdin(Stdio::null());
+        // The three descriptors the helper needs stay open across exec; everything else is close-on-exec already.
+        unsafe {
+            cmd.pre_exec(move || {
+                for fd in keep {
+                    if libc::fcntl(fd, libc::F_SETFD, 0) < 0 {
+                        return Err(io::Error::last_os_error());
+                    }
+                }
+                Ok(())
+            });
+        }
+        let child = cmd.spawn().map_err(|e| format!("cannot start the plugin helper: {e}"))?;
+        drop((shm_fd, bell, theirs));
+        let mut r = Remote { child, wire: mine, audio, inputs: 2, outputs: 2, latency: 0, dead: None };
+        let load = Msg::Load { path: s.path.to_string_lossy().into_owned(), class: s.id.to_owned(), rate: s.rate };
+        r.wire.send(&load).map_err(|e| format!("the plugin helper ended at start: {e:?}"))?;
+        match r.wire.recv(Some(LOAD_TIMEOUT)) {
+            Ok(Msg::Loaded { inputs, outputs, latency }) => {
+                r.inputs = inputs;
+                r.outputs = outputs;
+                r.latency = latency;
+                Ok(r)
+            }
+            Ok(Msg::Failed(why)) => Err(why),
+            Ok(_) | Err(Gone::Garbled) => Err("the plugin helper answered wrongly".into()),
+            Err(g) => Err(format!("the plugin helper did not load the plugin: {g:?} (it may have crashed in the plugin's own start)")),
+        }
+    }
+
+    /// The helper's process id.
+    pub fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
+    /// Why the plugin stopped, once it did (a crash, a hang, a helper that ended).
+    pub fn gone(&self) -> Option<Gone> {
+        self.dead
+    }
+
+    /// The signal that ended the helper, if it was one (SIGSEGV for a crash in the plugin).
+    pub fn crash_signal(&mut self) -> Option<i32> {
+        use std::os::unix::process::ExitStatusExt;
+        self.child.try_wait().ok().flatten().and_then(|s| s.signal())
+    }
+
+    fn mark<T>(&mut self, r: Result<T, Gone>) -> Result<T, Gone> {
+        if let Err(g) = &r {
+            self.dead.get_or_insert(*g);
+            if *g == Gone::Timeout {
+                // A hung helper is killed: it must not keep its CPU or its audio device.
+                let _ = self.child.kill();
+            }
+        }
+        r
+    }
+
+    /// Runs one block; the outputs are silent once the plugin is gone.
+    pub fn process(&mut self, inputs: &[&[f32]], outputs: &mut [&mut [f32]]) -> Result<(), Gone> {
+        if let Some(g) = self.dead {
+            outputs.iter_mut().for_each(|o| o.fill(0.0));
+            return Err(g);
+        }
+        let r = self.audio.process(inputs, outputs, BLOCK_TIMEOUT);
+        self.mark(r)
+    }
+
+    pub fn set_param(&mut self, id: u32, value: f64) -> Result<(), Gone> {
+        let r = self.wire.send(&Msg::SetParam { id, value });
+        self.mark(r)
+    }
+
+    /// A MIDI event for the next block (`frame` frames in).
+    pub fn midi(&mut self, frame: u32, data: [u8; 3]) -> Result<(), Gone> {
+        let r = self.wire.send(&Msg::Midi { frame, data });
+        self.mark(r)
+    }
+
+    pub fn save_state(&mut self) -> Result<Vec<u8>, Gone> {
+        let r = self.wire.send(&Msg::GetState).and_then(|()| match self.wire.recv(Some(LOAD_TIMEOUT))? {
+            Msg::State(s) => Ok(s),
+            _ => Err(Gone::Garbled),
+        });
+        self.mark(r)
+    }
+
+    pub fn load_state(&mut self, state: &[u8]) -> Result<(), Gone> {
+        let r = self.wire.send(&Msg::SetState(state.to_vec()));
+        self.mark(r)
+    }
+}
+
+impl Drop for Remote {
+    fn drop(&mut self) {
+        let _ = self.wire.send(&Msg::Bye);
+        // Give it a moment to leave on its own, then make sure it is gone.
+        for _ in 0..20 {
+            if matches!(self.child.try_wait(), Ok(Some(_))) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}

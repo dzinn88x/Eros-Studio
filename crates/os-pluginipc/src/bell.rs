@@ -19,7 +19,7 @@ impl Bell {
     /// Two connected ends, one for each process.
     pub fn pair() -> io::Result<(Bell, Bell)> {
         let mut fds = [0; 2];
-        if unsafe { libc::socketpair(libc::AF_UNIX, libc::SOCK_STREAM, 0, fds.as_mut_ptr()) } != 0 {
+        if unsafe { libc::socketpair(libc::AF_UNIX, libc::SOCK_STREAM | SOCK_CLOEXEC, 0, fds.as_mut_ptr()) } != 0 {
             return Err(io::Error::last_os_error());
         }
         for f in fds {
@@ -92,6 +92,13 @@ fn set_nosigpipe(fd: RawFd) {
     let one: libc::c_int = 1;
     unsafe { libc::setsockopt(fd, libc::SOL_SOCKET, libc::SO_NOSIGPIPE, (&one as *const libc::c_int).cast(), 4) };
 }
+
+/// Close-on-exec from the start: a descriptor made first and marked later can leak into a process another thread forks
+/// in between. (macOS has no such flag for sockets; the helper is started from one thread there, see `Remote::spawn`.)
+#[cfg(any(target_os = "linux", target_os = "android"))]
+const SOCK_CLOEXEC: libc::c_int = libc::SOCK_CLOEXEC;
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+const SOCK_CLOEXEC: libc::c_int = 0;
 
 #[cfg(test)]
 mod tests {

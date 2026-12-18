@@ -1,0 +1,23 @@
+[package]
+name = "os-sandbox"
+description = "Eros Studio: runs a third-party plugin in a helper process (eros-plugin-host) so that its crash does not end the DAW"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "eros-plugin-host"
+path = "src/bin/eros-plugin-host.rs"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+os-pluginipc.workspace = true
+os-host.workspace = true
+os-engine.workspace = true
+os-clap = { path = "../os-clap" }
