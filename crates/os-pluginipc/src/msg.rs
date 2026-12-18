@@ -29,6 +29,14 @@ pub struct WireParam {
     pub flags: u8,
 }
 
+/// A parameter change the plugin made by itself (its editor): a gesture's start, a value, a gesture's end.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ParamChange {
+    Begin(u32),
+    Value(u32, f64),
+    End(u32),
+}
+
 /// Most parameters one plugin may list (a hostile helper cannot make the DAW allocate without bound).
 pub const MAX_PARAMS: usize = 100_000;
 
@@ -40,13 +48,21 @@ pub enum Msg {
     /// DAW → helper: the current normalized value of each id; the answer has one per id, NaN for an unknown id.
     GetValues(Vec<u32>),
     Values(Vec<f64>),
+    /// DAW → helper: open the plugin's editor inside the host window `parent` (an X11 window id: the id means the same
+    /// in both processes, so the plugin builds its window as a child of the DAW's).
+    OpenEditor { parent: u64, scale: f32 },
+    EditorOpened(Result<(u32, u32), String>),
+    /// DAW → helper, once per UI tick: the current value of each of `ids`, what the plugin changed by itself since the
+    /// last poll, and the editor's size.
+    Poll(Vec<u32>),
+    Polled { values: Vec<f64>, events: Vec<ParamChange>, size: Option<(u32, u32)> },
     /// DAW → helper: the plugin's text for a value of a parameter; the answer is empty when it has none.
     GetText { id: u32, value: f64 },
     Text(Option<String>),
     /// DAW → helper: load the plugin at this path (`class` picks one inside a file; empty = the first).
     Load { path: String, class: String, rate: u32 },
     /// Helper → DAW: the plugin is loaded; the shape it wants.
-    Loaded { inputs: u32, outputs: u32, latency: u32 },
+    Loaded { inputs: u32, outputs: u32, latency: u32, editor: bool },
     /// Helper → DAW: loading failed.
     Failed(String),
     SetParam { id: u32, value: f64 },
@@ -71,11 +87,12 @@ impl Msg {
                 put_str(&mut b, class);
                 b.extend_from_slice(&rate.to_le_bytes());
             }
-            Msg::Loaded { inputs, outputs, latency } => {
+            Msg::Loaded { inputs, outputs, latency, editor } => {
                 b.push(2);
                 for v in [inputs, outputs, latency] {
                     b.extend_from_slice(&v.to_le_bytes());
                 }
+                b.push(*editor as u8);
             }
             Msg::Failed(s) => {
                 b.push(3);
@@ -138,6 +155,57 @@ impl Msg {
                 b.extend_from_slice(&id.to_le_bytes());
                 b.extend_from_slice(&value.to_le_bytes());
             }
+            Msg::OpenEditor { parent, scale } => {
+                b.push(17);
+                b.extend_from_slice(&parent.to_le_bytes());
+                b.extend_from_slice(&scale.to_le_bytes());
+            }
+            Msg::EditorOpened(r) => {
+                b.push(18);
+                match r {
+                    Ok((w, h)) => {
+                        b.push(0);
+                        b.extend_from_slice(&w.to_le_bytes());
+                        b.extend_from_slice(&h.to_le_bytes());
+                    }
+                    Err(e) => {
+                        b.push(1);
+                        put_str(&mut b, e);
+                    }
+                }
+            }
+            Msg::Poll(ids) => {
+                b.push(19);
+                for i in ids {
+                    b.extend_from_slice(&i.to_le_bytes());
+                }
+            }
+            Msg::Polled { values, events, size } => {
+                b.push(20);
+                b.extend_from_slice(&(values.len() as u32).to_le_bytes());
+                for v in values {
+                    b.extend_from_slice(&v.to_le_bytes());
+                }
+                b.extend_from_slice(&(events.len() as u32).to_le_bytes());
+                for e in events {
+                    let (k, id, v) = match *e {
+                        ParamChange::Begin(i) => (0u8, i, 0.0),
+                        ParamChange::Value(i, v) => (1, i, v),
+                        ParamChange::End(i) => (2, i, 0.0),
+                    };
+                    b.push(k);
+                    b.extend_from_slice(&id.to_le_bytes());
+                    b.extend_from_slice(&v.to_le_bytes());
+                }
+                match size {
+                    Some((w, h)) => {
+                        b.push(1);
+                        b.extend_from_slice(&w.to_le_bytes());
+                        b.extend_from_slice(&h.to_le_bytes());
+                    }
+                    None => b.push(0),
+                }
+            }
             Msg::Text(t) => {
                 b.push(16);
                 match t {
@@ -162,7 +230,7 @@ impl Msg {
                 let rate = u32::from_le_bytes(rest.get(..4).ok_or(Gone::Garbled)?.try_into().unwrap());
                 Msg::Load { path, class, rate }
             }
-            2 => Msg::Loaded { inputs: u32_at(0)?, outputs: u32_at(4)?, latency: u32_at(8)? },
+            2 => Msg::Loaded { inputs: u32_at(0)?, outputs: u32_at(4)?, latency: u32_at(8)?, editor: *r.get(12).ok_or(Gone::Garbled)? != 0 },
             3 => Msg::Failed(get_str(r)?.0),
             4 => Msg::SetParam { id: u32_at(0)?, value: f64::from_le_bytes(r.get(4..12).ok_or(Gone::Garbled)?.try_into().unwrap()) },
             5 => Msg::Midi { frame: u32_at(0)?, data: r.get(4..7).ok_or(Gone::Garbled)?.try_into().unwrap() },
@@ -210,6 +278,47 @@ impl Msg {
                 let mut c = Cursor(r);
                 Msg::GetText { id: c.u32()?, value: c.f64()? }
             }
+            17 => {
+                let mut c = Cursor(r);
+                Msg::OpenEditor { parent: c.u64()?, scale: c.f32()? }
+            }
+            18 => {
+                let mut c = Cursor(r);
+                Msg::EditorOpened(if c.u8()? == 0 { Ok((c.u32()?, c.u32()?)) } else { Err(c.str()?) })
+            }
+            19 => {
+                if r.len() % 4 != 0 || r.len() / 4 > MAX_PARAMS {
+                    return Err(Gone::Garbled);
+                }
+                Msg::Poll(r.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect())
+            }
+            20 => {
+                let mut c = Cursor(r);
+                let n = c.u32()? as usize;
+                if n > MAX_PARAMS {
+                    return Err(Gone::Garbled);
+                }
+                let mut values = Vec::with_capacity(n.min(1024));
+                for _ in 0..n {
+                    values.push(c.f64()?);
+                }
+                let n = c.u32()? as usize;
+                if n > MAX_PARAMS {
+                    return Err(Gone::Garbled);
+                }
+                let mut events = Vec::with_capacity(n.min(1024));
+                for _ in 0..n {
+                    let (k, id, v) = (c.u8()?, c.u32()?, c.f64()?);
+                    events.push(match k {
+                        0 => ParamChange::Begin(id),
+                        1 => ParamChange::Value(id, v),
+                        2 => ParamChange::End(id),
+                        _ => return Err(Gone::Garbled),
+                    });
+                }
+                let size = if c.u8()? != 0 { Some((c.u32()?, c.u32()?)) } else { None };
+                Msg::Polled { values, events, size }
+            }
             16 => {
                 let mut c = Cursor(r);
                 Msg::Text(if c.u8()? != 0 { Some(c.str()?) } else { None })
@@ -233,6 +342,12 @@ impl<'a> Cursor<'a> {
     }
     fn u32(&mut self) -> Result<u32, Gone> {
         Ok(u32::from_le_bytes(self.take(4)?.try_into().unwrap()))
+    }
+    fn u64(&mut self) -> Result<u64, Gone> {
+        Ok(u64::from_le_bytes(self.take(8)?.try_into().unwrap()))
+    }
+    fn f32(&mut self) -> Result<f32, Gone> {
+        Ok(f32::from_le_bytes(self.take(4)?.try_into().unwrap()))
     }
     fn f64(&mut self) -> Result<f64, Gone> {
         Ok(f64::from_le_bytes(self.take(8)?.try_into().unwrap()))
@@ -368,7 +483,7 @@ mod tests {
         let (a, b) = Wire::pair().unwrap();
         let all = [
             Msg::Load { path: "/x/y.clap".into(), class: "".into(), rate: 48000 },
-            Msg::Loaded { inputs: 2, outputs: 2, latency: 64 },
+            Msg::Loaded { inputs: 2, outputs: 2, latency: 64, editor: true },
             Msg::Failed("nope".into()),
             Msg::SetParam { id: 7, value: 0.25 },
             Msg::Midi { frame: 9, data: [0x90, 60, 100] },
@@ -388,6 +503,12 @@ mod tests {
             Msg::GetText { id: 3, value: 0.75 },
             Msg::Text(Some("440 Hz".into())),
             Msg::Text(None),
+            Msg::OpenEditor { parent: 0x4200007, scale: 1.5 },
+            Msg::EditorOpened(Ok((640, 480))),
+            Msg::EditorOpened(Err("no".into())),
+            Msg::Poll(vec![1, 2]),
+            Msg::Polled { values: vec![0.5, f64::NAN.max(0.0)], events: vec![ParamChange::Begin(1), ParamChange::Value(1, 0.3), ParamChange::End(1)], size: Some((10, 20)) },
+            Msg::Polled { values: vec![], events: vec![], size: None },
         ];
         for m in &all {
             a.send(m).unwrap();
@@ -406,6 +527,8 @@ mod tests {
         assert_eq!(Msg::decode(&[12, 255, 255, 255, 255]), Err(Gone::Garbled), "a parameter count far past the cap");
         assert_eq!(Msg::decode(&[12, 2, 0, 0, 0, 1, 0, 0, 0]), Err(Gone::Garbled), "parameters promised, none sent");
         assert_eq!(Msg::decode(&[13, 1, 2, 3]), Err(Gone::Garbled), "a partial id");
+        assert_eq!(Msg::decode(&[20, 255, 255, 255, 255]), Err(Gone::Garbled), "a value count far past the cap");
+        assert_eq!(Msg::decode(&[20, 0, 0, 0, 0, 1, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), Err(Gone::Garbled), "an unknown event kind");
         assert_eq!(Msg::decode(&[14, 1, 2, 3]), Err(Gone::Garbled), "a partial value");
         let (a, b) = Wire::pair().unwrap();
         // A length over the cap.

@@ -28,7 +28,7 @@ mod unix {
     use os_pluginipc::Gone;
     use os_pluginipc::audio::{Audio, Shape};
     use os_pluginipc::bell::Bell;
-    use os_pluginipc::msg::{Msg, Wire};
+    use os_pluginipc::msg::{Msg, ParamChange, Wire};
 
     fn numbers<const N: usize>(arg: &str, name: &str) -> [u32; N] {
         let v = arg.strip_prefix(name).and_then(|s| s.strip_prefix('=')).unwrap_or_else(|| usage());
@@ -68,9 +68,9 @@ mod unix {
                 std::process::exit(4);
             }
         };
-        let (kind, latency) = {
+        let (kind, latency, editor) = {
             let p = plugin.lock().unwrap();
-            (p.desc().kind, p.latency())
+            (p.desc().kind, p.latency(), p.has_editor())
         };
         let audio = match Audio::helper(shape, shm, bell) {
             Ok(a) => a,
@@ -79,7 +79,7 @@ mod unix {
                 std::process::exit(5);
             }
         };
-        if wire.send(&Msg::Loaded { inputs: shape.inputs, outputs: shape.outputs, latency }).is_err() {
+        if wire.send(&Msg::Loaded { inputs: shape.inputs, outputs: shape.outputs, latency, editor }).is_err() {
             std::process::exit(0);
         }
 
@@ -139,6 +139,33 @@ mod unix {
                 }
                 Ok(Msg::SetState(s)) => {
                     plugin.lock().unwrap().load_state(&s);
+                }
+                Ok(Msg::OpenEditor { parent, scale }) => {
+                    let r = plugin.lock().unwrap().open_editor(parent as usize as *mut std::ffi::c_void, scale);
+                    if wire.send(&Msg::EditorOpened(r)).is_err() {
+                        break;
+                    }
+                }
+                Ok(Msg::Editor { open: false }) => plugin.lock().unwrap().close_editor(),
+                Ok(Msg::Poll(ids)) => {
+                    let reply = {
+                        let mut p = plugin.lock().unwrap();
+                        p.idle();
+                        let values = p.param_values(&ids).into_iter().map(|v| v.unwrap_or(f64::NAN)).collect();
+                        let events = p
+                            .take_param_events()
+                            .into_iter()
+                            .map(|e| match e {
+                                os_host::ParamEvent::Begin(i) => ParamChange::Begin(i),
+                                os_host::ParamEvent::Value(i, v) => ParamChange::Value(i, v),
+                                os_host::ParamEvent::End(i) => ParamChange::End(i),
+                            })
+                            .collect();
+                        Msg::Polled { values, events, size: p.editor_size() }
+                    };
+                    if wire.send(&reply).is_err() {
+                        break;
+                    }
                 }
                 Ok(Msg::GetParams) => {
                     let list = {

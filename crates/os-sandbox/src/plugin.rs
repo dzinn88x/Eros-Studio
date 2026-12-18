@@ -6,8 +6,8 @@
 //! other instance. When the helper ends (a crash, a hang) the instance is stopped: an instrument plays silence, an
 //! effect passes the sound through, and [`Plugin::stopped`] says why, as for a contained crash in process.
 //!
-//! What it does not carry yet (each answers "none" as a plugin without it would): the parameter list (so no automation
-//! of its parameters, only its own state), its editor, notes it puts out, extra outputs, sidechain, transport.
+//! What it does not carry yet (each answers "none" as a plugin without it would): its plugin menus, notes it puts
+//! out, extra outputs, sidechain, transport.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -19,6 +19,7 @@ use os_engine::{HostedEffect, Instrument};
 use os_host::guard::RUNTIME_ERROR;
 use os_host::{Attention, Descriptor, Kind, ParamInfo, Plugin, SharedPlugin};
 use os_pluginipc::Gone;
+use os_pluginipc::msg::ParamChange;
 
 use crate::{Remote, Spawn};
 
@@ -56,6 +57,10 @@ pub fn create(desc: Descriptor, helper: PathBuf) -> Result<SharedPlugin, String>
         params: Vec::new(),
         index_of: HashMap::new(),
         values: RefCell::new(Vec::new()),
+        has_editor: false,
+        editor_open: false,
+        editor_size: None,
+        changes: Vec::new(),
     };
     p.start(48_000)?;
     Ok(Arc::new(std::sync::Mutex::new(p)))
@@ -80,6 +85,11 @@ pub struct RemotePlugin {
     index_of: HashMap<u32, usize>,
     /// Their values as last read (refreshed on every UI tick).
     values: RefCell<Vec<f64>>,
+    has_editor: bool,
+    editor_open: bool,
+    editor_size: Option<(u32, u32)>,
+    /// What the plugin changed by itself, for `take_param_events`.
+    changes: Vec<os_host::ParamEvent>,
 }
 
 fn param_info(p: &os_pluginipc::msg::WireParam) -> ParamInfo {
@@ -122,6 +132,10 @@ impl RemotePlugin {
         }
         let ids: Vec<u32> = self.params.iter().map(|p| p.id).collect();
         *self.values.get_mut() = r.values(&ids).unwrap_or_else(|_| vec![f64::NAN; ids.len()]);
+        self.has_editor = r.editor;
+        // An editor open at a restart is gone with the old helper.
+        self.editor_open = false;
+        self.editor_size = None;
         *self.remote.get_mut() = Some(r);
         self.rate = rate;
         Ok(())
@@ -256,10 +270,23 @@ impl Plugin for RemotePlugin {
         }
         let ids: Vec<u32> = self.params.iter().map(|p| p.id).collect();
         if let Some(r) = self.remote.get_mut().as_mut()
-            && let Ok(v) = r.values(&ids)
+            && let Ok((values, events, size)) = r.poll(&ids)
         {
-            *self.values.get_mut() = v;
+            *self.values.get_mut() = values;
+            self.editor_size = size;
+            for e in events {
+                let e = match e {
+                    ParamChange::Begin(i) => os_host::ParamEvent::Begin(i),
+                    ParamChange::Value(i, v) => os_host::ParamEvent::Value(i, v),
+                    ParamChange::End(i) => os_host::ParamEvent::End(i),
+                };
+                self.changes.push(e);
+            }
         }
+    }
+
+    fn take_param_events(&mut self) -> Vec<os_host::ParamEvent> {
+        std::mem::take(&mut self.changes)
     }
 
     fn param_count(&self) -> usize {
@@ -297,18 +324,39 @@ impl Plugin for RemotePlugin {
     }
 
     fn has_editor(&self) -> bool {
-        false
+        self.has_editor
     }
     fn editor_open(&self) -> bool {
-        false
+        self.editor_open
     }
-    fn open_editor(&mut self, _parent: *mut c_void, _scale: f32) -> Result<(u32, u32), String> {
-        Err("this plugin runs in a helper process, which has no editor yet".into())
+    /// `parent` is an X11 window id (what the host's plugin window gives): the plugin builds its window in the helper
+    /// as that window's child.
+    fn open_editor(&mut self, parent: *mut c_void, scale: f32) -> Result<(u32, u32), String> {
+        if !self.alive() {
+            return Err(format!("{} stopped", self.desc.name));
+        }
+        if !self.has_editor {
+            return Err(format!("{} has no editor", self.desc.name));
+        }
+        let size = self.remote.get_mut().as_mut().ok_or("not running")?.open_editor(parent as usize as u64, scale)?;
+        self.editor_open = true;
+        self.editor_size = Some(size);
+        Ok(size)
     }
     fn editor_size(&self) -> Option<(u32, u32)> {
-        None
+        if self.editor_open { self.editor_size } else { None }
     }
-    fn close_editor(&mut self) {}
+    fn close_editor(&mut self) {
+        if self.editor_open {
+            self.editor_open = false;
+            self.editor_size = None;
+            if self.stopped.is_none()
+                && let Some(r) = self.remote.get_mut().as_mut()
+            {
+                r.close_editor();
+            }
+        }
+    }
 
     fn save_state(&self) -> Option<Vec<u8>> {
         if self.stopped.is_none()

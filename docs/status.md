@@ -806,6 +806,13 @@ VST2 loading, and nothing is wired into `os_host::Guarded`, so `guard_unix.c` is
   differs), so the list exists before the engine activates it, and a plugin that fails to load is refused at creation like
   in process. Tested against the same plugin loaded in process: same parameter count and identical `ParamInfo` for every
   one, a set value read back, the same text, an unknown id refused (`cargo test -p os-sandbox`, 7 tests; os-pluginipc 9).
-- Not done, so it stays opt-in: the editor (needs X11
-  embedding), parameter changes the plugin makes itself (needs the editor), controllers / pitch bend / transport / sidechain / extra outputs / notes out, VST3 and VST2, restart after a
+- Step 5: the editor. `OpenEditor{parent,scale}` / close / `Poll` (values, changes the plugin made itself, editor size,
+  one round trip per UI tick through `idle`). The parent is the host window's X11 id (`area()`; the app runs on X11 /
+  XWayland, so this holds under sway too), which means the same in both processes: the plugin builds its window in the
+  helper as a child of ours. `RemotePlugin` has `has_editor`, `open_editor`, `editor_size`, `close_editor`,
+  `take_param_events`. Tested under `xvfb-run`: the Eros Sampler's editor opened through the helper creates a child window
+  in a window of the test process, reports its size, closes (the child is gone) and opens again; 8 tests in os-sandbox,
+  9 in os-pluginipc. Not tested: by eye in the real app, a third-party plugin's editor, resizing by the plugin, keyboard
+  focus into an editor in another process, an editor open while the helper crashes (the window would stay blank).
+- Not done, so it stays opt-in: controllers / pitch bend / transport / sidechain / extra outputs / notes out, VST3 and VST2, restart after a
   crash from the UI, packaging the helper next to the app. `guard_unix.c` is still what protects the default path.

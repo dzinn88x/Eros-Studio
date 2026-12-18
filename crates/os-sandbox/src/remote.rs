@@ -13,12 +13,14 @@ use std::time::Duration;
 
 use os_pluginipc::Gone;
 use os_pluginipc::audio::{Audio, Event, MAX_EVENTS, Shape};
-use os_pluginipc::msg::{Msg, Wire, WireParam};
+use os_pluginipc::msg::{Msg, ParamChange, Wire, WireParam};
 
 /// How long the helper may take to load a plugin.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(20);
 /// How long the helper may take to hand over the plugin's state (the UI waits for it).
 const STATE_TIMEOUT: Duration = Duration::from_secs(3);
+/// How long a plugin may take to build its editor (the UI waits, as it does for an editor in process).
+const EDITOR_TIMEOUT: Duration = Duration::from_secs(15);
 /// How long one block may take before the helper counts as hung. Generous: a stalled helper must not stall the DAW for
 /// ever, but a slow offline render is not a hang.
 const BLOCK_TIMEOUT: Duration = Duration::from_secs(5);
@@ -43,6 +45,8 @@ pub struct Remote {
     pub inputs: u32,
     pub outputs: u32,
     pub latency: u32,
+    /// The plugin has an editor.
+    pub editor: bool,
     dead: Option<Gone>,
     /// MIDI for the next block.
     events: Vec<Event>,
@@ -70,11 +74,12 @@ impl Remote {
         }
         let child = cmd.spawn().map_err(|e| format!("cannot start the plugin helper: {e}"))?;
         drop((shm_fd, bell, theirs));
-        let mut r = Remote { child, wire: mine, audio, inputs: 2, outputs: 2, latency: 0, dead: None, events: Vec::new() };
+        let mut r = Remote { child, wire: mine, audio, inputs: 2, outputs: 2, latency: 0, editor: false, dead: None, events: Vec::new() };
         let load = Msg::Load { path: s.path.to_string_lossy().into_owned(), class: s.id.to_owned(), rate: s.rate };
         r.wire.send(&load).map_err(|e| format!("the plugin helper ended at start: {e:?}"))?;
         match r.wire.recv(Some(LOAD_TIMEOUT)) {
-            Ok(Msg::Loaded { inputs, outputs, latency }) => {
+            Ok(Msg::Loaded { inputs, outputs, latency, editor }) => {
+                r.editor = editor;
                 r.inputs = inputs;
                 r.outputs = outputs;
                 r.latency = latency;
@@ -169,6 +174,30 @@ impl Remote {
     pub fn text(&mut self, id: u32, value: f64) -> Result<Option<String>, Gone> {
         match self.ask(&Msg::GetText { id, value })? {
             Msg::Text(t) => Ok(t),
+            _ => self.mark(Err(Gone::Garbled)),
+        }
+    }
+
+    /// Opens the plugin's editor inside the host window `parent` (an X11 window id). Its size in pixels.
+    pub fn open_editor(&mut self, parent: u64, scale: f32) -> Result<(u32, u32), String> {
+        let sent = self.wire.send(&Msg::OpenEditor { parent, scale });
+        let r = sent.and_then(|()| self.wire.recv(Some(EDITOR_TIMEOUT)));
+        match self.mark(r) {
+            Ok(Msg::EditorOpened(r)) => r,
+            Ok(_) => Err("the plugin helper answered wrongly".into()),
+            Err(g) => Err(format!("the plugin helper stopped while opening the editor ({g:?})")),
+        }
+    }
+
+    pub fn close_editor(&mut self) {
+        let r = self.wire.send(&Msg::Editor { open: false });
+        let _ = self.mark(r);
+    }
+
+    /// One UI tick with the helper: the values of `ids`, what the plugin changed by itself, the editor's size.
+    pub fn poll(&mut self, ids: &[u32]) -> Result<(Vec<f64>, Vec<ParamChange>, Option<(u32, u32)>), Gone> {
+        match self.ask(&Msg::Poll(ids.to_vec()))? {
+            Msg::Polled { values, events, size } if values.len() == ids.len() => Ok((values, events, size)),
             _ => self.mark(Err(Gone::Garbled)),
         }
     }

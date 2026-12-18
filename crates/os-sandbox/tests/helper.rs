@@ -133,8 +133,7 @@ mod as_a_plugin {
         assert!(!state.is_empty());
         assert!(p.load_state(&state));
         assert_eq!(p.save_state().unwrap(), state);
-        assert!(!p.has_editor(), "no editor yet: said plainly");
-        assert!(p.open_editor(std::ptr::null_mut(), 1.0).is_err());
+        assert!(p.has_editor(), "the helper says the plugin has an editor");
     }
 
     #[test]
@@ -199,5 +198,45 @@ mod as_a_plugin {
         assert_eq!(remote.param_text(info.id, 0.75), local.param_text(info.id, 0.75), "the plugin's own text for it");
         assert!(!remote.set_param(0xDEAD_BEEF, 0.5), "an unknown id is refused");
         assert_eq!(remote.param_value(0xDEAD_BEEF), None);
+    }
+
+    /// The editor of a plugin in the helper process opens inside a window of this process (needs a display: run under
+    /// `xvfb-run`; skipped without one).
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn its_editor_opens_inside_the_daws_window_and_closes() {
+        use x11rb::connection::Connection;
+        use x11rb::protocol::xproto::{ConnectionExt, CreateWindowAux, WindowClass};
+        let _one = super::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(shared) = remote_sampler() else { return };
+        let Ok((conn, screen)) = x11rb::connect(None) else {
+            eprintln!("no X display; skipped");
+            return;
+        };
+        let root = conn.setup().roots[screen].root;
+        let win = conn.generate_id().unwrap();
+        conn.create_window(0, win, root, 0, 0, 900, 700, 0, WindowClass::INPUT_OUTPUT, 0, &CreateWindowAux::new()).unwrap();
+        conn.map_window(win).unwrap();
+        conn.flush().unwrap();
+        let mut p = shared.lock().unwrap();
+        assert!(p.has_editor());
+        assert!(!p.editor_open() && p.editor_size().is_none());
+        let size = p.open_editor(win as usize as *mut std::ffi::c_void, 1.0).expect("the editor opens in the helper");
+        assert!(size.0 > 100 && size.1 > 100, "{size:?}");
+        assert!(p.editor_open());
+        std::thread::sleep(std::time::Duration::from_millis(800));
+        let tree = conn.query_tree(win).unwrap().reply().unwrap();
+        assert!(!tree.children.is_empty(), "the plugin, in another process, made a window inside ours");
+        // A tick with the helper brings the size back.
+        p.idle();
+        assert_eq!(p.editor_size(), Some(size));
+        p.close_editor();
+        assert!(!p.editor_open() && p.editor_size().is_none());
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let tree = conn.query_tree(win).unwrap().reply().unwrap();
+        assert!(tree.children.is_empty(), "closing removed it");
+        // It can be opened again.
+        assert!(p.open_editor(win as usize as *mut std::ffi::c_void, 1.0).is_ok());
+        p.close_editor();
     }
 }
