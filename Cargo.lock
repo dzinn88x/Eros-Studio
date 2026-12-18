@@ -2804,6 +2804,7 @@ dependencies = [
  "os-model",
  "os-native",
  "os-paths",
+ "os-sandbox",
  "os-vst2",
  "os-vst3",
  "pulseaudio",

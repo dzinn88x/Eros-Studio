@@ -21,7 +21,7 @@ fn main() {
 mod unix {
     use std::os::fd::{FromRawFd, OwnedFd};
     use std::path::Path;
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
     use std::time::Duration;
 
     use os_host::Kind;
@@ -83,20 +83,22 @@ mod unix {
             std::process::exit(0);
         }
 
-        let events: Arc<Mutex<Vec<(u32, [u8; 3])>>> = Arc::new(Mutex::new(Vec::new()));
         {
-            let (plugin, events) = (plugin.clone(), events.clone());
+            let plugin = plugin.clone();
             std::thread::spawn(move || {
                 loop {
-                    let r = audio.serve(|ins, outs| {
+                    let r = audio.serve(|ins, events, outs| {
                         let mut p = plugin.lock().unwrap();
                         let (l, r) = outs.split_at_mut(1);
                         let (l, r) = (&mut *l[0], &mut *r[0]);
                         match kind {
                             Kind::Instrument => {
-                                for (frame, d) in events.lock().unwrap().drain(..) {
+                                for e in events {
+                                    let (frame, d) = (e.frame, e.data);
                                     let key = d[1] & 0x7F;
                                     match d[0] & 0xF0 {
+                                        // All notes off: the plugin's own reset.
+                                        0xB0 if d[1] == 123 => os_engine::Instrument::reset(&mut *p),
                                         0x90 if d[2] > 0 => os_engine::Instrument::note_on(&mut *p, frame, key, f32::from(d[2]) / 127.0),
                                         0x90 | 0x80 => os_engine::Instrument::note_off(&mut *p, frame, key),
                                         // Other MIDI (controllers, bend) is not carried yet.
@@ -106,6 +108,9 @@ mod unix {
                                 os_engine::Instrument::process(&mut *p, rate, l, r);
                             }
                             _ => {
+                                if events.iter().any(|e| e.data[0] & 0xF0 == 0xB0 && e.data[1] == 123) {
+                                    os_engine::HostedEffect::reset_fx(&mut *p);
+                                }
                                 l.copy_from_slice(&ins[0][..l.len()]);
                                 r.copy_from_slice(&ins[1.min(ins.len() - 1)][..r.len()]);
                                 os_engine::HostedEffect::process_fx(&mut *p, rate, l, r);
@@ -126,7 +131,6 @@ mod unix {
                 Ok(Msg::SetParam { id, value }) => {
                     plugin.lock().unwrap().set_param(id, value);
                 }
-                Ok(Msg::Midi { frame, data }) => events.lock().unwrap().push((frame, data)),
                 Ok(Msg::GetState) => {
                     let state = plugin.lock().unwrap().save_state().unwrap_or_default();
                     if wire.send(&Msg::State(state)).is_err() {

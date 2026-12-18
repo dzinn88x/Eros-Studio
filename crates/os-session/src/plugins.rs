@@ -464,6 +464,15 @@ impl Library for LazyLibrary {
     }
 
     fn create(self: Arc<Self>, id: &str) -> Result<SharedPlugin, String> {
+        // With the sandbox on (`EROS_SANDBOX=1`), a CLAP plugin runs in a helper process and is never loaded here, so
+        // a crash in it, in its start included, cannot end the app (docs/crash-guard-design.md).
+        #[cfg(unix)]
+        if os_sandbox::plugin::enabled()
+            && let (Some(d), Some(helper)) = (self.plugins.iter().find(|d| d.id == id), os_sandbox::plugin::helper_path())
+            && os_sandbox::plugin::runs_here(d)
+        {
+            return Ok(os_sandbox::plugin::create(d.clone(), helper));
+        }
         let real = self.real.get_or_init(|| load_file(&self.path, self.format)).clone()?;
         if !real.plugins().iter().any(|d| d.id == id) {
             return Err(format!("{} no longer offers this plugin: scan for plugins again", self.path.display()));

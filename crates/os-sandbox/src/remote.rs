@@ -12,11 +12,13 @@ use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use os_pluginipc::Gone;
-use os_pluginipc::audio::{Audio, Shape};
+use os_pluginipc::audio::{Audio, Event, MAX_EVENTS, Shape};
 use os_pluginipc::msg::{Msg, Wire};
 
 /// How long the helper may take to load a plugin.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(20);
+/// How long the helper may take to hand over the plugin's state (the UI waits for it).
+const STATE_TIMEOUT: Duration = Duration::from_secs(3);
 /// How long one block may take before the helper counts as hung. Generous: a stalled helper must not stall the DAW for
 /// ever, but a slow offline render is not a hang.
 const BLOCK_TIMEOUT: Duration = Duration::from_secs(5);
@@ -42,6 +44,8 @@ pub struct Remote {
     pub outputs: u32,
     pub latency: u32,
     dead: Option<Gone>,
+    /// MIDI for the next block.
+    events: Vec<Event>,
 }
 
 impl Remote {
@@ -66,7 +70,7 @@ impl Remote {
         }
         let child = cmd.spawn().map_err(|e| format!("cannot start the plugin helper: {e}"))?;
         drop((shm_fd, bell, theirs));
-        let mut r = Remote { child, wire: mine, audio, inputs: 2, outputs: 2, latency: 0, dead: None };
+        let mut r = Remote { child, wire: mine, audio, inputs: 2, outputs: 2, latency: 0, dead: None, events: Vec::new() };
         let load = Msg::Load { path: s.path.to_string_lossy().into_owned(), class: s.id.to_owned(), rate: s.rate };
         r.wire.send(&load).map_err(|e| format!("the plugin helper ended at start: {e:?}"))?;
         match r.wire.recv(Some(LOAD_TIMEOUT)) {
@@ -115,7 +119,8 @@ impl Remote {
             outputs.iter_mut().for_each(|o| o.fill(0.0));
             return Err(g);
         }
-        let r = self.audio.process(inputs, outputs, BLOCK_TIMEOUT);
+        let r = self.audio.process(inputs, &self.events, outputs, BLOCK_TIMEOUT);
+        self.events.clear();
         self.mark(r)
     }
 
@@ -124,14 +129,15 @@ impl Remote {
         self.mark(r)
     }
 
-    /// A MIDI event for the next block (`frame` frames in).
-    pub fn midi(&mut self, frame: u32, data: [u8; 3]) -> Result<(), Gone> {
-        let r = self.wire.send(&Msg::Midi { frame, data });
-        self.mark(r)
+    /// A MIDI event for the next block (`frame` frames in). It travels with that block, so it lands at its frame.
+    pub fn midi(&mut self, frame: u32, data: [u8; 3]) {
+        if self.events.len() < MAX_EVENTS {
+            self.events.push(Event { frame, data });
+        }
     }
 
     pub fn save_state(&mut self) -> Result<Vec<u8>, Gone> {
-        let r = self.wire.send(&Msg::GetState).and_then(|()| match self.wire.recv(Some(LOAD_TIMEOUT))? {
+        let r = self.wire.send(&Msg::GetState).and_then(|()| match self.wire.recv(Some(STATE_TIMEOUT))? {
             Msg::State(s) => Ok(s),
             _ => Err(Gone::Garbled),
         });

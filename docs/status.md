@@ -787,3 +787,19 @@ trip; the helper killed with SIGABRT (DAW gets `Gone::Peer`, silence, signal see
 own handler, so a real fault is covered by the forked test in os-pluginipc instead. Not done yet: the helper handles
 only note on/off MIDI (no controllers, bend, transport, sidechain, extra outputs), no editor (needs embedding), VST3 and
 VST2 loading, and nothing is wired into `os_host::Guarded`, so `guard_unix.c` is still what protects the app today.
+
+## Crash containment without C: step 3 (the helper as a host Plugin, opt-in)
+- MIDI now travels inside the audio block (`os_pluginipc::audio::Event`, up to 256 per block), so a note lands at its
+  frame; the wire's `Midi` message is no longer used.
+- `os_sandbox::plugin::RemotePlugin` implements `os_host::Plugin` (+ `Instrument`, `HostedEffect`): notes, blocks
+  (split at 4096 frames), state (last known state kept; a helper restarts with it on a rate change), latency, `stopped()`
+  and `attention()` when the helper dies (instrument = silence, effect = pass-through, like a contained crash).
+- Wired in `os_session::plugins::LazyLibrary::create`: with `EROS_SANDBOX=1` a CLAP instrument/effect runs in
+  `eros-plugin-host` (found by `EROS_PLUGIN_HOST` or next to the program) and is never loaded in the app. Off by default.
+- Tested (`cargo test -p os-sandbox`, 6 tests, plus os-pluginipc 9): through the engine traits with the real Eros
+  Sampler (note, 10 000-frame call, state round trip), helper SIGKILLed (silence, `stopped()`, attention raised, effect
+  passes through, last state kept, no restart), SIGABRT, SIGSTOP hang (timeout, killed), bad file refused. `cargo clippy
+  --workspace --all-targets` clean; os-session tests pass.
+- Not done, so it stays opt-in: the parameter list (no automation of the plugin's parameters), the editor (needs X11
+  embedding), controllers / pitch bend / transport / sidechain / extra outputs / notes out, VST3 and VST2, restart after a
+  crash from the UI, packaging the helper next to the app. `guard_unix.c` is still what protects the default path.

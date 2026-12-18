@@ -10,3 +10,5 @@
 mod remote;
 #[cfg(unix)]
 pub use remote::{Remote, Spawn};
+#[cfg(unix)]
+pub mod plugin;
