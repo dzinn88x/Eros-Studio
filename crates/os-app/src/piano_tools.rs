@@ -69,6 +69,13 @@ pub enum NCmd {
     /// ▸ View > Show chord name for selection (spec: ui/piano-chord-stamp.md §4).
     ChordName,
     StampOnlyOne,
+    /// ▸ Select (Ctrl+A also makes the whole pattern the time selection), Deselect, Invert selection, Select muted.
+    SelectAll,
+    Deselect,
+    InvertSelection,
+    SelectMuted,
+    /// ▸ Edit > Delete: the selection, or every note of the channel with none selected (the Delete key).
+    DeleteNotes,
 }
 
 fn item(label: &'static str, c: NCmd) -> PItem {
@@ -110,6 +117,56 @@ pub fn tools_menu(s: &State, x: f32, y: f32) -> Popup {
         PItem { children: scale_items(s), ..item("Scale highlighting", ScaleMenu) },
         item("Show chord name for selection", ChordName).mark(Mark::Check(s.piano.chord_name)),
         item("Add time marker", AddMarker).key("Alt+T"),
+    ];
+    Popup { x, y, items, sub: None, scroll: [0; 2] }
+}
+
+/// The ▸ button's menu (spec: ui/piano-roll.md §11; FL's Piano roll menu): the entries this program has, grouped as FL
+/// groups them.
+pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
+    // The Tools entries are the toolbar menu's, from Quick quantize up to the View heading.
+    let all = tools_menu(s, 0.0, 0.0).items;
+    let first = all.iter().position(|i| i.label == "Quick quantize").unwrap_or(0);
+    let last = all.iter().position(|i| i.label == "View").unwrap_or(all.len());
+    let mut tools: Vec<PItem> = all[first..last].to_vec();
+    // Glue sits under Edit in the toolbar menu; FL's Piano roll menu lists it with the tools.
+    tools.insert(tools.len().min(4), item("Glue", NCmd::Glue).key("Ctrl+G"));
+    let items = vec![
+        PItem::sub("File", vec![PItem::new("Import MIDI file...", Cmd::MidiImport(true)), PItem::new("Export as MIDI file...", Cmd::MidiExport(true))]),
+        PItem::sub(
+            "Edit",
+            vec![
+                item("Duplicate", NCmd::Duplicate).key("Ctrl+B"),
+                item("Delete", NCmd::DeleteNotes).key("Del"),
+                item("Discard lengths", NCmd::DiscardLengths).key("Shift+D"),
+                item("Mute", NCmd::Mute(true)).key("Alt+M"),
+                item("Unmute", NCmd::Mute(false)).key("Alt+Shift+M"),
+            ],
+        ),
+        PItem::sub("Tools", tools),
+        PItem::sub("Snap", crate::piano_snap::snap_menu(s, 0.0, 0.0).items),
+        PItem::sub(
+            "Select",
+            vec![
+                item("Deselect", NCmd::Deselect).key("Esc"),
+                item("Select all", NCmd::SelectAll).key("Ctrl+A"),
+                item("Invert selection", NCmd::InvertSelection),
+                item("Select muted", NCmd::SelectMuted),
+            ],
+        ),
+        PItem::sub("Group", vec![item("Group", NCmd::Group).key("Shift+G"), item("Ungroup", NCmd::Ungroup).key("Alt+G")]),
+        PItem::sub(
+            "View",
+            vec![
+                item("Ghost channels", NCmd::Ghosts).key("Alt+V").mark(Mark::Check(s.piano.ghosts)),
+                item("Note grid highlights", NCmd::Highlights).key("Alt+B").mark(Mark::Check(s.piano.highlights)),
+                PItem { children: scale_items(s), ..item("Scale highlighting", NCmd::ScaleMenu) },
+                item("Show chord name for selection", NCmd::ChordName).mark(Mark::Check(s.piano.chord_name)),
+            ],
+        ),
+        PItem::sub("Time markers", vec![item("Add one", NCmd::AddMarker).key("Alt+T")]),
+        PItem::sep(),
+        item("Auto locate channel", NCmd::AutoLocate).mark(Mark::Check(s.piano.auto_locate)),
     ];
     Popup { x, y, items, sub: None, scroll: [0; 2] }
 }
@@ -473,6 +530,40 @@ pub fn run(app: &mut App, cmd: NCmd) -> Option<String> {
         NCmd::Mute(on) => {
             let f = |ns: Vec<Note>| ns.into_iter().map(|mut n| { n.set_muted(on); n }).collect();
             done(apply(s, |_, ns| f(ns)), if on { "muted" } else { "unmuted" })
+        }
+        NCmd::SelectAll => {
+            let ch = piano::channel(s)?;
+            let all = piano::notes(&s.session).iter().enumerate().filter(|(_, n)| n.channel == ch).map(|(i, _)| i).collect();
+            s.piano.select(s.pattern(), ch, all);
+            s.piano.range = Some((0, piano::pattern_end(&s.session)));
+            "Piano roll: selected all".into()
+        }
+        NCmd::Deselect => {
+            s.piano.clear_selection();
+            "Piano roll: deselected".into()
+        }
+        NCmd::InvertSelection => {
+            let ch = piano::channel(s)?;
+            let sel = s.piano.selection(s.pattern(), Some(ch));
+            let inv = piano::notes(&s.session).iter().enumerate().filter(|(i, n)| n.channel == ch && !sel.contains(i)).map(|(i, _)| i).collect();
+            s.piano.select(s.pattern(), ch, inv);
+            "Piano roll: inverted the selection".into()
+        }
+        NCmd::SelectMuted => {
+            let ch = piano::channel(s)?;
+            let muted: Vec<usize> = piano::notes(&s.session).iter().enumerate().filter(|(_, n)| n.channel == ch && n.muted()).map(|(i, _)| i).collect();
+            let none = muted.is_empty();
+            s.piano.select(s.pattern(), ch, muted);
+            if none { "Piano roll: no muted notes".into() } else { "Piano roll: selected the muted notes".into() }
+        }
+        NCmd::DeleteNotes => {
+            let idx = piano::targets(s);
+            if idx.is_empty() {
+                return None;
+            }
+            piano::snapshot_as(&mut s.session, "Piano roll delete note");
+            piano::delete(s, idx);
+            "Piano roll: deleted notes".into()
         }
         NCmd::Glue => done(apply(s, |_, ns| glue(ns)), "glued"),
         NCmd::DiscardLengths => done(apply(s, |_, ns| ns.into_iter().map(|n| Note { length: unit.unwrap_or(0), ..n }).collect()), "discarded lengths"),

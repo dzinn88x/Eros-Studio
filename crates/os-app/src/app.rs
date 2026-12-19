@@ -297,6 +297,8 @@ pub enum Action {
     PianoLaneMenu,
     /// Toolbar "Piano roll tools" button: the Tools menu (spec: ui/piano-roll.md §11).
     PianoToolsMenu,
+    /// Toolbar ▸ button: the Piano roll menu (File, Edit, Tools, Snap, Select, Group, View).
+    PianoOptionsMenu,
     /// The colour tab's Slide (`true`) or Portamento toggle: the type of new notes (spec: ui/piano-note-properties.md §5).
     PianoNewType(bool),
     /// Toolbar Snap to scale: left click toggles "Snap PR notes to scale", right click its menu (spec: ui/piano-scale-snap.md §1).
@@ -9276,6 +9278,10 @@ impl App {
                     Some(crate::piano_tools::stamp_menu(&self.state, b.cx() - 11.0, b.cy() + 11.0));
                 self.invalidate();
             }
+            Action::PianoOptionsMenu => {
+                let b = self.hits.iter().rev().find(|h| h.action == Action::PianoOptionsMenu).map_or(Rect::new(self.mouse.0, self.mouse.1, 0.0, 0.0), |h| h.rect);
+                s.playlist.popup = Some(crate::piano_tools::options_menu(s, b.x - 6.0, b.bottom() + 2.0));
+            }
             Action::PianoToolsMenu => {
                 let (x, y) = self.mouse;
                 s.playlist.popup = Some(crate::piano_tools::tools_menu(s, x - 6.0, y + 10.0));
@@ -17820,6 +17826,56 @@ mod tests {
         crate::playlist::arr_mut(&mut app.state.session).clips.push(os_model::Clip::new(0, 384, 0, os_model::ClipSource::Pattern(1)));
         crate::playlist::run(&mut app, crate::playlist::Cmd::ClipEditSource(0));
         assert_eq!(app.state.selected_channel, 1, "the pattern's first channel with notes");
+    }
+
+    /// The ▸ button opens the Piano roll menu: File, Edit, Tools, Snap, Select, Group, View. Its Select and Delete entries act
+    /// on the channel's notes.
+    #[test]
+    fn piano_roll_menu_selects_and_deletes() {
+        use crate::piano_tools::NCmd;
+        let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        app.state.z = vec![Win::PianoRoll];
+        app.state.selected_channel = 0;
+        app.state.piano.scroll_x = 0.0;
+        frame(&mut app, &mut c, None);
+        let ch = piano::channel(&app.state).expect("a channel");
+        let g = app.piano_geom().unwrap();
+        app.state.piano.tool = Tool::Draw;
+        for t in [0.0, 96.0, 192.0, 288.0] {
+            app.mouse_move(g.x_of(t) + 2.0, g.y_of(60) + 8.0);
+            app.mouse_down();
+            app.mouse_up();
+            frame(&mut app, &mut c, None);
+        }
+        let count = |app: &App| piano::notes(&app.state.session).iter().filter(|n| n.channel == ch).count();
+        let sel = |app: &App| app.state.piano.selection(app.state.pattern(), Some(ch)).len();
+        assert_eq!(count(&app), 4);
+        // The button opens the menu.
+        let r = hit_rect(&app, &Action::PianoOptionsMenu);
+        app.mouse_move(r.cx(), r.cy());
+        app.mouse_down();
+        app.mouse_up();
+        let pop = app.state.playlist.popup.take().expect("the Piano roll menu");
+        let labels: Vec<&str> = pop.items.iter().map(|i| i.label.as_ref()).collect();
+        for want in ["File", "Edit", "Tools", "Snap", "Select", "Group", "View"] {
+            assert!(labels.contains(&want), "{want} in {labels:?}");
+        }
+        let tools = pop.items.iter().find(|i| i.label == "Tools").unwrap();
+        assert!(tools.children.iter().any(|i| i.cmd == crate::playlist::Cmd::Piano(NCmd::Glue)), "the Tools entries");
+        // Select all, invert, mute some, select the muted, delete.
+        crate::piano_tools::run(&mut app, NCmd::SelectAll);
+        assert_eq!(sel(&app), 4);
+        crate::piano_tools::run(&mut app, NCmd::InvertSelection);
+        assert_eq!(sel(&app), 0);
+        crate::piano_tools::run(&mut app, NCmd::Deselect);
+        piano::pattern_mut(&mut app.state.session).notes[1].set_muted(true);
+        crate::piano_tools::run(&mut app, NCmd::SelectMuted);
+        assert_eq!(app.state.piano.selection(app.state.pattern(), Some(ch)), [1]);
+        crate::piano_tools::run(&mut app, NCmd::InvertSelection);
+        assert_eq!(sel(&app), 3);
+        crate::piano_tools::run(&mut app, NCmd::DeleteNotes);
+        assert_eq!(count(&app), 1, "only the muted note is left");
     }
 
     /// Paint drum (N, the manual's "Adds multiple notes as you drag"): notes as long as the snap along the row, half of
