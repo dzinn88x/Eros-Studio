@@ -7,7 +7,7 @@
 //! Every call Lemon Studio makes into a plugin's code goes through [`call`], under a crash guard: an access violation
 //! or another fault inside the plugin comes back as `Err(code)` instead of ending the process. On Windows MSVC builds
 //! the guard is structured exception handling (`guard.c`), which also catches exceptions the plugin raises and does not
-//! handle itself. On macOS and Linux it is a signal guard (`guard_unix.c`): SIGSEGV, SIGBUS, SIGILL or SIGFPE raised
+//! handle itself. On macOS and Linux it is a signal guard (`guard_unix.rs`, pure Rust): SIGSEGV, SIGBUS, SIGILL or SIGFPE raised
 //! by the code inside the call jumps back to the call's start, and the crash is reported under the Windows code of the
 //! same fault ([`describe`]). The plugin's [`Module`] is then marked crashed: every instance of it stops
 //! ([`crate::Guarded`]) and, on Windows, its windows no longer reach its code ([`watch_windows`]). A build without a C
@@ -78,7 +78,7 @@ thread_local! {
     static LAST_MESSAGE: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
-/// What a contained exception was (the layout `guard.c` and `guard_unix.c` fill).
+/// What a contained exception was (the layout `guard.c` and `guard_unix.rs` fill).
 #[cfg(plugin_guard)]
 #[repr(C)]
 struct Fault {
@@ -184,10 +184,9 @@ unsafe extern "C-unwind" {
 }
 
 #[cfg(all(plugin_guard, unix))]
-unsafe extern "C" {
-    /// `guard_unix.c`: calls `f(ctx)`; 0 and the crash in `fault` when a fault signal inside ended it. Nothing may
-    /// unwind into it.
-    fn os_host_guarded_call(f: extern "C" fn(*mut c_void), ctx: *mut c_void, fault: *mut Fault) -> i32;
+unsafe fn os_host_guarded_call(f: extern "C" fn(*mut c_void), ctx: *mut c_void, fault: *mut Fault) -> i32 {
+    // SAFETY: `fault` is the caller's live `Fault`; the other contract is `guarded_call`'s, which `catch` keeps.
+    unsafe { crate::guard_unix::guarded_call(f, ctx, &mut (*fault).code) }
 }
 
 /// Runs the closure in `catch`'s slot. Rust code between the guard and the plugin unwinds like a panic would.
@@ -589,6 +588,67 @@ mod tests {
         let mut child = std::process::Command::new(exe);
         let out = child.args(["--exact", name, "--test-threads=1"]).env("LEMON_GUARD_CHILD", "1").output().unwrap();
         assert!(matches!(out.status.signal(), Some(libc::SIGSEGV | libc::SIGBUS)), "{out:?}");
+    }
+
+    /// Other faults come back under their Windows codes.
+    #[cfg(all(plugin_guard, unix))]
+    #[test]
+    fn illegal_instructions_and_divisions_have_their_codes() {
+        #[inline(never)]
+        extern "C-unwind" fn illegal() {
+            // SAFETY: deliberately not: the instruction is undefined and the guard catches the signal.
+            unsafe {
+                #[cfg(target_arch = "x86_64")]
+                std::arch::asm!("ud2");
+                #[cfg(target_arch = "aarch64")]
+                std::arch::asm!("udf #0");
+            }
+        }
+        assert_eq!(catch(|| illegal()), Err(0xC000_001D));
+        #[cfg(target_arch = "x86_64")]
+        {
+            #[inline(never)]
+            extern "C-unwind" fn divide(zero: u32) -> u32 {
+                let r: u32;
+                // SAFETY: deliberately not: dividing by zero raises SIGFPE and the guard catches it.
+                unsafe { std::arch::asm!("xor edx, edx", "div {0:e}", in(reg) zero, inout("eax") 7u32 => r, out("edx") _) };
+                r
+            }
+            assert_eq!(catch(|| divide(std::hint::black_box(0))), Err(0xC000_0094));
+        }
+    }
+
+    /// The registers the caller of a guarded call keeps in are as they were after a crash.
+    #[cfg(all(plugin_guard, unix))]
+    #[test]
+    fn the_caller_keeps_its_state_after_a_crash() {
+        let mut total = 0u64;
+        let keep = [1u64, 2, 3];
+        for i in 0..50u64 {
+            let r = catch(|| read_at(8 * (1 + i as usize)));
+            assert_eq!(r, Err(0xC000_0005));
+            total += keep[(i % 3) as usize] * std::hint::black_box(i);
+        }
+        assert_eq!(total, (0..50u64).map(|i| [1, 2, 3][(i % 3) as usize] * i).sum::<u64>());
+    }
+
+    /// A thread the Rust runtime did not start, with no alternate signal stack, is guarded too.
+    #[cfg(all(plugin_guard, unix))]
+    #[test]
+    fn a_thread_started_by_c_is_guarded() {
+        extern "C" fn run(_: *mut c_void) -> *mut c_void {
+            let ok = catch(|| read_at(8)) == Err(0xC000_0005) && catch(|| 3) == Ok(3);
+            usize::from(ok) as *mut c_void
+        }
+        // SAFETY: a plain pthread started and joined here.
+        let result = unsafe {
+            let mut t: libc::pthread_t = std::mem::zeroed();
+            assert_eq!(libc::pthread_create(&mut t, std::ptr::null(), run, std::ptr::null_mut()), 0);
+            let mut ret = std::ptr::null_mut();
+            assert_eq!(libc::pthread_join(t, &mut ret), 0);
+            ret as usize
+        };
+        assert_eq!(result, 1);
     }
 
     #[test]

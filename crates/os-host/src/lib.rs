@@ -21,6 +21,8 @@
 #[cfg(target_os = "macos")]
 pub mod bundle;
 pub mod guard;
+#[cfg(all(unix, any(target_arch = "x86_64", target_arch = "aarch64")))]
+mod guard_unix;
 mod guarded;
 mod meter;
 #[cfg(unix)]

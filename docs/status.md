@@ -843,6 +843,22 @@ Third-party CLAP and VST 3 instruments and effects run in `eros-plugin-host` unl
 `no`). The built-in plugins (Eros Sampler and the other linked ones) are not affected. If the helper is not next to the
 program (`cargo build -p lemonstudio` alone does not build it: use `cargo build --release` for the workspace,
 `cargo build -p lemonstudio -p os-sandbox`, or `tools/run-sandbox.sh`; or set `EROS_PLUGIN_HOST`), the plugin loads in
-the app as before and a line on stderr says so once. VST 2 and Windows keep the in-process signal guard. `guard_unix.c`
+the app as before and a line on stderr says so once. VST 2 and Windows keep the in-process signal guard. `guard_unix.rs`
 stays for those paths and as the fallback. Tested: `enabled()` for every spelling, os-session tests, clippy. Not tested
 with the app open and a third-party plugin: that is the next step on the user's side.
+
+### `guard_unix.c` rewritten in Rust (`crates/os-host/src/guard_unix.rs`)
+The C file is gone. `build.rs` no longer compiles anything on unix: `plugin_guard` is set for unix on x86-64 and AArch64
+(Linux, macOS); `cc` is only used for `guard.c` on Windows MSVC. Same behaviour as before: handler for SIGSEGV, SIGBUS,
+SIGILL, SIGFPE with `SA_ONSTACK`, only for hardware faults (`si_code > 0`; macOS below `0x10000`), anything else chained
+to the previous handler or the default action; per-thread alternate stack when the thread has none; thread-local chain
+of nested frames; same Windows-style codes. Difference in the mechanism: instead of `sigsetjmp`/`siglongjmp` (a function
+that returns twice, which Rust does not support), two small naked assembly functions (`checkpoint_call`, `recover`)
+save the callee-saved registers and the stack pointer, and the recovery returns 0 from that same call, so to Rust it is
+an ordinary call that returns once. Limits unchanged: nothing unwinds, frames between the call and the fault are
+abandoned without destructors; MXCSR/FPCR are not restored; targets other than x86-64/AArch64 unix get no containment.
+Tested on Linux x86-64 (debug and release): memory error, illegal instruction, integer division by zero, nested calls,
+crashes in a row, other Rust threads, a thread started with `pthread_create` (no Rust alternate stack), caller state
+preserved after 50 crashes, a fault outside a guarded call still kills the process by signal, `after_crash`; os-sandbox
+tests; workspace clippy clean. Not tested: macOS, AArch64 (assembly written, never run), a stack overflow inside a
+guarded call.
