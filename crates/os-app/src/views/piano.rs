@@ -449,7 +449,7 @@ fn toolbar(ui: &mut Ui, s: &State, r: Rect, shift: f32) {
         (327.0, Icon::Undo, "Undo (Ctrl+Z)", Some(Action::PianoUndo)),
         (360.0, Icon::Pencil, "Draw (P)", Some(Action::PianoTool(Tool::Draw))),
         (380.0, Icon::Brush, "Paint (B): drag to paint notes along the row", Some(Action::PianoTool(Tool::Paint))),
-        (402.0, Icon::Plus, "Paint and add", None),
+        (402.0, Icon::Plus, "Paint drum (N): drag to paint notes as long as the snap, click a note to mute or unmute it, Alt paints at half the snap", Some(Action::PianoTool(Tool::PaintDrum))),
         (422.0, Icon::Delete, "Delete (D): click or swipe to delete notes", Some(Action::PianoTool(Tool::Delete))),
         (442.0, Icon::Mute, "Mute (T): click or swipe to mute / unmute notes", Some(Action::PianoTool(Tool::Mute))),
         (463.0, Icon::Slice, "Slice (C): drag a line to cut notes", Some(Action::PianoTool(Tool::Slice))),

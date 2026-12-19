@@ -8580,7 +8580,7 @@ impl App {
         let tool = self.state.piano.tool;
         // Ctrl in the Draw and Paint tools selects without switching tools (issue #315): a Ctrl+drag draws the Select
         // tool's marquee, and a Ctrl+click on a note selects that note only (spec: ui/piano-keys.md "Selecting").
-        if self.ctrl && matches!(tool, Tool::Draw | Tool::Paint) && matches!(a, Action::PianoGrid | Action::PianoNote(_)) {
+        if self.ctrl && matches!(tool, Tool::Draw | Tool::Paint | Tool::PaintDrum) && matches!(a, Action::PianoGrid | Action::PianoNote(_)) {
             let s = &mut self.state;
             let base = if let Action::PianoNote(i) = *a { vec![i] } else { Vec::new() };
             s.piano.select(s.pattern(), ch, base.clone());
@@ -8611,7 +8611,26 @@ impl App {
                     self.erase_at(x, y);
                     return;
                 }
-                Tool::Mute => {
+                Tool::PaintDrum if note.is_none() => {
+                    piano::snapshot_as(&mut s.session, "Piano roll add note");
+                    s.piano.clear_selection();
+                    let key = g.key_at(y).clamp(0, crate::piano::TOP_KEY);
+                    let len = piano::drum_len(s, self.alt);
+                    let start = piano::drum_start(s, &g, g.tick_at(x), len, self.alt);
+                    let key = crate::scale_snap::drawn(s, start, key, g.key_frac(y));
+                    let i = piano::add_note(s, ch, start, key);
+                    piano::pattern_mut(&mut s.session).notes[i].length = len;
+                    let i = piano::paint_mono(s, i);
+                    let n = piano::notes(&s.session)[i];
+                    s.session.dirty = true;
+                    self.drag = Some(Drag::NotePaint { key, start, len });
+                    self.key_velocity = n.velocity;
+                    let play = self.audition();
+                    self.hold_key(Some(key), play);
+                    self.damage_piano();
+                    return;
+                }
+                Tool::Mute | Tool::PaintDrum => {
                     let Some(i) = note else { return };
                     piano::snapshot(&mut s.session);
                     let on = !piano::notes(&s.session)[i].muted();
@@ -17801,6 +17820,65 @@ mod tests {
         crate::playlist::arr_mut(&mut app.state.session).clips.push(os_model::Clip::new(0, 384, 0, os_model::ClipSource::Pattern(1)));
         crate::playlist::run(&mut app, crate::playlist::Cmd::ClipEditSource(0));
         assert_eq!(app.state.selected_channel, 1, "the pattern's first channel with notes");
+    }
+
+    /// Paint drum (N, the manual's "Adds multiple notes as you drag"): notes as long as the snap along the row, half of
+    /// it with Alt; a left click on a note mutes or unmutes it, a right click deletes it.
+    #[test]
+    fn paint_drum_paints_snap_long_notes_and_mutes_on_click() {
+        let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        app.state.z = vec![Win::PianoRoll];
+        app.state.selected_channel = 0;
+        app.state.piano.scroll_x = 0.0;
+        frame(&mut app, &mut c, None);
+        let ch = piano::channel(&app.state);
+        let mine = |app: &App| -> Vec<Note> { piano::notes(&app.state.session).iter().filter(|n| Some(n.channel) == ch).copied().collect() };
+        let g = app.piano_geom().unwrap();
+        let row = |k: i32| g.y_of(k) + 8.0;
+        assert_eq!(Tool::from_letter("n"), Some(Tool::PaintDrum));
+        app.state.piano.tool = Tool::PaintDrum;
+        let unit = crate::piano_snap::unit(&app.state).expect("the default snap has a unit");
+        // Drag across five units of row 60.
+        let drag = |app: &mut App, c: &mut Canvas, x0: f32, x1: f32, y: f32| {
+            app.mouse_move(x0, y);
+            app.mouse_down();
+            for i in 1..=20 {
+                app.mouse_move(x0 + (x1 - x0) * i as f32 / 20.0, y);
+            }
+            app.mouse_up();
+            frame(app, c, None);
+        };
+        let t0 = (unit * 4) as f32;
+        drag(&mut app, &mut c, g.x_of(t0) + 2.0, g.x_of(t0 + 4.5 * unit as f32), row(60));
+        let notes = mine(&app);
+        assert!(notes.len() >= 5, "{notes:?}");
+        assert!(notes.iter().all(|n| n.key == 60 && n.length == unit && n.position % unit == 0), "{notes:?}");
+        // With Alt, half the snap.
+        app.alt = true;
+        let t1 = (unit * 20) as f32;
+        drag(&mut app, &mut c, g.x_of(t1) + 1.0, g.x_of(t1 + 2.0 * unit as f32), row(62));
+        app.alt = false;
+        let half: Vec<Note> = mine(&app).into_iter().filter(|n| n.key == 62).collect();
+        assert!(half.len() >= 3 && half.iter().all(|n| n.length == (unit / 2).max(1)), "{half:?}");
+        // A click on a note mutes it, another unmutes it; none is added.
+        let before = mine(&app).len();
+        let at = g.x_of(t0) + 3.0;
+        for want_muted in [true, false] {
+            app.mouse_move(at, row(60));
+            app.mouse_down();
+            app.mouse_up();
+            frame(&mut app, &mut c, None);
+            let n = mine(&app).into_iter().find(|n| n.key == 60 && n.position == t0 as u32).unwrap();
+            assert_eq!(n.muted(), want_muted);
+            assert_eq!(mine(&app).len(), before);
+        }
+        // A right click deletes it.
+        app.mouse_move(at, row(60));
+        app.mouse_down_right();
+        app.mouse_up();
+        frame(&mut app, &mut c, None);
+        assert_eq!(mine(&app).len(), before - 1, "right click deletes");
     }
 
     /// Ctrl in the Draw and Paint tools (issue #315): a Ctrl+drag selects the notes in its box, adding and moving none;

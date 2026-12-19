@@ -23,6 +23,8 @@ pub enum Tool {
     #[default]
     Draw,
     Paint,
+    /// Paint drum (N): like Paint with the snap as the note length; a click on a note mutes or unmutes it.
+    PaintDrum,
     Delete,
     Mute,
     Slice,
@@ -33,12 +35,13 @@ pub enum Tool {
 
 impl Tool {
     /// The tools in the title bar's order.
-    pub const ALL: [Tool; 8] = [Tool::Draw, Tool::Paint, Tool::Delete, Tool::Mute, Tool::Slice, Tool::Select, Tool::Zoom, Tool::Playback];
+    pub const ALL: [Tool; 9] = [Tool::Draw, Tool::Paint, Tool::PaintDrum, Tool::Delete, Tool::Mute, Tool::Slice, Tool::Select, Tool::Zoom, Tool::Playback];
 
     pub fn from_letter(c: &str) -> Option<Tool> {
         Some(match c.to_ascii_lowercase().as_str() {
             "p" => Tool::Draw,
             "b" => Tool::Paint,
+            "n" => Tool::PaintDrum,
             "d" => Tool::Delete,
             "t" => Tool::Mute,
             "c" => Tool::Slice,
@@ -53,6 +56,22 @@ impl Tool {
     pub fn moves_groups(self) -> bool {
         matches!(self, Tool::Draw | Tool::Select)
     }
+}
+
+/// A Paint drum note's length: the snap's unit (half of it with Alt); with no snap, the last note's length.
+pub fn drum_len(s: &State, alt: bool) -> u32 {
+    let ppq = u32::from(s.session.project.ppq.max(4));
+    match crate::piano_snap::unit(s) {
+        Some(u) if alt => (u / 2).max(1),
+        Some(u) => u,
+        None if s.piano.last_len > 0 => s.piano.last_len,
+        None => ppq / 4,
+    }
+}
+
+/// Where a Paint drum note at `tick` starts: on the snap (Alt: on its half-unit grid, whatever the snap catches).
+pub fn drum_start(s: &State, g: &Geom, tick: f32, len: u32, alt: bool) -> u32 {
+    if alt { tick.max(0.0) as u32 / len.max(1) * len.max(1) } else { crate::piano_snap::place(s, g, tick, false) }
 }
 
 /// What a tool drag draws over the grid.

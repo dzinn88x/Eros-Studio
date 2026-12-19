@@ -65,10 +65,11 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 
 ## 🚧 Piano roll
 
-- Not yet: the ▸ options menu, Note properties, Scale and chord helpers and Paint drum (greyed on the toolbar); note
+- Not yet: the ▸ options menu (greyed on the toolbar; Note properties, the Scale and chord helpers and Paint drum exist); note
   colours (the tab is greyed); toggles for slide and portamento notes (an opt-in hold gesture makes them); Riff machine,
   Articulate and scripts; selecting by note group; a sound for the Release lane (the engine reads no release velocity)
-- All eight tools, with velocity and event lanes
+- All eight tools plus Paint drum (N, the toolbar's + icon: as long as the snap, Alt half of it; a click on a note mutes or
+  unmutes it, a right click deletes; Ctrl selects), with velocity and event lanes
 - Quantize (FL's templates and Snap grids, sensitivity, four duration modes, levels), chop (FL's patterns, tied rows, levels, groups), glue, legato, strum,
   arpeggiate, flam, claw machine (trash, stretch, time distribution), flip, scale levels, limit (key / scale, range,
   transpose), LFO (sine, triangle or square into any event lane, Start to End ramps, a channel lane's control points)
