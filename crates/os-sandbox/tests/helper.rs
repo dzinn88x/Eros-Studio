@@ -22,12 +22,21 @@ fn sampler() -> Option<PathBuf> {
 fn start() -> Option<Remote> {
     let path = sampler()?;
     let helper = PathBuf::from(env!("CARGO_BIN_EXE_eros-plugin-host"));
-    Some(Remote::spawn(Spawn { helper: &helper, path: &path, id: "", rate: 48_000, max_frames: 512 }).expect("the helper loads the sampler"))
+    let mut r = Remote::spawn(Spawn { helper: &helper, path: &path, id: "", rate: 48_000, max_frames: 512 }).expect("the helper loads the sampler");
+    r.activate(None).expect("and activates it");
+    Some(r)
 }
 
 fn block(r: &mut Remote) -> Result<(), Gone> {
     let (mut l, mut rt) = (vec![0.5f32; 256], vec![0.5f32; 256]);
-    r.process(&[&[0.0; 256], &[0.0; 256]], &mut [&mut l, &mut rt])
+    r.process(&[&[0.0; 256], &[0.0; 256]], &[], &mut [&mut l, &mut rt])
+}
+
+fn note(on: bool, key: u8) -> Vec<u8> {
+    let mut b = Vec::new();
+    let ev = if on { os_sandbox::events::Ev::NoteOn { key, velocity: 0.8 } } else { os_sandbox::events::Ev::NoteOff { key } };
+    os_sandbox::events::encode(&mut b, 0, &ev);
+    b
 }
 
 #[test]
@@ -35,11 +44,12 @@ fn a_plugin_runs_in_the_helper_and_keeps_its_state() {
     let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let Some(mut r) = start() else { return };
     assert_eq!((r.inputs, r.outputs), (2, 2));
-    r.midi(0, [0x90, 60, 100]);
+    let (mut l, mut rt) = (vec![0.0f32; 256], vec![0.0f32; 256]);
+    r.process(&[], &note(true, 60), &mut [&mut l, &mut rt]).unwrap();
     for _ in 0..20 {
         block(&mut r).unwrap();
     }
-    r.midi(0, [0x80, 60, 0]);
+    r.process(&[], &note(false, 60), &mut [&mut l, &mut rt]).unwrap();
     r.set_param(0, 0.25).unwrap();
     block(&mut r).unwrap();
     let state = r.save_state().unwrap();
@@ -61,7 +71,7 @@ fn a_crash_of_the_plugin_process_does_not_reach_the_daw() {
     // The kill is asynchronous: blocks may still pass for a moment; the first failure must be `Peer`.
     let mut failed = None;
     for _ in 0..200 {
-        if let Err(g) = r.process(&[&[0.0; 256], &[0.0; 256]], &mut [&mut l, &mut rt]) {
+        if let Err(g) = r.process(&[&[0.0; 256], &[0.0; 256]], &[], &mut [&mut l, &mut rt]) {
             failed = Some(g);
             break;
         }
@@ -238,5 +248,67 @@ mod as_a_plugin {
         // It can be opened again.
         assert!(p.open_editor(win as usize as *mut std::ffi::c_void, 1.0).is_ok());
         p.close_editor();
+    }
+
+    /// What the engine does, done to the plugin in this process and to the same plugin in the helper, sounds the same.
+    #[test]
+    fn it_sounds_like_the_same_plugin_in_process() {
+        let _one = super::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(shared) = remote_sampler() else { return };
+        let lib = os_clap::Library::load(&sampler().unwrap()).unwrap();
+        let id = lib.plugins[0].id.clone();
+        let local = os_host::Library::create(lib, &id).unwrap();
+
+        // A sample for both, through the plugin's state (nih-plug: JSON after a u64 length).
+        let wav = std::env::temp_dir().join(format!("os-sandbox-parity-{}.wav", std::process::id()));
+        let tone: Vec<f32> = (0..96_000).flat_map(|i| { let v = (i as f32 * 0.03).sin() * 0.5 + (i as f32 * 0.011).sin() * 0.25; [v, v * 0.8] }).collect();
+        os_engine::wav::write_f32_stereo(&mut std::fs::File::create(&wav).unwrap(), 48_000, &tone).unwrap();
+        // nih-plug persists a field as a JSON string that holds the field's own JSON.
+        let inner = format!("\"{}\"", wav.to_string_lossy().replace('\\', "\\\\"));
+        let field = format!("\"{}\"", inner.replace('\\', "\\\\").replace('"', "\\\""));
+        let json = format!("{{\"version\":\"0.0.1\",\"params\":{{}},\"fields\":{{\"sample-path\":{field}}}}}");
+        let mut blob = (json.len() as u64).to_le_bytes().to_vec();
+        blob.extend_from_slice(json.as_bytes());
+
+        let (mut a, mut b) = (local.lock().unwrap(), shared.lock().unwrap());
+        assert!(a.load_state(&blob) && b.load_state(&blob));
+        assert!(a.activate(48_000) && b.activate(48_000));
+        // The plugin reads the file in the background.
+        for _ in 0..30 {
+            a.idle();
+            b.idle();
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        // Both get the same calls in the same blocks: a note from the middle of the sample, a tuned one, a note off, a
+        // call with a frame offset, then a long call (split by the helper) with a note ending inside it.
+        let mut out = [(Vec::new(), Vec::new()), (Vec::new(), Vec::new())];
+        let script = |p: &mut dyn os_host::Plugin, n: usize| {
+            let mut l = vec![0.0f32; if n == 3 { 10_000 } else { 1000 }];
+            let mut r = l.clone();
+            match n {
+                0 => p.note_on_from(100, 60, 0.9, 0.5),
+                1 => {
+                    p.note_on(0, 67, 0.6);
+                    p.tune(300, 67, 1.5);
+                }
+                2 => p.note_off(250, 60),
+                _ => p.note_off(7000, 67),
+            }
+            p.process(48_000, &mut l, &mut r);
+            (l, r)
+        };
+        for n in 0..4 {
+            let (x, y) = (script(&mut *a, n), script(&mut *b, n));
+            out[0].0.extend(x.0);
+            out[0].1.extend(x.1);
+            out[1].0.extend(y.0);
+            out[1].1.extend(y.1);
+        }
+        let _ = std::fs::remove_file(&wav);
+        let loud = out[0].0.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        assert!(loud > 0.05, "the plugin in process made sound ({loud})");
+        let diff = out[0].0.iter().zip(&out[1].0).chain(out[0].1.iter().zip(&out[1].1)).fold(0.0f32, |m, (x, y)| m.max((x - y).abs()));
+        assert!(diff < 1e-4, "the helper sounds like the plugin in process: biggest difference {diff} against a peak of {loud}");
+        assert_eq!(a.active(), b.active());
     }
 }

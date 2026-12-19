@@ -15,16 +15,24 @@ use std::ffi::c_void;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use os_engine::{HostedEffect, Instrument};
+use os_engine::{HostedEffect, Instrument, NoteLevels, TransportInfo};
 use os_host::guard::RUNTIME_ERROR;
 use os_host::{Attention, Descriptor, Kind, ParamInfo, Plugin, SharedPlugin};
 use os_pluginipc::Gone;
 use os_pluginipc::msg::ParamChange;
 
+use crate::events::{self, Ev, Timed};
 use crate::{Remote, Spawn};
 
 /// Frames per helper block; a longer call is split.
 const MAX_FRAMES: u32 = 4096;
+/// Calls kept for the next block (more are dropped: nothing is processing).
+const MAX_QUEUED: usize = 8192;
+
+const CAP_TUNES_BY_BEND: u32 = 1;
+const CAP_TAKES_TUNING: u32 = 2;
+const CAP_VOICE_GAINS: u32 = 4;
+const CAP_VOICE_ENDS: u32 = 8;
 
 /// The `eros-plugin-host` program: `EROS_PLUGIN_HOST`, else the one next to this program.
 pub fn helper_path() -> Option<PathBuf> {
@@ -53,10 +61,12 @@ pub fn create(desc: Descriptor, helper: PathBuf) -> Result<SharedPlugin, String>
         stopped: None,
         attention: Arc::new(Attention::default()),
         events: Vec::new(),
+        wire_events: Vec::new(),
         scratch: [Vec::new(), Vec::new()],
         params: Vec::new(),
         index_of: HashMap::new(),
         values: RefCell::new(Vec::new()),
+        started_at: 0,
         has_editor: false,
         editor_open: false,
         editor_size: None,
@@ -76,8 +86,10 @@ pub struct RemotePlugin {
     state: RefCell<Option<Vec<u8>>>,
     stopped: Option<u32>,
     attention: Arc<Attention>,
-    /// MIDI for the call in progress (offset in frames from its start).
-    events: Vec<(u32, [u8; 3])>,
+    /// The engine's calls since the last block.
+    events: Vec<Timed>,
+    /// One block's calls as bytes.
+    wire_events: Vec<u8>,
     /// An effect's input, copied out of the buffers it overwrites.
     scratch: [Vec<f32>; 2],
     /// The parameters, listed once at start (they stay listed if the helper ends).
@@ -85,11 +97,37 @@ pub struct RemotePlugin {
     index_of: HashMap<u32, usize>,
     /// Their values as last read (refreshed on every UI tick).
     values: RefCell<Vec<f64>>,
+    /// The rate the helper was started for (0 rate: not activated yet).
+    started_at: u32,
     has_editor: bool,
     editor_open: bool,
     editor_size: Option<(u32, u32)>,
     /// What the plugin changed by itself, for `take_param_events`.
     changes: Vec<os_host::ParamEvent>,
+}
+
+/// The bytes of the calls that belong to the block `start..end` of a call of `total` frames. A call for a moment goes
+/// with the block its frame falls in (one past the end of the call, with the last); one for no moment (`Reset`,
+/// `BendRange`) with the first; the transport with every block, moved along to the block's start.
+fn block_events(events: &[Timed], start: usize, end: usize, total: usize, first: bool, rate: u32, out: &mut Vec<u8>) {
+    out.clear();
+    let last = end == total;
+    for (off, ev) in events {
+        let at = *off as usize;
+        let (ev, off) = match ev {
+            Ev::BendRange(_) | Ev::Reset if first => (ev.clone(), 0),
+            Ev::BendRange(_) | Ev::Reset => continue,
+            Ev::Transport(t) => (Ev::Transport(t.advanced(start as u64, rate)), 0),
+            _ if (at >= start && at < end) || (last && at >= end) => (ev.clone(), (at - start).min(end - start - 1) as u32),
+            _ => continue,
+        };
+        let before = out.len();
+        events::encode(out, off, &ev);
+        if out.len() > os_pluginipc::audio::EVENT_BYTES {
+            // Whole events only: what does not fit is dropped.
+            out.truncate(before);
+        }
+    }
 }
 
 fn param_info(p: &os_pluginipc::msg::WireParam) -> ParamInfo {
@@ -120,6 +158,10 @@ fn code_of(why: Gone, signal: Option<i32>) -> u32 {
 }
 
 impl RemotePlugin {
+    fn caps(&self) -> u32 {
+        self.remote.borrow().as_ref().map_or(0, |r| r.caps)
+    }
+
     /// Starts the helper at `rate` and reads the parameter list the first time.
     fn start(&mut self, rate: u32) -> Result<(), String> {
         *self.remote.get_mut() = None;
@@ -137,7 +179,9 @@ impl RemotePlugin {
         self.editor_open = false;
         self.editor_size = None;
         *self.remote.get_mut() = Some(r);
-        self.rate = rate;
+        // Started, not activated: a plugin takes its state first (`activate`).
+        self.rate = 0;
+        self.started_at = rate;
         Ok(())
     }
 
@@ -161,10 +205,34 @@ impl RemotePlugin {
         self.stopped.is_none() && self.remote.borrow().is_some()
     }
 
-    /// Runs `left.len()` frames through the helper in blocks; `fx`: the sound in the buffers goes in.
-    fn run(&mut self, left: &mut [f32], right: &mut [f32], fx: bool) {
+    /// Queues an engine call for the next block (`offset` frames into it).
+    fn push(&mut self, offset: u32, ev: Ev) {
+        if self.stopped.is_none() && self.events.len() < MAX_QUEUED {
+            self.events.push((offset, ev));
+        }
+    }
+
+    /// Runs `left.len()` frames through the helper in blocks; `fx`: the sound in the buffers goes in. The calls queued
+    /// since the last block go with the block their frame falls in (their offsets counting from this call's start).
+    fn run(&mut self, rate: u32, left: &mut [f32], right: &mut [f32], fx: bool) {
         let total = left.len();
+        if self.rate == 0 {
+            // Not activated yet: the engine has not given it a rate. Silence for an instrument, the sound passes for an effect.
+            self.events.clear();
+            if !fx {
+                left.fill(0.0);
+                right.fill(0.0);
+            }
+            return;
+        }
+        let events = std::mem::take(&mut self.events);
+        if total == 0 {
+            // Nothing is processed: the calls wait for the next block.
+            self.events = events;
+            return;
+        }
         let mut start = 0;
+        let mut first = true;
         while start < total {
             if !self.alive() {
                 if !fx {
@@ -174,62 +242,146 @@ impl RemotePlugin {
                 return;
             }
             let end = (start + MAX_FRAMES as usize).min(total);
-            let last = end == total;
+            block_events(&events, start, end, total, first, rate, &mut self.wire_events);
+            first = false;
             let r = self.remote.get_mut().as_mut().unwrap();
-            for &(off, d) in &self.events {
-                let off = off as usize;
-                if (off >= start && off < end) || (last && off >= end) {
-                    r.midi(off.saturating_sub(start).min(end - start - 1) as u32, d);
-                }
-            }
             let (l, rt) = (&mut left[start..end], &mut right[start..end]);
             let result = if fx {
                 self.scratch[0].clear();
                 self.scratch[0].extend_from_slice(l);
                 self.scratch[1].clear();
                 self.scratch[1].extend_from_slice(rt);
-                r.process(&[&self.scratch[0], &self.scratch[1]], &mut [l, rt])
+                r.process(&[&self.scratch[0], &self.scratch[1]], &self.wire_events, &mut [l, rt])
             } else {
-                r.process(&[], &mut [l, rt])
+                r.process(&[], &self.wire_events, &mut [l, rt])
             };
             if result.is_err() && fx {
                 // A failed block of an effect passes the sound through.
                 l.copy_from_slice(&self.scratch[0]);
                 rt.copy_from_slice(&self.scratch[1]);
             }
+            if end == total {
+                break;
+            }
             start = end;
         }
-        self.events.clear();
     }
 }
 
 impl Instrument for RemotePlugin {
     fn note_on(&mut self, offset: u32, key: u8, velocity: f32) {
-        let v = (velocity.clamp(0.0, 1.0) * 127.0).round().max(1.0) as u8;
-        self.events.push((offset, [0x90, key & 0x7F, v]));
+        self.push(offset, Ev::NoteOn { key, velocity });
     }
 
     fn note_off(&mut self, offset: u32, key: u8) {
-        self.events.push((offset, [0x80, key & 0x7F, 0]));
+        self.push(offset, Ev::NoteOff { key });
     }
 
-    fn process(&mut self, _rate: u32, left: &mut [f32], right: &mut [f32]) {
-        self.run(left, right, false);
+    fn note_on_from(&mut self, offset: u32, key: u8, velocity: f32, start: f32) {
+        self.push(offset, Ev::NoteOnFrom { key, velocity, start });
+    }
+
+    fn note_start(&mut self, offset: u32, key: u8, velocity: f32, start: f32, levels: NoteLevels) {
+        self.push(offset, Ev::NoteStart { key, velocity, start, levels });
+    }
+
+    fn choke(&mut self, offset: u32, key: u8) {
+        self.push(offset, Ev::Choke { key });
+    }
+
+    fn voice_start(&mut self, offset: u32, key: u8, velocity: f32, start: f32, end: f32, levels: NoteLevels, voice: u32) {
+        self.push(offset, Ev::VoiceStart { key, velocity, start, end, levels, voice });
+    }
+
+    fn voice_gains(&self) -> bool {
+        self.caps() & CAP_VOICE_GAINS != 0
+    }
+
+    fn voice_ends(&self) -> bool {
+        self.caps() & CAP_VOICE_ENDS != 0
+    }
+
+    fn voice_gain(&mut self, offset: u32, voice: u32, gain: f32) {
+        self.push(offset, Ev::VoiceGain { voice, gain });
+    }
+
+    fn voice_choke(&mut self, offset: u32, key: u8, voice: u32) {
+        self.push(offset, Ev::VoiceChoke { key, voice });
+    }
+
+    fn tune(&mut self, offset: u32, key: u8, semitones: f32) {
+        self.push(offset, Ev::Tune { key, semitones });
+    }
+
+    fn set_bend_range(&mut self, semitones: u32) {
+        self.push(0, Ev::BendRange(semitones));
+    }
+
+    fn takes_tuning(&self) -> bool {
+        self.caps() & CAP_TAKES_TUNING != 0
+    }
+
+    fn tunes_by_bend(&self) -> bool {
+        self.caps() & CAP_TUNES_BY_BEND != 0
+    }
+
+    fn param(&mut self, offset: u32, index: u32, value: f64) {
+        self.push(offset, Ev::Param { index, value });
+    }
+
+    fn param_range(&self, index: usize) -> Option<(f64, f64)> {
+        self.params.get(index).map(|p| (p.min, p.max))
+    }
+
+    fn midi(&mut self, offset: u32, bytes: [u8; 3]) {
+        self.push(offset, Ev::Midi(bytes));
+    }
+
+    fn transport(&mut self, info: &TransportInfo) {
+        // Only the latest transport of a call counts.
+        self.events.retain(|(_, e)| !matches!(e, Ev::Transport(_)));
+        self.push(0, Ev::Transport(*info));
+    }
+
+    fn active(&self) -> bool {
+        self.stopped.is_none() && self.remote.borrow().as_ref().is_some_and(|r| r.reply[0] != 0)
+    }
+
+    fn voices(&self) -> usize {
+        self.remote.borrow().as_ref().map_or(0, |r| r.reply[1] as usize)
+    }
+
+    fn process(&mut self, rate: u32, left: &mut [f32], right: &mut [f32]) {
+        self.run(rate, left, right, false);
     }
 
     fn reset(&mut self) {
-        // All notes off on every channel the helper understands (controller 123).
-        self.events.push((0, [0xB0, 123, 0]));
+        self.events.clear();
+        self.push(0, Ev::Reset);
     }
 }
 
 impl HostedEffect for RemotePlugin {
-    fn reset_fx(&mut self) {
-        self.events.push((0, [0xB0, 123, 0]));
+    fn process_fx(&mut self, rate: u32, left: &mut [f32], right: &mut [f32]) {
+        self.run(rate, left, right, true);
     }
 
-    fn process_fx(&mut self, _rate: u32, left: &mut [f32], right: &mut [f32]) {
-        self.run(left, right, true);
+    fn param_range_fx(&self, index: usize) -> Option<(f64, f64)> {
+        self.params.get(index).map(|p| (p.min, p.max))
+    }
+
+    fn reset_fx(&mut self) {
+        self.events.clear();
+        self.push(0, Ev::Reset);
+    }
+
+    fn param_fx(&mut self, offset: u32, index: u32, value: f64) {
+        self.push(offset, Ev::Param { index, value });
+    }
+
+    fn transport_fx(&mut self, info: &TransportInfo) {
+        self.events.retain(|(_, e)| !matches!(e, Ev::Transport(_)));
+        self.push(0, Ev::Transport(*info));
     }
 }
 
@@ -242,16 +394,20 @@ impl Plugin for RemotePlugin {
         if self.stopped.is_some() {
             return false;
         }
-        if self.remote.borrow().is_some() && self.rate == rate {
+        if self.rate == rate && self.remote.borrow().is_some() {
             return true;
         }
-        // A new rate: start again with the state the plugin had.
-        let state = self.save_state();
-        match self.start(rate) {
+        // The helper waits, not activated, for the state the host gives before this (`load_state`). At another rate than
+        // it was started for, or after it was activated, a new one starts with the state the plugin has now.
+        let restart = self.rate != 0 || self.started_at != rate || self.remote.borrow().is_none();
+        let state = if restart { self.save_state() } else { None };
+        let result = if restart { self.start(rate) } else { Ok(()) }.and_then(|()| match self.remote.get_mut().as_mut() {
+            Some(r) => r.activate(state.as_deref()),
+            None => Err("not running".into()),
+        });
+        match result {
             Ok(()) => {
-                if let Some(s) = state {
-                    self.load_state(&s);
-                }
+                self.rate = rate;
                 true
             }
             Err(why) => {
@@ -392,4 +548,62 @@ impl Plugin for RemotePlugin {
 /// True for the plugin kinds the helper can run.
 pub fn runs_here(d: &Descriptor) -> bool {
     d.format == os_host::Format::Clap && matches!(d.kind, Kind::Instrument | Kind::Effect)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn offsets(bytes: &[u8]) -> Vec<(u32, Ev)> {
+        events::decode(bytes)
+    }
+
+    #[test]
+    fn a_long_call_is_split_and_every_call_lands_in_its_block_at_its_frame() {
+        let evs: Vec<Timed> = vec![
+            (0, Ev::Reset),
+            (0, Ev::BendRange(2)),
+            (5, Ev::NoteOn { key: 60, velocity: 1.0 }),
+            (4096, Ev::NoteOff { key: 60 }),
+            (5000, Ev::Param { index: 1, value: 0.5 }),
+            (9000, Ev::Midi([0xE0, 0, 64])),
+        ];
+        let mut b = Vec::new();
+        // 9000 frames, blocks 0..4096, 4096..8192, 8192..9000.
+        block_events(&evs, 0, 4096, 9000, true, 48_000, &mut b);
+        assert_eq!(offsets(&b), vec![(0, Ev::Reset), (0, Ev::BendRange(2)), (5, Ev::NoteOn { key: 60, velocity: 1.0 })]);
+        block_events(&evs, 4096, 8192, 9000, false, 48_000, &mut b);
+        assert_eq!(offsets(&b), vec![(0, Ev::NoteOff { key: 60 }), (904, Ev::Param { index: 1, value: 0.5 })]);
+        block_events(&evs, 8192, 9000, 9000, false, 48_000, &mut b);
+        // The one at frame 9000 is past the end of the call: it goes with the last block, at its last frame.
+        assert_eq!(offsets(&b), vec![(807, Ev::Midi([0xE0, 0, 64]))]);
+    }
+
+    #[test]
+    fn the_transport_goes_with_every_block_moved_to_its_start() {
+        let t = TransportInfo { playing: true, tempo: 120.0, frame: 0, beats: 0.0, bar_start: 0.0, bar: 0, numerator: 4, denominator: 4, looping: None };
+        let evs: Vec<Timed> = vec![(0, Ev::Transport(t))];
+        let mut b = Vec::new();
+        block_events(&evs, 0, 4096, 8192, true, 48_000, &mut b);
+        assert_eq!(offsets(&b), vec![(0, Ev::Transport(t))]);
+        block_events(&evs, 4096, 8192, 8192, false, 48_000, &mut b);
+        match &offsets(&b)[0].1 {
+            Ev::Transport(m) => {
+                assert_eq!(m.frame, 4096);
+                assert!((m.beats - 4096.0 / 24_000.0).abs() < 1e-9, "{}", m.beats);
+            }
+            e => panic!("{e:?}"),
+        }
+    }
+
+    #[test]
+    fn calls_that_do_not_fit_the_block_are_dropped_whole() {
+        let evs: Vec<Timed> = (0..20_000u32).map(|i| (i % 100, Ev::NoteOn { key: 60, velocity: 1.0 })).collect();
+        let mut b = Vec::new();
+        block_events(&evs, 0, 4096, 4096, true, 48_000, &mut b);
+        assert!(b.len() <= os_pluginipc::audio::EVENT_BYTES);
+        let n = offsets(&b).len();
+        assert_eq!(n * 10, b.len(), "only whole events (10 bytes each)");
+        assert!(n > 6000 && n < 20_000);
+    }
 }

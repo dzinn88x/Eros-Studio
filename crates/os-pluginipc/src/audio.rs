@@ -14,18 +14,12 @@ use crate::Gone;
 use crate::bell::Bell;
 use crate::shm::Shm;
 
-/// MIDI events one block can carry (more are dropped, oldest kept).
-pub const MAX_EVENTS: usize = 256;
-/// Header: frame count (4), event count (4), then the events (8 bytes each: frame, three data bytes, one spare).
-const HEADER: usize = 8 + 8 * MAX_EVENTS;
-
-/// A MIDI event inside a block.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Event {
-    /// Frames into the block.
-    pub frame: u32,
-    pub data: [u8; 3],
-}
+/// Bytes of engine events one block can carry (the sender drops what does not fit, whole events only).
+pub const EVENT_BYTES: usize = 64 * 1024;
+/// Words the helper hands back with each block (what it knows after it: a sounding flag, its voice count, ...).
+pub const REPLY_WORDS: usize = 4;
+/// Header: frame count, event byte count, the reply words; then the events.
+const HEADER: usize = 8 + 4 * REPLY_WORDS + EVENT_BYTES;
 
 /// The shape of the block, fixed when the helper is started.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,21 +68,25 @@ impl Audio {
         self.shm.as_ptr().cast()
     }
 
-    fn events_cell(&self) -> *mut u32 {
+    fn events_len_cell(&self) -> *mut u32 {
         unsafe { self.shm.as_ptr().add(4).cast() }
     }
 
-    fn event_ptr(&self, i: usize) -> *mut u8 {
-        unsafe { self.shm.as_ptr().add(8 + 8 * i) }
+    fn reply_ptr(&self) -> *mut u32 {
+        unsafe { self.shm.as_ptr().add(8).cast() }
     }
 
-    /// Host: runs one block in the helper. `outputs` is overwritten. On `Err` the outputs are left silent and the
-    /// helper should be considered dead (or hung: `Gone::Timeout`).
-    pub fn process(&self, inputs: &[&[f32]], events: &[Event], outputs: &mut [&mut [f32]], timeout: Duration) -> Result<(), Gone> {
+    fn events_ptr(&self) -> *mut u8 {
+        unsafe { self.shm.as_ptr().add(8 + 4 * REPLY_WORDS) }
+    }
+
+    /// Host: runs one block in the helper with `events` (opaque bytes, at most [`EVENT_BYTES`]); `outputs` is
+    /// overwritten. Returns the helper's reply words. On `Err` the outputs are left silent and the helper should be
+    /// considered dead (or hung: `Gone::Timeout`).
+    pub fn process(&self, inputs: &[&[f32]], events: &[u8], outputs: &mut [&mut [f32]], timeout: Duration) -> Result<[u32; REPLY_WORDS], Gone> {
         let frames = outputs.first().map_or(0, |o| o.len()).min(self.shape.max_frames as usize);
-        for (ch, o) in outputs.iter_mut().enumerate().take(self.shape.outputs as usize) {
+        for o in outputs.iter_mut().take(self.shape.outputs as usize) {
             o[..frames].fill(0.0);
-            let _ = ch;
         }
         for ch in 0..self.shape.inputs as usize {
             let dst = unsafe { std::slice::from_raw_parts_mut(self.input_ptr(ch), frames) };
@@ -97,15 +95,10 @@ impl Audio {
                 None => dst.fill(0.0),
             }
         }
-        let n = events.len().min(MAX_EVENTS);
-        for (i, e) in events.iter().take(n).enumerate() {
-            unsafe {
-                self.event_ptr(i).cast::<u32>().write_unaligned(e.frame);
-                std::ptr::copy_nonoverlapping(e.data.as_ptr(), self.event_ptr(i).add(4), 3);
-            }
-        }
+        let n = events.len().min(EVENT_BYTES);
         unsafe {
-            self.events_cell().write_volatile(n as u32);
+            std::ptr::copy_nonoverlapping(events.as_ptr(), self.events_ptr(), n);
+            self.events_len_cell().write_volatile(n as u32);
             self.frames_cell().write_volatile(frames as u32);
         }
         fence(Ordering::SeqCst);
@@ -116,30 +109,31 @@ impl Audio {
             let src = unsafe { std::slice::from_raw_parts(self.output_ptr(ch), frames) };
             o[..frames].copy_from_slice(src);
         }
-        Ok(())
+        let mut reply = [0u32; REPLY_WORDS];
+        for (i, w) in reply.iter_mut().enumerate() {
+            *w = unsafe { self.reply_ptr().add(i).read_volatile() };
+        }
+        Ok(reply)
     }
 
-    /// Helper: waits for the next block and runs `f(inputs, outputs)` on it, then answers. `Err(Gone::Peer)` when the
-    /// DAW has ended: the helper should exit.
-    pub fn serve(&self, mut f: impl FnMut(&[&[f32]], &[Event], &mut [&mut [f32]])) -> Result<(), Gone> {
+    /// Helper: waits for the next block and runs `f(inputs, events, outputs)` on it, then answers with the words `f`
+    /// returns. `Err(Gone::Peer)` when the DAW has ended: the helper should exit.
+    pub fn serve(&self, mut f: impl FnMut(&[&[f32]], &[u8], &mut [&mut [f32]]) -> [u32; REPLY_WORDS]) -> Result<(), Gone> {
         self.bell.wait(None)?;
         fence(Ordering::SeqCst);
-        // The count comes from the other process: never trust it past the memory it was sized for.
+        // The counts come from the other process: never trusted past the memory they were sized for.
         let frames = (unsafe { self.frames_cell().read_volatile() } as usize).min(self.shape.max_frames as usize);
+        let n = (unsafe { self.events_len_cell().read_volatile() } as usize).min(EVENT_BYTES);
+        let events = unsafe { std::slice::from_raw_parts(self.events_ptr(), n) }.to_vec();
         let ins: Vec<&[f32]> = (0..self.shape.inputs as usize).map(|c| unsafe { std::slice::from_raw_parts(self.input_ptr(c), frames) }).collect();
         let mut outs: Vec<&mut [f32]> = (0..self.shape.outputs as usize).map(|c| unsafe { std::slice::from_raw_parts_mut(self.output_ptr(c), frames) }).collect();
         for o in outs.iter_mut() {
             o.fill(0.0);
         }
-        let n = (unsafe { self.events_cell().read_volatile() } as usize).min(MAX_EVENTS);
-        let evs: Vec<Event> = (0..n)
-            .map(|i| unsafe {
-                let mut d = [0u8; 3];
-                std::ptr::copy_nonoverlapping(self.event_ptr(i).add(4), d.as_mut_ptr(), 3);
-                Event { frame: self.event_ptr(i).cast::<u32>().read_unaligned(), data: d }
-            })
-            .collect();
-        f(&ins, &evs, &mut outs);
+        let reply = f(&ins, &events, &mut outs);
+        for (i, w) in reply.iter().enumerate() {
+            unsafe { self.reply_ptr().add(i).write_volatile(*w) };
+        }
         fence(Ordering::SeqCst);
         self.bell.ring()
     }
@@ -161,6 +155,7 @@ mod tests {
                             o[ch][n] = i[ch][n] * 0.5;
                         }
                     }
+                    [7, 0, 0, 0]
                 })?;
             }
         })
@@ -174,7 +169,7 @@ mod tests {
         let r: Vec<f32> = (0..128).map(|n| -(n as f32)).collect();
         for _ in 0..50 {
             let (mut ol, mut or) = (vec![9.0; 128], vec![9.0; 128]);
-            host.process(&[&l, &r], &[], &mut [&mut ol, &mut or], Duration::from_secs(2)).unwrap();
+            assert_eq!(host.process(&[&l, &r], &[], &mut [&mut ol, &mut or], Duration::from_secs(2)).unwrap(), [7, 0, 0, 0], "the helper's reply words");
             assert_eq!(ol[10], 5.0);
             assert_eq!(or[10], -5.0);
         }
@@ -183,31 +178,27 @@ mod tests {
     }
 
     #[test]
-    fn midi_events_travel_with_their_block() {
+    fn event_bytes_travel_with_their_block() {
         let (host, fd, bell) = Audio::host(SHAPE).unwrap();
         let t = std::thread::spawn(move || {
             let a = Audio::helper(SHAPE, fd, bell).unwrap();
             while a
                 .serve(|_, ev, o| {
-                    // Report what arrived in the first output samples: the count, then each event's frame and key.
+                    // Report what arrived: the byte count and the first and last byte.
                     o[0][0] = ev.len() as f32;
-                    for (i, e) in ev.iter().enumerate().take(4) {
-                        o[0][1 + 2 * i] = e.frame as f32;
-                        o[0][2 + 2 * i] = f32::from(e.data[1]);
-                    }
+                    [ev.first().copied().unwrap_or(0).into(), ev.last().copied().unwrap_or(0).into(), 0, 0]
                 })
                 .is_ok()
             {}
         });
         let (mut l, mut r) = (vec![0.0; 16], vec![0.0; 16]);
-        let evs = [Event { frame: 3, data: [0x90, 60, 100] }, Event { frame: 9, data: [0x80, 61, 0] }];
-        host.process(&[], &evs, &mut [&mut l, &mut r], Duration::from_secs(2)).unwrap();
-        assert_eq!(&l[..5], &[2.0, 3.0, 60.0, 9.0, 61.0]);
+        let reply = host.process(&[], &[9, 8, 7, 6, 5], &mut [&mut l, &mut r], Duration::from_secs(2)).unwrap();
+        assert_eq!((l[0], reply[0], reply[1]), (5.0, 9, 5));
         host.process(&[], &[], &mut [&mut l, &mut r], Duration::from_secs(2)).unwrap();
         assert_eq!(l[0], 0.0, "events do not repeat");
-        let many = vec![Event::default(); MAX_EVENTS + 50];
+        let many = vec![1u8; EVENT_BYTES + 500];
         host.process(&[], &many, &mut [&mut l, &mut r], Duration::from_secs(2)).unwrap();
-        assert_eq!(l[0], MAX_EVENTS as f32, "the extra events are dropped");
+        assert_eq!(l[0], EVENT_BYTES as f32, "what does not fit is dropped");
         drop(host);
         t.join().unwrap();
     }
@@ -241,6 +232,7 @@ mod tests {
                     if blocks == 3 {
                         unsafe { std::ptr::null_mut::<u8>().write_volatile(1) };
                     }
+                    [0; REPLY_WORDS]
                 });
                 if r.is_err() {
                     unsafe { libc::_exit(0) };

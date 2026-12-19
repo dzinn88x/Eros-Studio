@@ -25,6 +25,7 @@ mod unix {
     use std::time::Duration;
 
     use os_host::Kind;
+    use os_sandbox::events::{Ev, Timed};
     use os_pluginipc::Gone;
     use os_pluginipc::audio::{Audio, Shape};
     use os_pluginipc::bell::Bell;
@@ -61,16 +62,16 @@ mod unix {
             Ok(Msg::Load { path, class, rate }) => (path, class, rate),
             _ => std::process::exit(3),
         };
-        let plugin = match load(Path::new(&path), &class, rate) {
+        let plugin = match load(Path::new(&path), &class) {
             Ok(p) => p,
             Err(why) => {
                 let _ = wire.send(&Msg::Failed(why));
                 std::process::exit(4);
             }
         };
-        let (kind, latency, editor) = {
+        let (kind, latency, editor, caps) = {
             let p = plugin.lock().unwrap();
-            (p.desc().kind, p.latency(), p.has_editor())
+            (p.desc().kind, p.latency(), p.has_editor(), capabilities(&*p))
         };
         let audio = match Audio::helper(shape, shm, bell) {
             Ok(a) => a,
@@ -79,51 +80,11 @@ mod unix {
                 std::process::exit(5);
             }
         };
-        if wire.send(&Msg::Loaded { inputs: shape.inputs, outputs: shape.outputs, latency, editor }).is_err() {
+        if wire.send(&Msg::Loaded { inputs: shape.inputs, outputs: shape.outputs, latency, editor, caps }).is_err() {
             std::process::exit(0);
         }
 
-        {
-            let plugin = plugin.clone();
-            std::thread::spawn(move || {
-                loop {
-                    let r = audio.serve(|ins, events, outs| {
-                        let mut p = plugin.lock().unwrap();
-                        let (l, r) = outs.split_at_mut(1);
-                        let (l, r) = (&mut *l[0], &mut *r[0]);
-                        match kind {
-                            Kind::Instrument => {
-                                for e in events {
-                                    let (frame, d) = (e.frame, e.data);
-                                    let key = d[1] & 0x7F;
-                                    match d[0] & 0xF0 {
-                                        // All notes off: the plugin's own reset.
-                                        0xB0 if d[1] == 123 => os_engine::Instrument::reset(&mut *p),
-                                        0x90 if d[2] > 0 => os_engine::Instrument::note_on(&mut *p, frame, key, f32::from(d[2]) / 127.0),
-                                        0x90 | 0x80 => os_engine::Instrument::note_off(&mut *p, frame, key),
-                                        // Other MIDI (controllers, bend) is not carried yet.
-                                        _ => {}
-                                    }
-                                }
-                                os_engine::Instrument::process(&mut *p, rate, l, r);
-                            }
-                            _ => {
-                                if events.iter().any(|e| e.data[0] & 0xF0 == 0xB0 && e.data[1] == 123) {
-                                    os_engine::HostedEffect::reset_fx(&mut *p);
-                                }
-                                l.copy_from_slice(&ins[0][..l.len()]);
-                                r.copy_from_slice(&ins[1.min(ins.len() - 1)][..r.len()]);
-                                os_engine::HostedEffect::process_fx(&mut *p, rate, l, r);
-                            }
-                        }
-                    });
-                    if let Err(Gone::Peer) | Err(Gone::Garbled) = r {
-                        // The DAW ended: so does the helper.
-                        std::process::exit(0);
-                    }
-                }
-            });
-        }
+        let mut audio = Some(audio);
 
         // The main thread: control messages, and the plugin's own housekeeping while nothing arrives.
         loop {
@@ -138,7 +99,25 @@ mod unix {
                     }
                 }
                 Ok(Msg::SetState(s)) => {
-                    plugin.lock().unwrap().load_state(&s);
+                    let mut p = plugin.lock().unwrap();
+                    p.load_state(&s);
+                }
+                Ok(Msg::Activate) => {
+                    if let Some(audio) = audio.take() {
+                        let (latency, caps) = {
+                            let mut p = plugin.lock().unwrap();
+                            if !p.activate(rate) {
+                                drop(p);
+                                let _ = wire.send(&Msg::Failed("the plugin did not activate".into()));
+                                std::process::exit(6);
+                            }
+                            (p.latency(), capabilities(&*p))
+                        };
+                        spawn_audio(audio, plugin.clone(), kind, rate);
+                        if wire.send(&Msg::Loaded { inputs: shape.inputs, outputs: shape.outputs, latency, editor, caps }).is_err() {
+                            break;
+                        }
+                    }
                 }
                 Ok(Msg::OpenEditor { parent, scale }) => {
                     let r = plugin.lock().unwrap().open_editor(parent as usize as *mut std::ffi::c_void, scale);
@@ -196,18 +175,91 @@ mod unix {
         std::process::exit(0);
     }
 
+    fn capabilities(p: &dyn os_host::Plugin) -> u32 {
+        u32::from(os_engine::Instrument::tunes_by_bend(p))
+            | u32::from(os_engine::Instrument::takes_tuning(p)) << 1
+            | u32::from(os_engine::Instrument::voice_gains(p)) << 2
+            | u32::from(os_engine::Instrument::voice_ends(p)) << 3
+    }
+
+    /// Serves audio blocks on a thread of its own, from now on.
+    fn spawn_audio(audio: Audio, plugin: os_host::SharedPlugin, kind: Kind, rate: u32) {
+        std::thread::spawn(move || {
+            loop {
+                let r = audio.serve(|ins, bytes, outs| {
+                    let mut p = plugin.lock().unwrap();
+                    let (l, r) = outs.split_at_mut(1);
+                    let (l, r) = (&mut *l[0], &mut *r[0]);
+                    let events = os_sandbox::events::decode(bytes);
+                    match kind {
+                        Kind::Instrument => {
+                            replay_instrument(&mut *p, &events);
+                            os_engine::Instrument::process(&mut *p, rate, l, r);
+                            [u32::from(os_engine::Instrument::active(&*p)), os_engine::Instrument::voices(&*p) as u32, 0, 0]
+                        }
+                        _ => {
+                            replay_effect(&mut *p, &events);
+                            l.copy_from_slice(&ins[0][..l.len()]);
+                            r.copy_from_slice(&ins[1.min(ins.len() - 1)][..r.len()]);
+                            os_engine::HostedEffect::process_fx(&mut *p, rate, l, r);
+                            [0; 4]
+                        }
+                    }
+                });
+                if let Err(Gone::Peer) | Err(Gone::Garbled) = r {
+                    // The DAW ended: so does the helper.
+                    std::process::exit(0);
+                }
+            }
+        });
+    }
+
+    /// Makes the engine's calls on the plugin, as the engine would have in process.
+    fn replay_instrument(p: &mut dyn os_host::Plugin, events: &[Timed]) {
+        use os_engine::Instrument as I;
+        for (o, e) in events {
+            let o = *o;
+            match e {
+                Ev::NoteOn { key, velocity } => I::note_on(p, o, *key, *velocity),
+                Ev::NoteOff { key } => I::note_off(p, o, *key),
+                Ev::NoteOnFrom { key, velocity, start } => I::note_on_from(p, o, *key, *velocity, *start),
+                Ev::NoteStart { key, velocity, start, levels } => I::note_start(p, o, *key, *velocity, *start, *levels),
+                Ev::Choke { key } => I::choke(p, o, *key),
+                Ev::VoiceStart { key, velocity, start, end, levels, voice } => I::voice_start(p, o, *key, *velocity, *start, *end, *levels, *voice),
+                Ev::VoiceGain { voice, gain } => I::voice_gain(p, o, *voice, *gain),
+                Ev::VoiceChoke { key, voice } => I::voice_choke(p, o, *key, *voice),
+                Ev::Tune { key, semitones } => I::tune(p, o, *key, *semitones),
+                Ev::BendRange(r) => I::set_bend_range(p, *r),
+                Ev::Param { index, value } => I::param(p, o, *index, *value),
+                Ev::Midi(d) => I::midi(p, o, *d),
+                Ev::Transport(t) => I::transport(p, t),
+                Ev::Reset => I::reset(p),
+            }
+        }
+    }
+
+    fn replay_effect(p: &mut dyn os_host::Plugin, events: &[Timed]) {
+        use os_engine::HostedEffect as H;
+        for (o, e) in events {
+            match e {
+                Ev::Param { index, value } => H::param_fx(p, *o, *index, *value),
+                Ev::Transport(t) => H::transport_fx(p, t),
+                Ev::Reset => H::reset_fx(p),
+                // An effect takes no notes.
+                _ => {}
+            }
+        }
+    }
+
     fn wire_param(i: &os_host::ParamInfo) -> os_pluginipc::msg::WireParam {
         let flags = u8::from(i.automatable) | u8::from(i.read_only) << 1 | u8::from(i.hidden) << 2 | u8::from(i.bypass) << 3 | u8::from(i.enumerated) << 4;
         os_pluginipc::msg::WireParam { id: i.id, name: i.name.clone(), unit: i.unit.clone(), group: i.group.clone(), min: i.min, max: i.max, default: i.default, steps: i.steps, flags }
     }
 
-    fn load(path: &Path, class: &str, rate: u32) -> Result<os_host::SharedPlugin, String> {
+    fn load(path: &Path, class: &str) -> Result<os_host::SharedPlugin, String> {
         let lib = os_clap::Library::load(path)?;
         let id = if class.is_empty() { lib.plugins.first().map(|d| d.id.clone()).ok_or("the file has no plugins")? } else { class.to_owned() };
         let shared = os_host::Library::create(lib as Arc<dyn os_host::Library>, &id)?;
-        if !shared.lock().unwrap().activate(rate) {
-            return Err("the plugin did not activate".into());
-        }
         Ok(shared)
     }
 }

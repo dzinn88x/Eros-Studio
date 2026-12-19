@@ -12,7 +12,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use os_pluginipc::Gone;
-use os_pluginipc::audio::{Audio, Event, MAX_EVENTS, Shape};
+use os_pluginipc::audio::{Audio, REPLY_WORDS, Shape};
 use os_pluginipc::msg::{Msg, ParamChange, Wire, WireParam};
 
 /// How long the helper may take to load a plugin.
@@ -48,8 +48,12 @@ pub struct Remote {
     /// The plugin has an editor.
     pub editor: bool,
     dead: Option<Gone>,
-    /// MIDI for the next block.
-    events: Vec<Event>,
+    /// What the helper reported with the last block.
+    pub reply: [u32; REPLY_WORDS],
+    /// What the plugin can do (see `caps`).
+    pub caps: u32,
+    /// The plugin is activated and the helper serves audio (see [`Remote::activate`]).
+    pub activated: bool,
 }
 
 impl Remote {
@@ -74,12 +78,13 @@ impl Remote {
         }
         let child = cmd.spawn().map_err(|e| format!("cannot start the plugin helper: {e}"))?;
         drop((shm_fd, bell, theirs));
-        let mut r = Remote { child, wire: mine, audio, inputs: 2, outputs: 2, latency: 0, editor: false, dead: None, events: Vec::new() };
+        let mut r = Remote { child, wire: mine, audio, inputs: 2, outputs: 2, latency: 0, editor: false, dead: None, reply: [0; REPLY_WORDS], caps: 0, activated: false };
         let load = Msg::Load { path: s.path.to_string_lossy().into_owned(), class: s.id.to_owned(), rate: s.rate };
         r.wire.send(&load).map_err(|e| format!("the plugin helper ended at start: {e:?}"))?;
         match r.wire.recv(Some(LOAD_TIMEOUT)) {
-            Ok(Msg::Loaded { inputs, outputs, latency, editor }) => {
+            Ok(Msg::Loaded { inputs, outputs, latency, editor, caps }) => {
                 r.editor = editor;
+                r.caps = caps;
                 r.inputs = inputs;
                 r.outputs = outputs;
                 r.latency = latency;
@@ -118,27 +123,25 @@ impl Remote {
         r
     }
 
-    /// Runs one block; the outputs are silent once the plugin is gone.
-    pub fn process(&mut self, inputs: &[&[f32]], outputs: &mut [&mut [f32]]) -> Result<(), Gone> {
+    /// Runs one block with `events` (see `events::encode`); the outputs are silent once the plugin is gone.
+    pub fn process(&mut self, inputs: &[&[f32]], events: &[u8], outputs: &mut [&mut [f32]]) -> Result<(), Gone> {
         if let Some(g) = self.dead {
             outputs.iter_mut().for_each(|o| o.fill(0.0));
             return Err(g);
         }
-        let r = self.audio.process(inputs, &self.events, outputs, BLOCK_TIMEOUT);
-        self.events.clear();
-        self.mark(r)
+        let r = self.audio.process(inputs, events, outputs, BLOCK_TIMEOUT);
+        match self.mark(r) {
+            Ok(reply) => {
+                self.reply = reply;
+                Ok(())
+            }
+            Err(g) => Err(g),
+        }
     }
 
     pub fn set_param(&mut self, id: u32, value: f64) -> Result<(), Gone> {
         let r = self.wire.send(&Msg::SetParam { id, value });
         self.mark(r)
-    }
-
-    /// A MIDI event for the next block (`frame` frames in). It travels with that block, so it lands at its frame.
-    pub fn midi(&mut self, frame: u32, data: [u8; 3]) {
-        if self.events.len() < MAX_EVENTS {
-            self.events.push(Event { frame, data });
-        }
     }
 
     pub fn save_state(&mut self) -> Result<Vec<u8>, Gone> {
@@ -175,6 +178,29 @@ impl Remote {
         match self.ask(&Msg::GetText { id, value })? {
             Msg::Text(t) => Ok(t),
             _ => self.mark(Err(Gone::Garbled)),
+        }
+    }
+
+    /// Hands the plugin `state` (if any), then activates it and starts the audio: a plugin reads its state before it is
+    /// activated, so this is the order. Until it is done the helper serves no blocks.
+    pub fn activate(&mut self, state: Option<&[u8]>) -> Result<(), String> {
+        if self.activated {
+            return Ok(());
+        }
+        if let Some(s) = state {
+            self.load_state(s).map_err(|g| format!("the plugin helper ended while loading the state ({g:?})"))?;
+        }
+        self.wire.send(&Msg::Activate).map_err(|g| format!("the plugin helper ended ({g:?})"))?;
+        match self.wire.recv(Some(LOAD_TIMEOUT)) {
+            Ok(Msg::Loaded { latency, caps, .. }) => {
+                self.latency = latency;
+                self.caps = caps;
+                self.activated = true;
+                Ok(())
+            }
+            Ok(Msg::Failed(why)) => Err(why),
+            Ok(_) | Err(Gone::Garbled) => Err("the plugin helper answered wrongly".into()),
+            Err(g) => Err(format!("the plugin helper did not activate the plugin: {g:?}")),
         }
     }
 

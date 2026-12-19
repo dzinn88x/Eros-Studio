@@ -62,7 +62,7 @@ pub enum Msg {
     /// DAW → helper: load the plugin at this path (`class` picks one inside a file; empty = the first).
     Load { path: String, class: String, rate: u32 },
     /// Helper → DAW: the plugin is loaded; the shape it wants.
-    Loaded { inputs: u32, outputs: u32, latency: u32, editor: bool },
+    Loaded { inputs: u32, outputs: u32, latency: u32, editor: bool, caps: u32 },
     /// Helper → DAW: loading failed.
     Failed(String),
     SetParam { id: u32, value: f64 },
@@ -75,6 +75,10 @@ pub enum Msg {
     Editor { open: bool },
     /// DAW → helper: exit.
     Bye,
+    /// DAW → helper: start the plugin (activate it at the rate of `Load`) and begin serving audio blocks. A plugin
+    /// takes its state before it is activated, so a `SetState` comes first. The helper answers with `Loaded` again
+    /// (latency and capabilities are known only now), or `Failed`.
+    Activate,
 }
 
 impl Msg {
@@ -87,12 +91,13 @@ impl Msg {
                 put_str(&mut b, class);
                 b.extend_from_slice(&rate.to_le_bytes());
             }
-            Msg::Loaded { inputs, outputs, latency, editor } => {
+            Msg::Loaded { inputs, outputs, latency, editor, caps } => {
                 b.push(2);
                 for v in [inputs, outputs, latency] {
                     b.extend_from_slice(&v.to_le_bytes());
                 }
                 b.push(*editor as u8);
+                b.extend_from_slice(&caps.to_le_bytes());
             }
             Msg::Failed(s) => {
                 b.push(3);
@@ -123,6 +128,7 @@ impl Msg {
             }
             Msg::Bye => b.push(10),
             Msg::GetParams => b.push(11),
+            Msg::Activate => b.push(21),
             Msg::Params(v) => {
                 b.push(12);
                 b.extend_from_slice(&(v.len() as u32).to_le_bytes());
@@ -230,7 +236,7 @@ impl Msg {
                 let rate = u32::from_le_bytes(rest.get(..4).ok_or(Gone::Garbled)?.try_into().unwrap());
                 Msg::Load { path, class, rate }
             }
-            2 => Msg::Loaded { inputs: u32_at(0)?, outputs: u32_at(4)?, latency: u32_at(8)?, editor: *r.get(12).ok_or(Gone::Garbled)? != 0 },
+            2 => Msg::Loaded { inputs: u32_at(0)?, outputs: u32_at(4)?, latency: u32_at(8)?, editor: *r.get(12).ok_or(Gone::Garbled)? != 0, caps: r.get(13..17).map(|x| u32::from_le_bytes(x.try_into().unwrap())).ok_or(Gone::Garbled)? },
             3 => Msg::Failed(get_str(r)?.0),
             4 => Msg::SetParam { id: u32_at(0)?, value: f64::from_le_bytes(r.get(4..12).ok_or(Gone::Garbled)?.try_into().unwrap()) },
             5 => Msg::Midi { frame: u32_at(0)?, data: r.get(4..7).ok_or(Gone::Garbled)?.try_into().unwrap() },
@@ -240,6 +246,7 @@ impl Msg {
             9 => Msg::Editor { open: *r.first().ok_or(Gone::Garbled)? != 0 },
             10 => Msg::Bye,
             11 => Msg::GetParams,
+            21 => Msg::Activate,
             12 => {
                 let mut c = Cursor(r);
                 let n = c.u32()? as usize;
@@ -483,7 +490,7 @@ mod tests {
         let (a, b) = Wire::pair().unwrap();
         let all = [
             Msg::Load { path: "/x/y.clap".into(), class: "".into(), rate: 48000 },
-            Msg::Loaded { inputs: 2, outputs: 2, latency: 64, editor: true },
+            Msg::Loaded { inputs: 2, outputs: 2, latency: 64, editor: true, caps: 5 },
             Msg::Failed("nope".into()),
             Msg::SetParam { id: 7, value: 0.25 },
             Msg::Midi { frame: 9, data: [0x90, 60, 100] },
@@ -493,6 +500,7 @@ mod tests {
             Msg::Editor { open: true },
             Msg::Bye,
             Msg::GetParams,
+            Msg::Activate,
             Msg::Params(vec![
                 WireParam { id: 3, name: "Cutoff".into(), unit: "Hz".into(), group: "Filter".into(), min: 20.0, max: 20000.0, default: 0.5, steps: 0, flags: 1 },
                 WireParam { id: 4, name: "Mode".into(), unit: "".into(), group: "".into(), min: 0.0, max: 3.0, default: 0.0, steps: 3, flags: 17 },

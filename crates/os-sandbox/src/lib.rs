@@ -6,6 +6,7 @@
 //! ([`Remote`]) and the helper's program (`eros-plugin-host`, `src/bin`). Unix only; the helper loads CLAP plugins
 //! for now.
 
+pub mod events;
 #[cfg(unix)]
 mod remote;
 #[cfg(unix)]

@@ -814,5 +814,20 @@ VST2 loading, and nothing is wired into `os_host::Guarded`, so `guard_unix.c` is
   in a window of the test process, reports its size, closes (the child is gone) and opens again; 8 tests in os-sandbox,
   9 in os-pluginipc. Not tested: by eye in the real app, a third-party plugin's editor, resizing by the plugin, keyboard
   focus into an editor in another process, an editor open while the helper crashes (the window would stay blank).
+- Step 6: the engine's calls, not just notes. Every `Instrument` / `HostedEffect` call the engine makes (note on/off, note
+  from a start point, note with levels, choke, voice start/gain/choke, tune, bend range, automation `param` with its frame
+  offset, MIDI bytes, transport, reset) is queued by `RemotePlugin`, sent as bytes with the audio block it belongs to
+  (split calls longer than 4096 frames keep each call at its frame; the transport goes with every block, moved to its
+  start) and replayed on the real plugin in the helper before it processes. The helper answers each block with
+  "sounding" and its voice count (`active()`, `voices()`), and reports its tuning/voice capabilities. Order fix found by
+  the new parity test: a plugin must get its state *before* it is activated, so the helper now starts unactivated
+  (`Load`), takes `SetState`, and starts serving on `Activate`; `RemotePlugin` follows the host's order (state, then
+  activate) and restarts the helper with the plugin's state when the rate changes.
+  Tested: the Eros Sampler with a real sample played through the engine traits in this process and in the helper (note
+  from a start point, a tuned note, note offs at offsets, a call of 10 000 frames) gives the same samples, the biggest
+  difference under 1e-4 against a peak of about 1.4; encode/decode of every call, block splitting, transport advance,
+  dropping of calls that do not fit (`cargo test -p os-sandbox`: 9 integration + 5 unit; os-pluginipc 9).
+  Not carried: `process_fx_keyed` (sidechain, the key is ignored), extra output ports, `channel_levels`, `channel_voicing`
+  (Fruity records), `control_fx` (controller outputs), notes the plugin puts out.
 - Not done, so it stays opt-in: controllers / pitch bend / transport / sidechain / extra outputs / notes out, VST3 and VST2, restart after a
   crash from the UI, packaging the helper next to the app. `guard_unix.c` is still what protects the default path.
