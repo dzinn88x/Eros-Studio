@@ -17879,11 +17879,11 @@ mod tests {
     }
 
     /// Tools > Detect chords: a marker named after each chord, kept once on a second run, one undo step; muted notes and
-    /// pieces that are no chord of the chords file get none.
+    /// pieces that are no chord get none; inversions and extended chords are named.
     #[test]
     fn detect_chords_adds_named_markers() {
         use crate::piano_tools::{NCmd, chord_marks};
-        let name = |k: &[i32]| crate::chord_stamp::name_of_keys(k).expect("a chord of the file");
+        let name = |k: &[i32]| crate::chord_detect::name(k).expect("a chord");
         let (c, f) = (name(&[60, 64, 67]), name(&[65, 69, 72]));
         // C then F over two bars each; a lone note after them is no chord.
         let mut notes: Vec<(u32, u32, i32)> = [60, 64, 67].iter().map(|&k| (0, 384, k)).collect();
@@ -17894,6 +17894,12 @@ mod tests {
         notes.push((96, 192, 60));
         assert_eq!(chord_marks(&notes), [(0, c.clone()), (384, f.clone())]);
 
+        // Inversions and extended chords: C add9 over its third, then Gsus4, then G7 over its fifth (D F G B).
+        let ext = [(0u32, 384u32, [64, 67, 72, 74]), (384, 768, [55, 60, 62, 67]), (768, 1152, [62, 65, 67, 71])];
+        let names: Vec<String> = ext.iter().map(|e| crate::chord_detect::name(&e.2).expect("named")).collect();
+        assert_eq!(names, ["Cadd9/E", "Gsus4", "G7/D"]);
+        let flat: Vec<(u32, u32, i32)> = ext.iter().flat_map(|&(a, b, ks)| ks.map(|k| (a, b, k))).collect();
+        assert_eq!(chord_marks(&flat).iter().map(|m| m.1.as_str()).collect::<Vec<_>>(), names);
         let Ok(mut cv) = Canvas::new(1920, 1080, 1.0) else { return };
         let mut app = App::new(None);
         app.state.z = vec![Win::PianoRoll];

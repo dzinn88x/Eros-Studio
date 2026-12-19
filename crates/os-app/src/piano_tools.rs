@@ -798,7 +798,7 @@ fn add_named_marker(s: &mut State, tick: u32, name: Option<&str>) -> String {
 }
 
 /// The chords the notes play, as (start tick, name): the time is cut wherever a note starts or ends, each piece named by
-/// `chord_stamp::name_of_keys` (a piece whose notes make no chord of the chords file has no name), and neighbouring
+/// `chord_detect::name` (inversions and extended chords too; a piece that is no chord has no name), and neighbouring
 /// pieces with the same name are one chord. `notes` are (start, end, key); muted ones are left out by the caller.
 pub fn chord_marks(notes: &[(u32, u32, i32)]) -> Vec<(u32, String)> {
     let mut cuts: Vec<u32> = notes.iter().flat_map(|&(a, b, _)| [a, b]).collect();
@@ -808,7 +808,7 @@ pub fn chord_marks(notes: &[(u32, u32, i32)]) -> Vec<(u32, String)> {
     let mut last: Option<String> = None;
     for w in cuts.windows(2) {
         let keys: Vec<i32> = notes.iter().filter(|&&(a, b, _)| a <= w[0] && b >= w[1] && a < b).map(|&(_, _, k)| k).collect();
-        let name = crate::chord_stamp::name_of_keys(&keys);
+        let name = crate::chord_detect::name(&keys);
         if name.is_some() && name != last {
             out.push((w[0], name.clone().unwrap_or_default()));
         }
@@ -819,7 +819,7 @@ pub fn chord_marks(notes: &[(u32, u32, i32)]) -> Vec<(u32, String)> {
 
 /// Tools > Detect chords: a time marker named after each chord the selected notes play, or every note of the channel
 /// with nothing selected (muted notes are left out). A marker of that name already there is kept, not doubled. One undo
-/// step. Only chords of the chords file are found (the same ones "Show chord name for selection" names).
+/// step. Inversions are named over their bass ("C/E"); suspended, added-note, sixth, seventh and ninth chords are found (`chord_detect`).
 pub fn detect_chords(s: &mut State) -> String {
     let idx = piano::targets(s);
     let notes: Vec<(u32, u32, i32)> = idx

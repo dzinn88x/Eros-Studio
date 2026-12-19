@@ -72,8 +72,10 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
   (only a sort-order test string mentions it), Articulate and scripts; selecting by note group; a sound for the Release lane (the engine reads no release velocity)
 - Detect chords (Alt+D, or the Tools menu of the toolbar and of ▸): a time marker named after each chord the selected notes play (the channel's
   notes with none selected; muted ones left out), at the start of the chord, kept once when run again, one undo step.
-  It finds the chords of the chords file only (the ones "Show chord name for selection" names), so extended chords and
-  inversions with extra notes get no marker
+  Names come from `chord_detect` (Lemon Studio's own table, not FL's): triads, sus2/sus4, 6, m6, 7, maj7, m7, m(maj7), dim7,
+  m7b5, 7sus4, 7b5, 7#5, add9, madd9, add11, 6/9, 9, maj9, m9, 7b9, 7#9, and 7, maj7 and m7 without the fifth; inversions
+  are named over the bass ("C/E"). Fewer than three pitch classes, or a set no shape fits (11th and 13th chords, clusters),
+  get no marker. "Show chord name for selection" still uses the chords file's names ("C Major")
 - All eight tools plus Paint drum (N, the toolbar's + icon: as long as the snap, Alt half of it; a click on a note mutes or
   unmutes it, a right click deletes; Ctrl selects), with velocity and event lanes
 - Quantize (FL's templates and Snap grids, sensitivity, four duration modes, levels), chop (FL's patterns, tied rows, levels, groups), glue, legato, strum,
