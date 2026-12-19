@@ -829,5 +829,5 @@ VST2 loading, and nothing is wired into `os_host::Guarded`, so `guard_unix.c` is
   dropping of calls that do not fit (`cargo test -p os-sandbox`: 9 integration + 5 unit; os-pluginipc 9).
   Not carried: `process_fx_keyed` (sidechain, the key is ignored), extra output ports, `channel_levels`, `channel_voicing`
   (Fruity records), `control_fx` (controller outputs), notes the plugin puts out.
-- Not done, so it stays opt-in: controllers / pitch bend / transport / sidechain / extra outputs / notes out, VST3 and VST2, restart after a
+- Not done, so it stays opt-in: sidechain / extra output ports / notes the plugin puts out, VST3 and VST2, restart after a
   crash from the UI, packaging the helper next to the app. `guard_unix.c` is still what protects the default path.
