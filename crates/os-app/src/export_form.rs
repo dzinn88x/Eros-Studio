@@ -56,15 +56,13 @@ pub const CHECK_HINTS: [&str; 12] = [
     "Show the file in the file manager when the export is done",
     "An Info frame first, so players that read it skip the encoder's delay (some DAWs still play it as silence)",
 ];
-pub const TILE_HINTS: [&str; 4] =
-    ["WAV: uncompressed audio", "FLAC: lossless compressed audio", "MP3: lossy compressed audio", "OGG: Ogg Vorbis lossy compressed audio"];
+pub const TILE_HINTS: [&str; 3] = ["WAV: uncompressed audio", "FLAC: lossless compressed audio", "MP3: lossy compressed audio"];
 /// The combos' hints, by `FHit::Combo` number (`ExportForm::list_items`).
-pub const COMBO_HINTS: [&str; 8] = [
+pub const COMBO_HINTS: [&str; 7] = [
     "WAV bit depth",
     "FLAC bit depth",
     "FLAC compression level (higher: smaller files, slower)",
     "MP3 bitrate",
-    "OGG bitrate",
     "The files' sample rate (the project renders at the device's)",
     "Stereo, or one channel",
     "Interpolation for sampler channels and sample rate conversion (wider: cleaner, slower)",
@@ -179,13 +177,12 @@ impl ExportForm {
             1 => (ex::FLAC_DEPTHS.iter().map(|s| s.to_string()).collect(), o.flac_depth),
             2 => ((0..=8).map(|l| format!("Level {l}")).collect(), usize::from(o.flac_level)),
             3 => kbps(o.mp3_kbps),
-            4 => kbps(o.ogg_kbps),
-            5 => {
+            4 => {
                 let mut v = vec![format!("{} Hz (device)", self.device_rate)];
                 v.extend(ex::RATES.iter().map(|r| format!("{r} Hz")));
                 (v, ex::RATES.iter().position(|&r| r == o.rate).map_or(0, |i| i + 1))
             }
-            6 => (ex::CHANNELS.iter().map(|s| s.to_string()).collect(), o.channels),
+            5 => (ex::CHANNELS.iter().map(|s| s.to_string()).collect(), o.channels),
             _ => (
                 ex::POINTS.iter().map(|&p| if p == 2 { "2-point linear".into() } else if p == 27 { "27-point sinc (playback)".into() } else { format!("{p}-point sinc") }).collect(),
                 ex::POINTS.iter().position(|&p| p == o.points).unwrap_or(3),
@@ -197,7 +194,7 @@ impl ExportForm {
     pub fn combo_text(&self, k: u8) -> String {
         let (items, i) = self.list_items(k);
         let text = items.get(i).cloned().unwrap_or_default();
-        if k == 5 && i == 0 { format!("{} Hz", self.device_rate) } else { text }
+        if k == 4 && i == 0 { format!("{} Hz", self.device_rate) } else { text }
     }
 
     fn pick(&mut self, k: u8, i: usize) {
@@ -207,9 +204,8 @@ impl ExportForm {
             1 => o.flac_depth = i.min(ex::FLAC_DEPTHS.len() - 1),
             2 => o.flac_level = i.min(8) as u8,
             3 => o.mp3_kbps = ex::BITRATES.get(i).copied().unwrap_or(o.mp3_kbps),
-            4 => o.ogg_kbps = ex::BITRATES.get(i).copied().unwrap_or(o.ogg_kbps),
-            5 => o.rate = if i == 0 { 0 } else { ex::RATES.get(i - 1).copied().unwrap_or(0) },
-            6 => o.channels = i.min(ex::CHANNELS.len() - 1),
+            4 => o.rate = if i == 0 { 0 } else { ex::RATES.get(i - 1).copied().unwrap_or(0) },
+            5 => o.channels = i.min(ex::CHANNELS.len() - 1),
             _ => o.points = ex::POINTS.get(i).copied().unwrap_or(o.points),
         }
     }
@@ -220,7 +216,6 @@ impl ExportForm {
             0 => Some(ex::WAV),
             1 | 2 => Some(ex::FLAC),
             3 => Some(ex::MP3),
-            4 => Some(ex::OGG),
             _ => None,
         }
     }
@@ -289,7 +284,7 @@ impl App {
         let song = if song { song_ok } else { !pat_ok };
         let mut o = Options::load(&self.state.session.settings);
         if mp3 {
-            o.formats = [false, false, true, false];
+            o.formats = [false, false, true];
         }
         let name = s.session.path.as_ref().and_then(|p| p.file_stem()).map_or_else(|| "Untitled".to_string(), |n| n.to_string_lossy().into_owned());
         let folder = match crate::settings_file::get("export_folder").map(PathBuf::from).filter(|d| d.is_dir()) {
@@ -541,7 +536,7 @@ impl App {
         self.open_export(false);
         let Some(crate::dialog::Modal { body: Body::Project(Form::Export(f)), .. }) = self.state.dialogs.last_mut() else { return };
         f.tracks = tracks;
-        f.o.formats = [true, false, false, false];
+        f.o.formats = [true, false, false];
         if let Some(n) = name {
             let n: String = n.chars().map(|c| if r#"<>:"/\|?*"#.contains(c) { '_' } else { c }).collect();
             f.name.set(&n);
@@ -600,7 +595,7 @@ mod tests {
         let mut app = app();
         app.act(crate::app::Action::MenuItem(0, FILE_EXPORT_MP3));
         let f = form(&app).expect("the Export form");
-        assert_eq!(f.o.formats, [false, false, true, false]);
+        assert_eq!(f.o.formats, [false, false, true]);
         assert!(!f.song && f.name.text == "Untitled");
         app.dialog_key(&Key::Named(NamedKey::Escape), false, false);
         assert!(form(&app).is_none(), "Esc cancels");
@@ -614,7 +609,7 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         app.act(crate::app::Action::MenuItem(0, FILE_EXPORT));
-        assert_eq!(form(&app).unwrap().o.formats, [true, true, false, false], "WAV (the default) and FLAC");
+        assert_eq!(form(&app).unwrap().o.formats, [true, true, false], "WAV (the default) and FLAC");
         app.dialog_key(&Key::Named(NamedKey::Escape), false, false);
         for e in ["wav", "flac"] {
             let _ = std::fs::remove_file(form_folder().join(format!("Untitled.{e}")));
@@ -641,7 +636,7 @@ mod tests {
         assert_eq!(form(&app).unwrap().o.tail, Tail::Wrap);
 
         click(&mut app, FHit::Tile(ex::MP3 as u8));
-        assert_eq!(form(&app).unwrap().o.formats, [false, false, true, false], "the last format stays");
+        assert_eq!(form(&app).unwrap().o.formats, [false, false, true], "the last format stays");
         // MP3 only: Dither (no integer format) and Split (WAV and FLAC only) are greyed.
         let dither = form(&app).unwrap().o.dither;
         click(&mut app, FHit::Check(0));
@@ -657,10 +652,10 @@ mod tests {
         assert_eq!(form(&app).unwrap().list, Some(3));
         click(&mut app, FHit::Item(ex::BITRATES.len() as u8 - 1));
         assert_eq!((form(&app).unwrap().list, form(&app).unwrap().o.mp3_kbps), (None, 320));
-        click(&mut app, FHit::Combo(5));
+        click(&mut app, FHit::Combo(4));
         click(&mut app, FHit::Item(2));
         assert_eq!(form(&app).unwrap().o.rate, 48000);
-        click(&mut app, FHit::Combo(7));
+        click(&mut app, FHit::Combo(6));
         app.dialog_key(&Key::Named(NamedKey::Escape), false, false);
         assert!(form(&app).is_some_and(|f| f.list.is_none()), "Esc closes the list first");
     }
@@ -676,7 +671,7 @@ mod tests {
         let f = form_below(&app);
         assert_eq!(f.name.text, "a?b");
         let mut g = f.clone();
-        g.o.formats = [true, false, false, false];
+        g.o.formats = [true, false, false];
         g.o.wav_depth = 0;
         g.o.channels = 0;
         g.o.rate = 44100;

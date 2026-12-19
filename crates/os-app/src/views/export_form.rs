@@ -106,7 +106,7 @@ fn quality(ui: &mut Ui, f: &ExportForm, g: Rect, boxes: &mut Vec<(u8, Rect)>) {
     section(ui, g, "Quality");
     let font = Font::new(13);
     let lh = ui.c.line_height(font);
-    for (i, (text, k)) in [("Sample rate", 5u8), ("Channels", 6), ("Resampling", 7)].into_iter().enumerate() {
+    for (i, (text, k)) in [("Sample rate", 4u8), ("Channels", 5), ("Resampling", 6)].into_iter().enumerate() {
         let b = Rect::new(g.x + 110.0, g.y + 28.0 + i as f32 * 26.0, g.right() - 12.0 - (g.x + 110.0), 22.0);
         label(ui, g.x + 12.0, (b.cy() - lh / 2.0).round(), text, true);
         combo(ui, f, b, k, boxes);
@@ -121,7 +121,7 @@ fn formats(ui: &mut Ui, f: &ExportForm, g: Rect, boxes: &mut Vec<(u8, Rect)>) {
     section(ui, g, "Formats");
     let t = ui.t;
     let font = Font::new(13).bold();
-    let combos: [&[(u8, f32)]; 4] = [&[(0, 140.0)], &[(1, 90.0), (2, 90.0)], &[(3, 110.0)], &[(4, 110.0)]];
+    let combos: [&[(u8, f32)]; 3] = [&[(0, 140.0)], &[(1, 90.0), (2, 90.0)], &[(3, 110.0)]];
     for (i, name) in FORMATS.iter().enumerate() {
         let y = g.y + 28.0 + i as f32 * 30.0;
         let tile = Rect::new(g.x + 12.0, y, 64.0, 24.0);

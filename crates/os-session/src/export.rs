@@ -3,24 +3,23 @@
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
 //! FILE > Export: the export's choices (kept in settings.txt), and what is done with the rendered mix: the tail, the
-//! sample rate, the channels, dither, and the WAV, FLAC, MP3 and Ogg Vorbis files with their markers. The render
+//! sample rate, the channels, dither, and the WAV, FLAC and MP3 files with their markers. The render
 //! itself runs on the audio thread (`transport`); the form is `export_form`.
 // spec: audio/export.md
 
 use std::path::{Path, PathBuf};
 
 /// The formats, in the form's order.
-pub const FORMATS: [&str; 4] = ["WAV", "FLAC", "MP3", "OGG"];
-pub const EXTENSIONS: [&str; 4] = ["wav", "flac", "mp3", "ogg"];
+pub const FORMATS: [&str; 3] = ["WAV", "FLAC", "MP3"];
+pub const EXTENSIONS: [&str; 3] = ["wav", "flac", "mp3"];
 pub const WAV: usize = 0;
 pub const FLAC: usize = 1;
 pub const MP3: usize = 2;
-pub const OGG: usize = 3;
 
 /// The WAV depths: 16 and 24-bit integers, 32-bit float.
 pub const WAV_DEPTHS: [&str; 3] = ["16-bit", "24-bit", "32-bit float"];
 pub const FLAC_DEPTHS: [&str; 2] = ["16-bit", "24-bit"];
-/// The MP3 and OGG bitrates, kbps.
+/// The MP3 bitrates, kbps.
 pub const BITRATES: [u32; 8] = [64, 96, 128, 160, 192, 224, 256, 320];
 /// The sample rates besides the device's (index 0).
 pub const RATES: [u32; 5] = [44100, 48000, 88200, 96000, 192000];
@@ -44,15 +43,14 @@ pub enum Tail {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Options {
     /// Formats ticked, by `FORMATS`.
-    pub formats: [bool; 4],
+    pub formats: [bool; 3],
     /// Index in `WAV_DEPTHS`, `FLAC_DEPTHS`.
     pub wav_depth: usize,
     pub flac_depth: usize,
     /// FLAC compression level, 0..=8.
     pub flac_level: u8,
-    /// MP3 and OGG bitrates, kbps (`BITRATES`).
+    /// MP3 bitrate, kbps (`BITRATES`).
     pub mp3_kbps: u32,
-    pub ogg_kbps: u32,
     /// The file's sample rate; 0: the device's.
     pub rate: u32,
     /// Index in `CHANNELS`.
@@ -82,12 +80,11 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Options {
         Options {
-            formats: [true, false, false, false],
+            formats: [true, false, false],
             wav_depth: 2,
             flac_depth: 0,
             flac_level: 5,
             mp3_kbps: 192,
-            ogg_kbps: 192,
             rate: 0,
             channels: 0,
             points: 27,
@@ -147,14 +144,13 @@ impl Options {
     pub fn load(st: &crate::settings_file::SettingsStore) -> Options {
         let mut o = Options::default();
         let num = |k: &str| st.get(k).and_then(|v| v.trim().parse::<u32>().ok());
-        if let Some(m) = num("export_formats").filter(|m| m & 15 != 0) {
+        if let Some(m) = num("export_formats").filter(|m| m & 7 != 0) {
             o.formats = std::array::from_fn(|i| m & (1 << i) != 0);
         }
         o.wav_depth = num("export_wav_depth").map_or(o.wav_depth, |v| (v as usize).min(WAV_DEPTHS.len() - 1));
         o.flac_depth = num("export_flac_depth").map_or(o.flac_depth, |v| (v as usize).min(FLAC_DEPTHS.len() - 1));
         o.flac_level = num("export_flac_level").map_or(o.flac_level, |v| v.min(8) as u8);
         o.mp3_kbps = num("export_mp3").filter(|v| BITRATES.contains(v)).unwrap_or(o.mp3_kbps);
-        o.ogg_kbps = num("export_ogg").filter(|v| BITRATES.contains(v)).unwrap_or(o.ogg_kbps);
         o.rate = num("export_rate").filter(|v| *v == 0 || RATES.contains(v)).unwrap_or(o.rate);
         o.channels = num("export_channels").map_or(o.channels, |v| (v as usize).min(CHANNELS.len() - 1));
         o.points = num("export_points").filter(|v| POINTS.contains(v)).unwrap_or(o.points);
@@ -177,7 +173,6 @@ impl Options {
         st.write("export_flac_depth", &self.flac_depth.to_string());
         st.write("export_flac_level", &self.flac_level.to_string());
         st.write("export_mp3", &self.mp3_kbps.to_string());
-        st.write("export_ogg", &self.ogg_kbps.to_string());
         st.write("export_rate", &self.rate.to_string());
         st.write("export_channels", &self.channels.to_string());
         st.write("export_points", &self.points.to_string());
@@ -214,8 +209,7 @@ impl Options {
             WAV => f64::from(rate) * ch * [2.0, 3.0, 4.0][self.wav_depth],
             // About 60 % of the PCM size (a typical mix; a Lemon Studio estimate).
             FLAC => f64::from(rate) * ch * [2.0, 3.0][self.flac_depth] * 0.6,
-            MP3 => f64::from(self.mp3_kbps) * 125.0,
-            _ => f64::from(self.ogg_kbps) * 125.0,
+            _ => f64::from(self.mp3_kbps) * 125.0,
         }
     }
 }
@@ -548,7 +542,7 @@ fn encode(o: &Options, f: usize, path: &Path, audio: &[f32], rate: u32, meta: &M
             wav_bytes(audio, ch, rate, bits, o.dither, &meta).map_err(err)?
         }
         FLAC => flac_bytes(audio, ch, rate, [16, 24][o.flac_depth], o.flac_level, o.dither).map_err(err)?,
-        MP3 => {
+        _ => {
             // MP3 goes up to 48 kHz: higher rates are brought down to 48 kHz for it.
             if rate > 48000 {
                 let down = resample(audio, usize::from(ch), rate, 48000, o.points);
@@ -557,7 +551,6 @@ fn encode(o: &Options, f: usize, path: &Path, audio: &[f32], rate: u32, meta: &M
                 mp3_bytes(audio, ch, rate, o.mp3_kbps, o.mp3_gapless).map_err(err)?
             }
         }
-        _ => ogg_bytes(audio, ch, rate, o.ogg_kbps).map_err(err)?,
     };
     std::fs::write(path, bytes).map_err(|e| err(e.to_string()))
 }
@@ -728,33 +721,6 @@ fn mp3_bytes(audio: &[f32], ch: u16, rate: u32, kbps: u32, gapless: bool) -> Res
     Ok(out)
 }
 
-/// An Ogg Vorbis file at an average `kbps`.
-#[cfg(not(feature = "export-ogg"))]
-fn ogg_bytes(_audio: &[f32], _ch: u16, _rate: u32, _kbps: u32) -> Result<Vec<u8>, String> {
-    Err("Ogg Vorbis is not in this build".into())
-}
-
-#[cfg(feature = "export-ogg")]
-fn ogg_bytes(audio: &[f32], ch: u16, rate: u32, kbps: u32) -> Result<Vec<u8>, String> {
-    use std::num::{NonZeroU32, NonZeroU8};
-    use vorbis_rs::{VorbisBitrateManagementStrategy, VorbisEncoderBuilder};
-    let e = |e: vorbis_rs::VorbisError| format!("OGG: {e}");
-    let (Some(r), Some(c), Some(br)) = (NonZeroU32::new(rate), NonZeroU8::new(ch as u8), NonZeroU32::new(kbps * 1000))
-    else {
-        return Err("OGG: no rate".into());
-    };
-    let mut b = VorbisEncoderBuilder::new_with_serial(r, c, Vec::new(), 0x4C45_4D4E);
-    b.bitrate_management_strategy(VorbisBitrateManagementStrategy::Abr { average_bitrate: br });
-    let mut enc = b.build().map_err(e)?;
-    let chans = usize::from(ch);
-    for block in audio.chunks(4096 * chans) {
-        let planar: Vec<Vec<f32>> =
-            (0..chans).map(|c| block.iter().skip(c).step_by(chans).copied().collect()).collect();
-        enc.encode_audio_block(&planar).map_err(e)?;
-    }
-    enc.finish().map_err(e)
-}
-
 /// What the running export did since the last look (`poll`).
 pub enum Polled {
     Idle,
@@ -873,13 +839,13 @@ mod tests {
         assert!(frames >= 44100 + delay as usize, "{frames} frames");
     }
 
-    #[cfg(all(feature = "export-flac", feature = "export-mp3", feature = "export-ogg"))]
+    #[cfg(all(feature = "export-flac", feature = "export-mp3"))]
     #[test]
     fn writes_every_format() {
         let dir = std::env::temp_dir().join(format!("lemon-export-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut job = Job::wav(&dir.join("mix.wav"));
-        job.options.formats = [true, true, true, true];
+        job.options.formats = [true, true, true];
         job.options.wav_depth = 1;
         job.options.markers = true;
         job.options.loops = true;
@@ -891,8 +857,8 @@ mod tests {
         let mix = tone(44100, 44100, 440.0);
         let tracks = vec![mix.clone(), mix.clone(), vec![0.0; mix.len()]];
         let files = write(&job, 44100, mix, tracks, 44100).expect("export");
-        // The mix in four formats, the master and Drums stems in WAV and FLAC; the silent track is left out.
-        assert_eq!(files.len(), 8, "{files:?}");
+        // The mix in three formats, the master and Drums stems in WAV and FLAC; the silent track is left out.
+        assert_eq!(files.len(), 7, "{files:?}");
         assert!(dir.join("mix stems").join("01 Drums.flac").exists());
         assert!(!dir.join("mix stems").join("02 Bus 2.wav").exists());
         let wav = std::fs::read(dir.join("mix.wav")).unwrap();

@@ -862,3 +862,14 @@ crashes in a row, other Rust threads, a thread started with `pthread_create` (no
 preserved after 50 crashes, a fault outside a guarded call still kills the process by signal, `after_crash`; os-sandbox
 tests; workspace clippy clean. Not tested: macOS, AArch64 (assembly written, never run), a stack overflow inside a
 guarded call.
+
+### OGG Vorbis export removed (libvorbis was the last C code in the default build)
+`vorbis_rs` (a wrapper around libvorbis, built from C source) is gone, with the `export-ogg` feature in `os-session`,
+`os-app` and `lemonstudio`, its CI line and its docs entry. The Export form has three formats (WAV, FLAC, MP3): the OGG
+row, its bitrate combo and the `ogg_kbps` option are removed and the remaining combos renumbered (sample rate 4,
+channels 5, resampling 6). Old settings load fine: the `export_formats` mask ignores the OGG bit (a mask with only OGG
+falls back to the default) and `export_ogg` is no longer read or written. Reading OGG files is unchanged (symphonia,
+pure Rust). Tested: `cargo clippy --workspace --all-targets` clean; `os-session` export tests (9) and `os-app`
+export_form, pattern_render and mixer tests (108) pass; `notices` regenerated. Not run: the whole workspace test suite.
+What C/C++ is left: `guard.c` and the ASIO SDK (`crates/os-app/asiosdk`), both Windows-only; system libraries
+(ALSA, JACK, Wayland, X11) through `-sys` crates; `astretch` is still a git dependency (the one the user chose).

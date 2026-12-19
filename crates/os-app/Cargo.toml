@@ -10,7 +10,7 @@ workspace = true
 
 [features]
 default = [
-    "vst3", "vst2", "export-flac", "export-mp3", "export-ogg", "midi-io", "device", "fl-native", "rpc", "plugin-windows",
+    "vst3", "vst2", "export-flac", "export-mp3", "midi-io", "device", "fl-native", "rpc", "plugin-windows",
 ]
 # Hosting VST 3 and VST 2 plugins (the session's features).
 vst3 = ["os-session/vst3"]
@@ -18,7 +18,6 @@ vst2 = ["os-session/vst2"]
 # The export encoders (the session's features).
 export-flac = ["os-session/export-flac"]
 export-mp3 = ["os-session/export-mp3"]
-export-ogg = ["os-session/export-ogg"]
 # The system's MIDI ports.
 midi-io = ["os-session/midi-io", "dep:midir"]
 # The system's audio devices (the session's feature).
