@@ -49,7 +49,7 @@ pub fn enabled() -> bool {
     std::env::var_os("EROS_SANDBOX").is_some_and(|v| v != "0" && !v.is_empty())
 }
 
-/// Creates plugin `desc` (a CLAP plugin) in a helper process, at 48 kHz until [`Plugin::activate`] says otherwise.
+/// Creates plugin `desc` (a CLAP or VST 3 plugin) in a helper process, at 48 kHz until [`Plugin::activate`] says otherwise.
 /// `Err`: the helper could not start or the plugin did not load (what the plugin said, or that its helper ended).
 pub fn create(desc: Descriptor, helper: PathBuf) -> Result<SharedPlugin, String> {
     let mut p = RemotePlugin {
@@ -547,7 +547,7 @@ impl Plugin for RemotePlugin {
 
 /// True for the plugin kinds the helper can run.
 pub fn runs_here(d: &Descriptor) -> bool {
-    d.format == os_host::Format::Clap && matches!(d.kind, Kind::Instrument | Kind::Effect)
+    matches!(d.format, os_host::Format::Clap | os_host::Format::Vst3) && matches!(d.kind, Kind::Instrument | Kind::Effect)
 }
 
 #[cfg(test)]

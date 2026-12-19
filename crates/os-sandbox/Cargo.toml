@@ -21,6 +21,7 @@ os-pluginipc.workspace = true
 os-host.workspace = true
 os-engine.workspace = true
 os-clap = { path = "../os-clap" }
+os-vst3 = { path = "../os-vst3" }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 x11rb = "0.13"

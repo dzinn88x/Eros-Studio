@@ -2781,6 +2781,7 @@ dependencies = [
  "os-engine",
  "os-host",
  "os-pluginipc",
+ "os-vst3",
  "x11rb",
 ]
 

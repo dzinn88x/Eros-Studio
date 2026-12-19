@@ -4,7 +4,7 @@
 
 //! `eros-plugin-host`: runs one third-party plugin for the DAW (`os_sandbox::Remote`), so that a crash in the plugin
 //! ends this process and not the DAW. It is started with the descriptors of its audio memory, doorbell and control
-//! socket (`--fds=shm,bell,wire`) and the audio shape (`--shape=inputs,outputs,max_frames`). CLAP only for now.
+//! socket (`--fds=shm,bell,wire`) and the audio shape (`--shape=inputs,outputs,max_frames`). CLAP and VST 3.
 
 #[cfg(not(unix))]
 fn main() {
@@ -257,9 +257,11 @@ mod unix {
     }
 
     fn load(path: &Path, class: &str) -> Result<os_host::SharedPlugin, String> {
-        let lib = os_clap::Library::load(path)?;
-        let id = if class.is_empty() { lib.plugins.first().map(|d| d.id.clone()).ok_or("the file has no plugins")? } else { class.to_owned() };
-        let shared = os_host::Library::create(lib as Arc<dyn os_host::Library>, &id)?;
-        Ok(shared)
+        let lib: Arc<dyn os_host::Library> = match path.extension().and_then(|e| e.to_str()) {
+            Some("vst3") => os_vst3::Module::load(path)?,
+            _ => os_clap::Library::load(path)?,
+        };
+        let id = if class.is_empty() { lib.plugins().first().map(|d| d.id.clone()).ok_or("the file has no plugins")? } else { class.to_owned() };
+        os_host::Library::create(lib, &id)
     }
 }

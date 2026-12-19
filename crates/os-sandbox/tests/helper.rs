@@ -14,9 +14,13 @@ use os_sandbox::{Remote, Spawn};
 static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn sampler() -> Option<PathBuf> {
+    sampler_as("clap")
+}
+
+fn sampler_as(ext: &str) -> Option<PathBuf> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let own = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.parent()?.parent()?.to_path_buf()));
-    own.into_iter().chain(["target-dev", "target"].map(|t| root.join(t))).map(|t| t.join("bundled").join("Eros Sampler.clap")).find(|p| p.exists())
+    own.into_iter().chain(["target-dev", "target"].map(|t| root.join(t))).map(|t| t.join("bundled").join(format!("Eros Sampler.{ext}"))).find(|p| p.exists())
 }
 
 fn start() -> Option<Remote> {
@@ -118,9 +122,33 @@ mod as_a_plugin {
     use super::*;
 
     fn remote_sampler() -> Option<os_host::SharedPlugin> {
-        let path = sampler()?;
-        let lib = os_clap::Library::load(&path).expect("load");
-        let desc = lib.plugins[0].clone();
+        remote_sampler_as("clap")
+    }
+
+    fn library(ext: &str) -> Option<std::sync::Arc<dyn os_host::Library>> {
+        let path = sampler_as(ext)?;
+        Some(if ext == "vst3" { os_vst3::Module::load(&path).expect("load") } else { os_clap::Library::load(&path).expect("load") })
+    }
+
+    /// The same plugin in this process.
+    fn local(ext: &str) -> Option<os_host::SharedPlugin> {
+        let lib = library(ext)?;
+        let id = lib.plugins()[0].id.clone();
+        Some(os_host::Library::create(lib, &id).expect("create"))
+    }
+
+    /// What a plugin's state looks like for a sample: nih-plug's JSON, with a length in front for CLAP.
+    fn state_for(ext: &str, json: &str) -> Vec<u8> {
+        if ext == "vst3" {
+            return json.as_bytes().to_vec();
+        }
+        let mut b = (json.len() as u64).to_le_bytes().to_vec();
+        b.extend_from_slice(json.as_bytes());
+        b
+    }
+
+    fn remote_sampler_as(ext: &str) -> Option<os_host::SharedPlugin> {
+        let desc = library(ext)?.plugins()[0].clone();
         Some(os_sandbox::plugin::create(desc, PathBuf::from(env!("CARGO_BIN_EXE_eros-plugin-host"))).expect("created"))
     }
 
@@ -185,14 +213,11 @@ mod as_a_plugin {
         assert!(!p.activate(44_100), "a stopped instance is not started again");
     }
 
-    #[test]
-    fn its_parameters_are_listed_set_read_back_and_named_like_the_plugins_own() {
+    fn its_parameters_are_listed_set_read_back_and_named_like_the_plugins_own_for(ext: &str) {
         let _one = super::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(shared) = remote_sampler() else { return };
+        let Some(shared) = remote_sampler_as(ext) else { return };
         // The same plugin loaded in this process, for comparison.
-        let lib = os_clap::Library::load(&sampler().unwrap()).unwrap();
-        let id = lib.plugins[0].id.clone();
-        let local = os_host::Library::create(lib, &id).unwrap();
+        let local = local(ext).unwrap();
         let (local, mut remote) = (local.lock().unwrap(), shared.lock().unwrap());
         assert!(remote.param_count() > 5, "the sampler has parameters");
         assert_eq!(remote.param_count(), local.param_count());
@@ -210,15 +235,24 @@ mod as_a_plugin {
         assert_eq!(remote.param_value(0xDEAD_BEEF), None);
     }
 
+    #[test]
+    fn its_parameters_are_listed_set_read_back_and_named_like_the_plugins_own() {
+        its_parameters_are_listed_set_read_back_and_named_like_the_plugins_own_for("clap");
+    }
+
+    #[test]
+    fn the_vst3_its_parameters_are_listed_set_read_back_and_named_like_the_plugins_own() {
+        its_parameters_are_listed_set_read_back_and_named_like_the_plugins_own_for("vst3");
+    }
+
     /// The editor of a plugin in the helper process opens inside a window of this process (needs a display: run under
     /// `xvfb-run`; skipped without one).
     #[cfg(target_os = "linux")]
-    #[test]
-    fn its_editor_opens_inside_the_daws_window_and_closes() {
+    fn its_editor_opens_inside_the_daws_window_and_closes_for(ext: &str) {
         use x11rb::connection::Connection;
         use x11rb::protocol::xproto::{ConnectionExt, CreateWindowAux, WindowClass};
         let _one = super::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(shared) = remote_sampler() else { return };
+        let Some(shared) = remote_sampler_as(ext) else { return };
         let Ok((conn, screen)) = x11rb::connect(None) else {
             eprintln!("no X display; skipped");
             return;
@@ -250,14 +284,23 @@ mod as_a_plugin {
         p.close_editor();
     }
 
-    /// What the engine does, done to the plugin in this process and to the same plugin in the helper, sounds the same.
+    #[cfg(target_os = "linux")]
     #[test]
-    fn it_sounds_like_the_same_plugin_in_process() {
+    fn its_editor_opens_inside_the_daws_window_and_closes() {
+        its_editor_opens_inside_the_daws_window_and_closes_for("clap");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_vst3_its_editor_opens_inside_the_daws_window_and_closes() {
+        its_editor_opens_inside_the_daws_window_and_closes_for("vst3");
+    }
+
+    /// What the engine does, done to the plugin in this process and to the same plugin in the helper, sounds the same.
+    fn it_sounds_like_the_same_plugin_in_process_for(ext: &str) {
         let _one = super::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(shared) = remote_sampler() else { return };
-        let lib = os_clap::Library::load(&sampler().unwrap()).unwrap();
-        let id = lib.plugins[0].id.clone();
-        let local = os_host::Library::create(lib, &id).unwrap();
+        let Some(shared) = remote_sampler_as(ext) else { return };
+        let local = local(ext).unwrap();
 
         // A sample for both, through the plugin's state (nih-plug: JSON after a u64 length).
         let wav = std::env::temp_dir().join(format!("os-sandbox-parity-{}.wav", std::process::id()));
@@ -267,8 +310,7 @@ mod as_a_plugin {
         let inner = format!("\"{}\"", wav.to_string_lossy().replace('\\', "\\\\"));
         let field = format!("\"{}\"", inner.replace('\\', "\\\\").replace('"', "\\\""));
         let json = format!("{{\"version\":\"0.0.1\",\"params\":{{}},\"fields\":{{\"sample-path\":{field}}}}}");
-        let mut blob = (json.len() as u64).to_le_bytes().to_vec();
-        blob.extend_from_slice(json.as_bytes());
+        let blob = state_for(ext, &json);
 
         let (mut a, mut b) = (local.lock().unwrap(), shared.lock().unwrap());
         assert!(a.load_state(&blob) && b.load_state(&blob));
@@ -310,5 +352,15 @@ mod as_a_plugin {
         let diff = out[0].0.iter().zip(&out[1].0).chain(out[0].1.iter().zip(&out[1].1)).fold(0.0f32, |m, (x, y)| m.max((x - y).abs()));
         assert!(diff < 1e-4, "the helper sounds like the plugin in process: biggest difference {diff} against a peak of {loud}");
         assert_eq!(a.active(), b.active());
+    }
+
+    #[test]
+    fn it_sounds_like_the_same_plugin_in_process() {
+        it_sounds_like_the_same_plugin_in_process_for("clap");
+    }
+
+    #[test]
+    fn the_vst3_sounds_like_the_same_plugin_in_process() {
+        it_sounds_like_the_same_plugin_in_process_for("vst3");
     }
 }

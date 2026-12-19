@@ -829,5 +829,11 @@ VST2 loading, and nothing is wired into `os_host::Guarded`, so `guard_unix.c` is
   dropping of calls that do not fit (`cargo test -p os-sandbox`: 9 integration + 5 unit; os-pluginipc 9).
   Not carried: `process_fx_keyed` (sidechain, the key is ignored), extra output ports, `channel_levels`, `channel_voicing`
   (Fruity records), `control_fx` (controller outputs), notes the plugin puts out.
-- Not done, so it stays opt-in: sidechain / extra output ports / notes the plugin puts out, VST3 and VST2, restart after a
+- Step 7: VST 3. `eros-plugin-host` loads a `.vst3` bundle through `os-vst3` (by file extension) exactly like a CLAP file,
+  and `RemotePlugin` / `LazyLibrary` accept both (`runs_here`: CLAP or VST 3, instrument or effect), so `EROS_SANDBOX=1`
+  now covers VST 3 too. The parity, parameter and X11 editor tests run for both formats against the bundled Eros Sampler
+  (`cargo test -p os-sandbox`: 12 integration tests, under `xvfb-run`; VST 3 state is the plugin's raw JSON, CLAP's has a
+  length in front). Not tested: a third-party VST 3 plugin, VST 3 plugin context menus (`take_menu`), VST 3 editors that
+  resize themselves, and VST 2 (not wanted: left on the in-process guard).
+- Not done, so it stays opt-in: sidechain / extra output ports / notes the plugin puts out, plugin context menus, VST2, restart after a
   crash from the UI, packaging the helper next to the app. `guard_unix.c` is still what protects the default path.
