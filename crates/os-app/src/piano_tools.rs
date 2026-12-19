@@ -78,6 +78,16 @@ pub enum NCmd {
     DeleteNotes,
     /// Tools > Detect chords: a time marker named after each chord the notes play (the selection's, else the channel's).
     DetectChords,
+    /// ▸ Edit > Cut, Copy, Paste (Ctrl+X, Ctrl+C, Ctrl+V): the selection through the piano roll's own clipboard.
+    Cut,
+    Copy,
+    Paste,
+    /// ▸ Edit > Shift left / right (Shift+Left / Right): the notes by one snap unit (a tick with no snap).
+    ShiftTime(i8),
+    /// ▸ Edit > Rotate left / right (Shift+Ctrl+Left / Right): by one snap unit, wrapping inside the notes' span.
+    Rotate(i8),
+    /// ▸ Edit > Transpose: by `n` semitones (Shift+Up / Down: 1; Ctrl+Up / Down: 12).
+    Transpose(i32),
 }
 
 fn item(label: &'static str, c: NCmd) -> PItem {
@@ -113,7 +123,7 @@ pub fn tools_menu(s: &State, x: f32, y: f32) -> Popup {
         item("Randomize...", Dialog(Tool::Randomize)).key("Alt+R"),
         item("Scale levels...", Dialog(Tool::Levels)).key("Alt+X"),
         item("LFO...", Dialog(Tool::Lfo)).key("Alt+O"),
-        item("Detect chords", DetectChords),
+        item("Detect chords", DetectChords).key("Alt+D"),
         PItem::head("View"),
         item("Ghost channels", Ghosts).key("Alt+V").mark(Mark::Check(s.piano.ghosts)),
         item("Note grid highlights", Highlights).key("Alt+B").mark(Mark::Check(s.piano.highlights)),
@@ -140,7 +150,18 @@ pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
             "Edit",
             vec![
                 item("Duplicate", NCmd::Duplicate).key("Ctrl+B"),
+                item("Cut", NCmd::Cut).key("Ctrl+X"),
+                item("Copy", NCmd::Copy).key("Ctrl+C"),
+                item("Paste", NCmd::Paste).key("Ctrl+V"),
                 item("Delete", NCmd::DeleteNotes).key("Del"),
+                item("Shift left", NCmd::ShiftTime(-1)).key("Shift+Left"),
+                item("Shift right", NCmd::ShiftTime(1)).key("Shift+Right"),
+                item("Rotate left", NCmd::Rotate(-1)).key("Shift+Ctrl+Left"),
+                item("Rotate right", NCmd::Rotate(1)).key("Shift+Ctrl+Right"),
+                item("Transpose up", NCmd::Transpose(1)).key("Shift+Up"),
+                item("Transpose down", NCmd::Transpose(-1)).key("Shift+Down"),
+                item("Transpose one octave up", NCmd::Transpose(12)).key("Ctrl+Up"),
+                item("Transpose one octave down", NCmd::Transpose(-12)).key("Ctrl+Down"),
                 item("Discard lengths", NCmd::DiscardLengths).key("Shift+D"),
                 item("Mute", NCmd::Mute(true)).key("Alt+M"),
                 item("Unmute", NCmd::Mute(false)).key("Alt+Shift+M"),
@@ -310,6 +331,7 @@ pub fn key(app: &mut App, key: &crate::keys::Key, ctrl: bool, alt: bool) -> bool
         Key::Character(c) if alt && !ctrl && is(c, "x") => NCmd::Dialog(crate::piano_dlg::Tool::Levels),
         Key::Character(c) if alt && !ctrl && is(c, "o") => NCmd::Dialog(crate::piano_dlg::Tool::Lfo),
         Key::Character(c) if alt && !ctrl && is(c, "r") => NCmd::Dialog(crate::piano_dlg::Tool::Randomize),
+        Key::Character(c) if alt && !ctrl && !shift && is(c, "d") => NCmd::DetectChords,
         Key::Character(c) if alt && !ctrl && is(c, "v") => NCmd::Ghosts,
         Key::Character(c) if alt && !ctrl && !shift && is(c, "b") => NCmd::Highlights,
         Key::Character(c) if alt && !ctrl && !shift && is(c, "t") => NCmd::AddMarker,
@@ -560,6 +582,52 @@ pub fn run(app: &mut App, cmd: NCmd) -> Option<String> {
             if none { "Piano roll: no muted notes".into() } else { "Piano roll: selected the muted notes".into() }
         }
         NCmd::DetectChords => return Some(detect_chords(s)),
+        NCmd::Copy | NCmd::Cut => {
+            let ch = piano::channel(s)?;
+            let sel = s.piano.selection(s.pattern(), Some(ch));
+            let notes = piano::notes(&s.session);
+            let clip: Vec<Note> = sel.iter().filter_map(|&i| notes.get(i).copied()).collect();
+            if clip.is_empty() {
+                return Some("Piano roll: select notes first".into());
+            }
+            let n = clip.len();
+            s.piano.clipboard = clip;
+            if cmd == NCmd::Cut {
+                piano::snapshot_as(&mut s.session, "Piano roll cut notes");
+                piano::delete(s, sel);
+                s.session.dirty = true;
+                format!("Piano roll: cut {n} notes")
+            } else {
+                format!("Piano roll: copied {n} notes")
+            }
+        }
+        NCmd::Paste => {
+            let clip = s.piano.clipboard.clone();
+            if clip.is_empty() {
+                return Some("Piano roll: nothing to paste".into());
+            }
+            let at = piano::paste_tick(s, &clip);
+            piano::paste(s, &clip, at);
+            s.session.dirty = true;
+            format!("Piano roll: pasted {} notes", clip.len())
+        }
+        NCmd::ShiftTime(dir) | NCmd::Rotate(dir) => {
+            let step = i64::from(unit.unwrap_or(1)) * i64::from(dir);
+            let idx = piano::targets(s);
+            let moved = if matches!(cmd, NCmd::Rotate(_)) { piano::rotate(s, &idx, step) } else { piano::shift(s, &idx, step, 0) };
+            if moved {
+                s.session.dirty = true;
+            }
+            done(moved, if matches!(cmd, NCmd::Rotate(_)) { "rotated" } else { "shifted" })
+        }
+        NCmd::Transpose(n) => {
+            let idx = piano::targets(s);
+            let moved = piano::shift(s, &idx, 0, n);
+            if moved {
+                s.session.dirty = true;
+            }
+            done(moved, "transposed")
+        }
         NCmd::DeleteNotes => {
             let idx = piano::targets(s);
             if idx.is_empty() {

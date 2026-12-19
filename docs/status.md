@@ -66,12 +66,11 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 ## 🚧 Piano roll
 
 - Not yet: the view options corner button (greyed; the ▸ button now opens a Piano roll menu with File, Edit, Tools, Snap,
-  Select, Group and View, but not FL's whole list: no Open/Save score, MIDI clipboard, Cut/Copy/Paste, shift, rotate or
-  transpose entries, Insert/Delete space, Trim, further Select entries, Zoom, Time markers beyond Add one, or the View
+  Select, Group and View (Edit: Cut, Copy, Paste, Delete, Shift, Rotate, Transpose), but not FL's whole list: no Open/Save score, MIDI clipboard, Insert/Delete space, Trim, further Select entries, Zoom, Time markers beyond Add one, or the View
   ▸ Grid, Content and Time submenus; Note properties, the Scale and chord helpers and Paint drum exist); note
   colours (the tab is greyed); toggles for slide and portamento notes (an opt-in hold gesture makes them); Riff machine
   (only a sort-order test string mentions it), Articulate and scripts; selecting by note group; a sound for the Release lane (the engine reads no release velocity)
-- Detect chords (Tools menu, toolbar and ▸): a time marker named after each chord the selected notes play (the channel's
+- Detect chords (Alt+D, or the Tools menu of the toolbar and of ▸): a time marker named after each chord the selected notes play (the channel's
   notes with none selected; muted ones left out), at the start of the chord, kept once when run again, one undo step.
   It finds the chords of the chords file only (the ones "Show chord name for selection" names), so extended chords and
   inversions with extra notes get no marker

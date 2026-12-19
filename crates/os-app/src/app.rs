@@ -17921,6 +17921,73 @@ mod tests {
         }
         crate::piano_tools::run(&mut app, NCmd::DetectChords);
         assert!(!marks(&mut app).iter().any(|(_, n)| *n == f));
+        // Alt+D on the keyboard runs it: unmute the F chord and its marker comes back.
+        for n in piano::pattern_mut(&mut app.state.session).notes.iter_mut().filter(|n| n.position == 384) {
+            n.set_muted(false);
+        }
+        app.key(&crate::keys::Key::Character("d".into()), false, true);
+        assert!(marks(&mut app).iter().any(|(_, n)| *n == f), "Alt+D detects the chords");
+    }
+
+    /// ▸ Edit: Cut, Copy and Paste through the piano roll's clipboard (Ctrl+X cuts), Shift and Rotate by one snap unit,
+    /// Transpose by a semitone or an octave; each acts on the selection, or the channel's notes with none selected.
+    #[test]
+    fn piano_roll_menu_edit_commands() {
+        use crate::piano_tools::{NCmd, run};
+        let Ok(mut cv) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        app.state.z = vec![Win::PianoRoll];
+        app.state.selected_channel = 0;
+        frame(&mut app, &mut cv, None);
+        let ch = piano::channel(&app.state).expect("a channel");
+        let unit = crate::piano_snap::unit(&app.state).expect("a unit");
+        for (i, k) in [60u16, 64, 67].into_iter().enumerate() {
+            let mut n = Note::step(ch, unit * i as u32 * 2);
+            n.key = k;
+            n.length = unit;
+            piano::pattern_mut(&mut app.state.session).notes.push(n);
+        }
+        let keys = |app: &mut App| {
+            let mut v: Vec<(u32, u16)> = piano::pattern_mut(&mut app.state.session).notes.iter().filter(|n| n.channel == ch).map(|n| (n.position, n.key)).collect();
+            v.sort();
+            v
+        };
+        let start = keys(&mut app);
+        assert_eq!(start.len(), 3);
+        run(&mut app, NCmd::Transpose(12));
+        assert_eq!(keys(&mut app).iter().map(|n| n.1).collect::<Vec<_>>(), [72, 76, 79]);
+        run(&mut app, NCmd::Transpose(-12));
+        run(&mut app, NCmd::Transpose(1));
+        assert_eq!(keys(&mut app).iter().map(|n| n.1).collect::<Vec<_>>(), [61, 65, 68]);
+        run(&mut app, NCmd::Transpose(-1));
+        assert_eq!(keys(&mut app), start);
+        run(&mut app, NCmd::ShiftTime(1));
+        assert_eq!(keys(&mut app).iter().map(|n| n.0).collect::<Vec<_>>(), start.iter().map(|n| n.0 + unit).collect::<Vec<_>>());
+        run(&mut app, NCmd::ShiftTime(-1));
+        assert_eq!(keys(&mut app), start);
+        // Rotate keeps the notes inside their span: the same positions, moved one unit and wrapped.
+        run(&mut app, NCmd::Rotate(1));
+        let rot = keys(&mut app);
+        assert_ne!(rot, start);
+        assert_eq!(rot.len(), 3);
+        run(&mut app, NCmd::Rotate(-1));
+        assert_eq!(keys(&mut app), start, "rotate back");
+        // Copy, then paste adds the same notes; Cut removes the selection and puts it on the clipboard.
+        assert!(run(&mut app, NCmd::Copy).is_some_and(|m| m.contains("select")), "copy needs a selection");
+        run(&mut app, NCmd::SelectAll);
+        run(&mut app, NCmd::Copy);
+        assert_eq!(app.state.piano.clipboard.len(), 3);
+        run(&mut app, NCmd::Paste);
+        assert_eq!(keys(&mut app).len(), 6);
+        run(&mut app, NCmd::SelectAll);
+        run(&mut app, NCmd::Cut);
+        assert_eq!(keys(&mut app).len(), 0);
+        assert_eq!(app.state.piano.clipboard.len(), 6);
+        // Ctrl+X on the keyboard does the same.
+        run(&mut app, NCmd::Paste);
+        run(&mut app, NCmd::SelectAll);
+        app.key(&crate::keys::Key::Character("x".into()), true, false);
+        assert_eq!(keys(&mut app).len(), 0, "Ctrl+X cut them");
     }
 
     /// Paint drum (N, the manual's "Adds multiple notes as you drag"): notes as long as the snap along the row, half of
