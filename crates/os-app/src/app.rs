@@ -17878,6 +17878,51 @@ mod tests {
         assert_eq!(count(&app), 1, "only the muted note is left");
     }
 
+    /// Tools > Detect chords: a marker named after each chord, kept once on a second run, one undo step; muted notes and
+    /// pieces that are no chord of the chords file get none.
+    #[test]
+    fn detect_chords_adds_named_markers() {
+        use crate::piano_tools::{NCmd, chord_marks};
+        let name = |k: &[i32]| crate::chord_stamp::name_of_keys(k).expect("a chord of the file");
+        let (c, f) = (name(&[60, 64, 67]), name(&[65, 69, 72]));
+        // C then F over two bars each; a lone note after them is no chord.
+        let mut notes: Vec<(u32, u32, i32)> = [60, 64, 67].iter().map(|&k| (0, 384, k)).collect();
+        notes.extend([65, 69, 72].iter().map(|&k| (384, 768, k)));
+        notes.push((768, 960, 50));
+        assert_eq!(chord_marks(&notes), [(0, c.clone()), (384, f.clone())]);
+        // A chord split into pieces by a passing note stays one while the name does not change.
+        notes.push((96, 192, 60));
+        assert_eq!(chord_marks(&notes), [(0, c.clone()), (384, f.clone())]);
+
+        let Ok(mut cv) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        app.state.z = vec![Win::PianoRoll];
+        app.state.selected_channel = 0;
+        frame(&mut app, &mut cv, None);
+        let ch = piano::channel(&app.state).expect("a channel");
+        for &(a, b, k) in &notes[..6] {
+            let mut n = Note::step(ch, a);
+            n.key = k as u16;
+            n.length = b - a;
+            piano::pattern_mut(&mut app.state.session).notes.push(n);
+        }
+        let marks = |app: &mut App| -> Vec<(u32, String)> {
+            piano::pattern_mut(&mut app.state.session).markers.iter().filter(|m| m.kind == 0).map(|m| (m.position, m.name.clone())).collect()
+        };
+        crate::piano_tools::run(&mut app, NCmd::DetectChords);
+        let got = marks(&mut app);
+        assert!(got.contains(&(0, c.clone())) && got.contains(&(384, f.clone())), "{got:?}");
+        crate::piano_tools::run(&mut app, NCmd::DetectChords);
+        assert_eq!(marks(&mut app), got, "a second run adds nothing");
+        // Muted notes are left out: mute the F chord and its marker is not made again after removing it.
+        piano::pattern_mut(&mut app.state.session).markers.retain(|m| m.name != f);
+        for n in piano::pattern_mut(&mut app.state.session).notes.iter_mut().filter(|n| n.position == 384) {
+            n.set_muted(true);
+        }
+        crate::piano_tools::run(&mut app, NCmd::DetectChords);
+        assert!(!marks(&mut app).iter().any(|(_, n)| *n == f));
+    }
+
     /// Paint drum (N, the manual's "Adds multiple notes as you drag"): notes as long as the snap along the row, half of
     /// it with Alt; a left click on a note mutes or unmutes it, a right click deletes it.
     #[test]

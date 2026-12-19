@@ -76,6 +76,8 @@ pub enum NCmd {
     SelectMuted,
     /// ▸ Edit > Delete: the selection, or every note of the channel with none selected (the Delete key).
     DeleteNotes,
+    /// Tools > Detect chords: a time marker named after each chord the notes play (the selection's, else the channel's).
+    DetectChords,
 }
 
 fn item(label: &'static str, c: NCmd) -> PItem {
@@ -111,6 +113,7 @@ pub fn tools_menu(s: &State, x: f32, y: f32) -> Popup {
         item("Randomize...", Dialog(Tool::Randomize)).key("Alt+R"),
         item("Scale levels...", Dialog(Tool::Levels)).key("Alt+X"),
         item("LFO...", Dialog(Tool::Lfo)).key("Alt+O"),
+        item("Detect chords", DetectChords),
         PItem::head("View"),
         item("Ghost channels", Ghosts).key("Alt+V").mark(Mark::Check(s.piano.ghosts)),
         item("Note grid highlights", Highlights).key("Alt+B").mark(Mark::Check(s.piano.highlights)),
@@ -556,6 +559,7 @@ pub fn run(app: &mut App, cmd: NCmd) -> Option<String> {
             s.piano.select(s.pattern(), ch, muted);
             if none { "Piano roll: no muted notes".into() } else { "Piano roll: selected the muted notes".into() }
         }
+        NCmd::DetectChords => return Some(detect_chords(s)),
         NCmd::DeleteNotes => {
             let idx = piano::targets(s);
             if idx.is_empty() {
@@ -709,15 +713,68 @@ pub fn scale_name(mode: i32, root: i32) -> String {
 /// Add a time marker to the current pattern at `tick` snapped down to a step (§10a). Saved with the pattern
 /// (flp/events/patterns.md, metadata block), kept sorted by position.
 pub fn add_marker(s: &mut State, tick: u32) -> String {
+    add_named_marker(s, tick, None)
+}
+
+/// A time marker at `tick` (on the step grid when `name` is None, as the button does; exactly there otherwise).
+fn add_named_marker(s: &mut State, tick: u32, name: Option<&str>) -> String {
     let step = u32::from(s.session.project.ppq.max(4)) / 4;
-    let tick = tick - tick % step;
+    let tick = if name.is_some() { tick } else { tick - tick % step };
     let markers = &mut piano::pattern_mut(&mut s.session).markers;
     let n = markers.iter().filter(|m| m.kind == 0).count() + 1;
-    let name = format!("Marker {n}");
+    let name = name.map_or_else(|| format!("Marker {n}"), str::to_string);
     let at = markers.partition_point(|m| m.position <= tick);
     markers.insert(at, os_model::TimeMarker::new(tick, &name));
     let bar = tick / (step * 16) + 1;
     format!("Piano roll: added \"{name}\" at bar {bar}")
+}
+
+/// The chords the notes play, as (start tick, name): the time is cut wherever a note starts or ends, each piece named by
+/// `chord_stamp::name_of_keys` (a piece whose notes make no chord of the chords file has no name), and neighbouring
+/// pieces with the same name are one chord. `notes` are (start, end, key); muted ones are left out by the caller.
+pub fn chord_marks(notes: &[(u32, u32, i32)]) -> Vec<(u32, String)> {
+    let mut cuts: Vec<u32> = notes.iter().flat_map(|&(a, b, _)| [a, b]).collect();
+    cuts.sort_unstable();
+    cuts.dedup();
+    let mut out: Vec<(u32, String)> = Vec::new();
+    let mut last: Option<String> = None;
+    for w in cuts.windows(2) {
+        let keys: Vec<i32> = notes.iter().filter(|&&(a, b, _)| a <= w[0] && b >= w[1] && a < b).map(|&(_, _, k)| k).collect();
+        let name = crate::chord_stamp::name_of_keys(&keys);
+        if name.is_some() && name != last {
+            out.push((w[0], name.clone().unwrap_or_default()));
+        }
+        last = name;
+    }
+    out
+}
+
+/// Tools > Detect chords: a time marker named after each chord the selected notes play, or every note of the channel
+/// with nothing selected (muted notes are left out). A marker of that name already there is kept, not doubled. One undo
+/// step. Only chords of the chords file are found (the same ones "Show chord name for selection" names).
+pub fn detect_chords(s: &mut State) -> String {
+    let idx = piano::targets(s);
+    let notes: Vec<(u32, u32, i32)> = idx
+        .iter()
+        .filter_map(|&i| piano::notes(&s.session).get(i).copied())
+        .filter(|n| !n.muted())
+        .map(|n| (n.position, n.position + piano::shown_len(&s.session, &n), i32::from(n.key)))
+        .collect();
+    let marks = chord_marks(&notes);
+    if marks.is_empty() {
+        return "Piano roll: no chords found".into();
+    }
+    piano::snapshot_as(&mut s.session, "Piano roll detect chords");
+    let mut added = 0;
+    for (tick, name) in &marks {
+        let there = piano::pattern_mut(&mut s.session).markers.iter().any(|m| m.kind == 0 && m.position == *tick && m.name == *name);
+        if !there {
+            add_named_marker(s, *tick, Some(name));
+            added += 1;
+        }
+    }
+    s.session.dirty = true;
+    format!("Piano roll: {} chord{} found, {added} marker{} added", marks.len(), if marks.len() == 1 { "" } else { "s" }, if added == 1 { "" } else { "s" })
 }
 
 /// Ctrl+B (§9): copy the selection (or every note of the channel) right after its end. With a time selection (§10) the

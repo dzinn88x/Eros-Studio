@@ -71,6 +71,10 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
   ▸ Grid, Content and Time submenus; Note properties, the Scale and chord helpers and Paint drum exist); note
   colours (the tab is greyed); toggles for slide and portamento notes (an opt-in hold gesture makes them); Riff machine
   (only a sort-order test string mentions it), Articulate and scripts; selecting by note group; a sound for the Release lane (the engine reads no release velocity)
+- Detect chords (Tools menu, toolbar and ▸): a time marker named after each chord the selected notes play (the channel's
+  notes with none selected; muted ones left out), at the start of the chord, kept once when run again, one undo step.
+  It finds the chords of the chords file only (the ones "Show chord name for selection" names), so extended chords and
+  inversions with extra notes get no marker
 - All eight tools plus Paint drum (N, the toolbar's + icon: as long as the snap, Alt half of it; a click on a note mutes or
   unmutes it, a right click deletes; Ctrl selects), with velocity and event lanes
 - Quantize (FL's templates and Snap grids, sensitivity, four duration modes, levels), chop (FL's patterns, tied rows, levels, groups), glue, legato, strum,
