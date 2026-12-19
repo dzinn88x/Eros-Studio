@@ -837,3 +837,12 @@ VST2 loading, and nothing is wired into `os_host::Guarded`, so `guard_unix.c` is
   resize themselves, and VST 2 (not wanted: left on the in-process guard).
 - Not done, so it stays opt-in: sidechain / extra output ports / notes the plugin puts out, plugin context menus, VST2, restart after a
   crash from the UI, packaging the helper next to the app. `guard_unix.c` is still what protects the default path.
+
+### Sandbox is now the default (Linux and macOS)
+Third-party CLAP and VST 3 instruments and effects run in `eros-plugin-host` unless `EROS_SANDBOX=0` (or `off`, `false`,
+`no`). The built-in plugins (Eros Sampler and the other linked ones) are not affected. If the helper is not next to the
+program (`cargo build -p lemonstudio` alone does not build it: use `cargo build --release` for the workspace,
+`cargo build -p lemonstudio -p os-sandbox`, or `tools/run-sandbox.sh`; or set `EROS_PLUGIN_HOST`), the plugin loads in
+the app as before and a line on stderr says so once. VST 2 and Windows keep the in-process signal guard. `guard_unix.c`
+stays for those paths and as the fallback. Tested: `enabled()` for every spelling, os-session tests, clippy. Not tested
+with the app open and a third-party plugin: that is the next step on the user's side.

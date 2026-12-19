@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Eros Studio: builds the app and the plugin helper, then starts the app with third-party CLAP plugins running in
-# helper processes (EROS_SANDBOX=1, see docs/crash-guard-design.md). Linux and macOS.
+# Eros Studio: builds the app and the plugin helper (eros-plugin-host), then starts the app. Third-party CLAP and
+# VST 3 plugins run in helper processes by default (EROS_SANDBOX=0 turns it off; see docs/crash-guard-design.md).
+# Linux and macOS.
 #
 #   tools/run-sandbox.sh [--debug] [--no-build] [--dry-run] [-- app arguments...]
 #

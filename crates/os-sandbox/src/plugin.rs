@@ -6,6 +6,8 @@
 //! other instance. When the helper ends (a crash, a hang) the instance is stopped: an instrument plays silence, an
 //! effect passes the sound through, and [`Plugin::stopped`] says why, as for a contained crash in process.
 //!
+//! (On by default; `EROS_SANDBOX=0` turns it off.)
+//!
 //! What it does not carry yet (each answers "none" as a plugin without it would): its plugin menus, notes it puts
 //! out, extra outputs, sidechain, transport.
 
@@ -44,9 +46,10 @@ pub fn helper_path() -> Option<PathBuf> {
     p.exists().then_some(p)
 }
 
-/// Whether third-party plugins run in helper processes: `EROS_SANDBOX=1` (opt in while the editor is not carried over).
+/// Whether third-party plugins run in helper processes: yes, unless `EROS_SANDBOX` is `0`, `off`, `false` or `no` (the
+/// way back to loading them in the app, where a crash is contained only by the signal guard).
 pub fn enabled() -> bool {
-    std::env::var_os("EROS_SANDBOX").is_some_and(|v| v != "0" && !v.is_empty())
+    !std::env::var("EROS_SANDBOX").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
 }
 
 /// Creates plugin `desc` (a CLAP or VST 3 plugin) in a helper process, at 48 kHz until [`Plugin::activate`] says otherwise.
@@ -605,5 +608,29 @@ mod tests {
         let n = offsets(&b).len();
         assert_eq!(n * 10, b.len(), "only whole events (10 bytes each)");
         assert!(n > 6000 && n < 20_000);
+    }
+}
+
+#[cfg(test)]
+mod env_tests {
+    use super::*;
+
+    /// Reads the variable of this process: set it for the length of one test only (tests here do not share it).
+    #[test]
+    fn on_unless_switched_off() {
+        // SAFETY: nothing else in this test binary reads or writes the environment while this runs.
+        unsafe {
+            std::env::remove_var("EROS_SANDBOX");
+            assert!(enabled());
+            for off in ["0", "off", "FALSE", " no "] {
+                std::env::set_var("EROS_SANDBOX", off);
+                assert!(!enabled(), "{off}");
+            }
+            for on in ["1", "on", "", "yes"] {
+                std::env::set_var("EROS_SANDBOX", on);
+                assert!(enabled(), "{on}");
+            }
+            std::env::remove_var("EROS_SANDBOX");
+        }
     }
 }

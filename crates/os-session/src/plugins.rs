@@ -464,14 +464,22 @@ impl Library for LazyLibrary {
     }
 
     fn create(self: Arc<Self>, id: &str) -> Result<SharedPlugin, String> {
-        // With the sandbox on (`EROS_SANDBOX=1`), a CLAP plugin runs in a helper process and is never loaded here, so
-        // a crash in it, in its start included, cannot end the app (docs/crash-guard-design.md).
+        // Third-party CLAP and VST 3 plugins run in a helper process and are never loaded here, so a crash in one, in its
+        // start included, cannot end the app (docs/crash-guard-design.md). `EROS_SANDBOX=0` loads them here instead; so
+        // does a missing `eros-plugin-host` (said once).
         #[cfg(unix)]
         if os_sandbox::plugin::enabled()
-            && let (Some(d), Some(helper)) = (self.plugins.iter().find(|d| d.id == id), os_sandbox::plugin::helper_path())
+            && let Some(d) = self.plugins.iter().find(|d| d.id == id)
+            && !crate::project_plugins::is_builtin(d)
             && os_sandbox::plugin::runs_here(d)
         {
-            return os_sandbox::plugin::create(d.clone(), helper);
+            match os_sandbox::plugin::helper_path() {
+                Some(helper) => return os_sandbox::plugin::create(d.clone(), helper),
+                None => {
+                    static SAID: std::sync::Once = std::sync::Once::new();
+                    SAID.call_once(|| eprintln!("eros-plugin-host was not found next to the program (build it with `cargo build -p os-sandbox`, or set EROS_PLUGIN_HOST): plugins load in the app, unprotected"));
+                }
+            }
         }
         let real = self.real.get_or_init(|| load_file(&self.path, self.format)).clone()?;
         if !real.plugins().iter().any(|d| d.id == id) {
