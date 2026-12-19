@@ -13,8 +13,8 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 
 - Not yet: a layer channel's settings beyond volume and pan (Set and Show children, Random, Crossfade, Sequential); the
   Misc tab's arpeggiator, echo delay, gate, time shift, tracking and Full porta (greyed); the graph editor's Ctrl, right
-  and Alt gestures and its undo step; filter groups for patterns. A new or cloned channel joins no group, so it is hidden
-  while a group filter is on
+  and Alt gestures and its undo step. Filter groups exist (rack menu "Add filter group", Group selected); a new or cloned
+  channel joins no group, so it is hidden while a group filter is on
 - Channel rack with steps and mini piano rolls
 - Swing and per-channel loops
 - ADD ▸ Layer: a layer channel whose children are the channels selected in the rack; the rack's Create layer with
@@ -65,9 +65,9 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 
 ## 🚧 Piano roll
 
-- Not yet: the ▸ options menu (greyed on the toolbar; Note properties, the Scale and chord helpers and Paint drum exist); note
-  colours (the tab is greyed); toggles for slide and portamento notes (an opt-in hold gesture makes them); Riff machine,
-  Articulate and scripts; selecting by note group; a sound for the Release lane (the engine reads no release velocity)
+- Not yet: the ▸ options menu and the view options corner button (both greyed; Note properties, the Scale and chord helpers and Paint drum exist); note
+  colours (the tab is greyed); toggles for slide and portamento notes (an opt-in hold gesture makes them); Riff machine
+  (only a sort-order test string mentions it), Articulate and scripts; selecting by note group; a sound for the Release lane (the engine reads no release velocity)
 - All eight tools plus Paint drum (N, the toolbar's + icon: as long as the snap, Alt half of it; a click on a note mutes or
   unmutes it, a right click deletes; Ctrl selects), with velocity and event lanes
 - Quantize (FL's templates and Snap grids, sensitivity, four duration modes, levels), chop (FL's patterns, tied rows, levels, groups), glue, legato, strum,
@@ -84,8 +84,10 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 
 ## 🚧 Song arrangement
 
-- Not yet: a clip properties window, per-clip pitch, pan and reverse, chop and merge, Make unique for automation
-  clips, fade and gain right-click menus, per-track height. Consolidate and Export all playlist tracks render without
+- Exist (checked in the code, `clip_props.rs` and its tests): per-clip pitch, pan and reverse (keys 7, 8, 9 and the Edit and
+  clip menus), chop (by beat and others), merge of pattern clips, Make unique (pattern clips, audio clips), fade, tension
+  and gain handle menus, track height (Alt+wheel).
+- Not yet: a clip properties window, Make unique for automation clips. Consolidate and Export all playlist tracks render without
   hosted instruments and effects, so plugin channels come out silent (Consolidate still mutes the source clips)
 - Playlist with pattern, audio and automation clips
 - The playlist's bars, ruler and Bar snap follow the project's time signature; a time signature marker starts bars of
@@ -874,3 +876,11 @@ pure Rust). Tested: `cargo clippy --workspace --all-targets` clean; `os-session`
 export_form, pattern_render and mixer tests (108) pass; `notices` regenerated. Not run: the whole workspace test suite.
 What C/C++ is left: `guard.c` and the ASIO SDK (`crates/os-app/asiosdk`), both Windows-only; system libraries
 (ALSA, JACK, Wayland, X11) through `-sys` crates; `astretch` is still a git dependency (the one the user chose).
+
+### Status audit (2026-12-19)
+The "Not yet" lists were checked against the code for: filter groups, clip pitch/pan/reverse, chop, merge, Make unique,
+fade and gain menus, track height, the Misc tab (gate, time shift, tracking, Full porta, arpeggiator and echo delay are
+still drawn greyed), the piano roll toolbar and the tempo tapper (Sync and Mute are still greyed). The first four were
+out of date and are corrected above. Not rechecked, so they may be stale too: the layer channel settings, the graph editor
+gestures, the event editor menus, Init song with this position, effects' extra outputs, Tesla's spectral undo mix and the
+FLEX mapping. An automated sweep of the whole list was cut short by a usage limit.
