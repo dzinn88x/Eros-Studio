@@ -88,6 +88,27 @@ pub enum NCmd {
     Rotate(i8),
     /// ▸ Edit > Transpose: by `n` semitones (Shift+Up / Down: 1; Ctrl+Up / Down: 12).
     Transpose(i32),
+    /// ▸ Edit > Insert space / Delete space (Ctrl+Ins / Ctrl+Del): the time selection's length of silence put in or taken
+    /// out at its start, later notes of the channel moving with it. Trim selection: keep the selected notes, from tick 0.
+    InsertSpace,
+    DeleteSpace,
+    TrimSelection,
+    /// ▸ Select: one note at random (Shift+R), more at random (Shift+M), the current colour's (Shift+C), the overlapping
+    /// notes (all but the first of notes on a key that overlap), the stacked ones (same key and start, all but one),
+    /// and the time selection around the selection (Ctrl+Enter).
+    SelectRandomOne,
+    SelectRandomMore,
+    SelectByColor,
+    SelectOverlapping,
+    SelectStacked,
+    SelectTimeAround,
+    /// ▸ Zoom in / out (Page Up / Page Down).
+    Zoom(i8),
+    /// ▸ Time markers > Add auto (a marker named "Auto" at the play position), Add two (at the time selection's ends),
+    /// Delete (the markers inside the time selection, or all of them with none).
+    MarkerAuto,
+    MarkerTwo,
+    MarkersDelete,
 }
 
 fn item(label: &'static str, c: NCmd) -> PItem {
@@ -162,6 +183,10 @@ pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
                 item("Transpose down", NCmd::Transpose(-1)).key("Shift+Down"),
                 item("Transpose one octave up", NCmd::Transpose(12)).key("Ctrl+Up"),
                 item("Transpose one octave down", NCmd::Transpose(-12)).key("Ctrl+Down"),
+                PItem::sep(),
+                item("Insert space", NCmd::InsertSpace),
+                item("Delete space", NCmd::DeleteSpace),
+                item("Trim selection", NCmd::TrimSelection),
                 item("Discard lengths", NCmd::DiscardLengths).key("Shift+D"),
                 item("Mute", NCmd::Mute(true)).key("Alt+M"),
                 item("Unmute", NCmd::Mute(false)).key("Alt+Shift+M"),
@@ -176,6 +201,12 @@ pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
                 item("Select all", NCmd::SelectAll).key("Ctrl+A"),
                 item("Invert selection", NCmd::InvertSelection),
                 item("Select muted", NCmd::SelectMuted),
+                item("Select one at random", NCmd::SelectRandomOne).key("Shift+R"),
+                item("Select more at random", NCmd::SelectRandomMore).key("Shift+M"),
+                item("Select by color", NCmd::SelectByColor).key("Shift+C"),
+                item("Select overlapping notes", NCmd::SelectOverlapping),
+                item("Select stacked notes", NCmd::SelectStacked),
+                item("Select time around selection", NCmd::SelectTimeAround).key("Ctrl+Enter"),
             ],
         ),
         PItem::sub("Group", vec![item("Group", NCmd::Group).key("Shift+G"), item("Ungroup", NCmd::Ungroup).key("Alt+G")]),
@@ -188,7 +219,16 @@ pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
                 item("Show chord name for selection", NCmd::ChordName).mark(Mark::Check(s.piano.chord_name)),
             ],
         ),
-        PItem::sub("Time markers", vec![item("Add one", NCmd::AddMarker).key("Alt+T")]),
+        PItem::sub("Zoom", vec![item("Zoom in", NCmd::Zoom(1)).key("Page Up"), item("Zoom out", NCmd::Zoom(-1)).key("Page Down")]),
+        PItem::sub(
+            "Time markers",
+            vec![
+                item("Add one", NCmd::AddMarker).key("Alt+T"),
+                item("Add auto", NCmd::MarkerAuto),
+                item("Add two", NCmd::MarkerTwo),
+                item("Delete", NCmd::MarkersDelete),
+            ],
+        ),
         PItem::sep(),
         item("Auto locate channel", NCmd::AutoLocate).mark(Mark::Check(s.piano.auto_locate)),
     ];
@@ -619,6 +659,117 @@ pub fn run(app: &mut App, cmd: NCmd) -> Option<String> {
                 s.session.dirty = true;
             }
             done(moved, if matches!(cmd, NCmd::Rotate(_)) { "rotated" } else { "shifted" })
+        }
+        NCmd::InsertSpace | NCmd::DeleteSpace => {
+            let Some((a, b)) = s.piano.range.filter(|(a, b)| b > a) else {
+                return Some("Piano roll: select a time range first".into());
+            };
+            let ch = piano::channel(s)?;
+            let d = b - a;
+            let insert = cmd == NCmd::InsertSpace;
+            piano::snapshot_as(&mut s.session, if insert { "Piano roll insert space" } else { "Piano roll delete space" });
+            let p = piano::pattern_mut(&mut s.session);
+            if insert {
+                p.notes.iter_mut().filter(|n| n.channel == ch && n.position >= a).for_each(|n| n.position += d);
+            } else {
+                p.notes.retain(|n| !(n.channel == ch && n.position >= a && n.position < b));
+                for n in p.notes.iter_mut().filter(|n| n.channel == ch) {
+                    if n.position >= b {
+                        n.position -= d;
+                    } else if n.position < a && n.position + n.length > a {
+                        n.length = a - n.position;
+                    }
+                }
+            }
+            s.piano.clear_selection();
+            s.session.dirty = true;
+            format!("Piano roll: {} {d} ticks of space", if insert { "inserted" } else { "deleted" })
+        }
+        NCmd::TrimSelection => {
+            let ch = piano::channel(s)?;
+            let sel = s.piano.selection(s.pattern(), Some(ch));
+            if sel.is_empty() {
+                return Some("Piano roll: select notes first".into());
+            }
+            piano::snapshot_as(&mut s.session, "Piano roll trim selection");
+            let p = piano::pattern_mut(&mut s.session);
+            let first = sel.iter().filter_map(|&i| p.notes.get(i)).map(|n| n.position).min().unwrap_or(0);
+            let keep: Vec<bool> = (0..p.notes.len()).map(|i| p.notes[i].channel != ch || sel.contains(&i)).collect();
+            let mut i = 0;
+            p.notes.retain(|_| {
+                i += 1;
+                keep[i - 1]
+            });
+            p.notes.iter_mut().filter(|n| n.channel == ch).for_each(|n| n.position -= first);
+            s.piano.clear_selection();
+            s.session.dirty = true;
+            format!("Piano roll: trimmed to the selection ({} notes)", keep.iter().filter(|k| **k).count())
+        }
+        NCmd::SelectRandomOne | NCmd::SelectRandomMore | NCmd::SelectByColor => {
+            let l = match cmd {
+                NCmd::SelectRandomOne => "r",
+                NCmd::SelectRandomMore => "m",
+                _ => "c",
+            };
+            pick(app, l);
+            return None;
+        }
+        NCmd::SelectOverlapping | NCmd::SelectStacked => {
+            let ch = piano::channel(s)?;
+            let notes = piano::notes(&s.session);
+            let mut order: Vec<usize> = (0..notes.len()).filter(|&i| notes[i].channel == ch).collect();
+            order.sort_by_key(|&i| (notes[i].key, notes[i].position));
+            let mut picked = Vec::new();
+            let (mut key, mut end, mut start) = (u16::MAX, 0u32, u32::MAX);
+            for i in order {
+                let n = &notes[i];
+                let stop = n.position + piano::shown_len(&s.session, n);
+                let hit = n.key == key && if cmd == NCmd::SelectStacked { n.position == start } else { n.position < end };
+                if hit {
+                    picked.push(i);
+                }
+                if n.key != key {
+                    key = n.key;
+                    end = 0;
+                }
+                end = end.max(stop);
+                start = n.position;
+            }
+            let n = picked.len();
+            s.piano.select(s.pattern(), ch, picked);
+            format!("Piano roll: selected {n} {} notes", if cmd == NCmd::SelectStacked { "stacked" } else { "overlapping" })
+        }
+        NCmd::SelectTimeAround => {
+            span_to_range(s);
+            "Piano roll: time selection around the selection".into()
+        }
+        NCmd::Zoom(dir) => {
+            zoom_key(app, f32::from(dir));
+            return None;
+        }
+        NCmd::MarkerAuto => {
+            let tick = if s.session.transport.playing() && !s.session.transport.song() { s.session.transport.tick() as u32 } else { s.session.pat_pos };
+            piano::snapshot_as(&mut s.session, "Piano roll add marker");
+            return Some(add_named_marker(s, tick, Some("Auto")));
+        }
+        NCmd::MarkerTwo => {
+            let Some((a, b)) = s.piano.range.filter(|(a, b)| b > a) else {
+                return Some("Piano roll: select a time range first".into());
+            };
+            piano::snapshot_as(&mut s.session, "Piano roll add markers");
+            add_named_marker(s, a, Some("Start"));
+            add_named_marker(s, b, Some("End"));
+            "Piano roll: added markers at the ends of the time selection".into()
+        }
+        NCmd::MarkersDelete => {
+            let range = s.piano.range.filter(|(a, b)| b > a);
+            piano::snapshot_as(&mut s.session, "Piano roll delete markers");
+            let p = piano::pattern_mut(&mut s.session);
+            let before = p.markers.len();
+            p.markers.retain(|m| m.kind != 0 || range.is_some_and(|(a, b)| m.position < a || m.position >= b));
+            let n = before - p.markers.len();
+            s.session.dirty = true;
+            format!("Piano roll: deleted {n} markers")
         }
         NCmd::Transpose(n) => {
             let idx = piano::targets(s);

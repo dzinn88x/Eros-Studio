@@ -17996,6 +17996,69 @@ mod tests {
         assert_eq!(keys(&mut app).len(), 0, "Ctrl+X cut them");
     }
 
+    /// ▸ Edit and Select, the rest: Insert and Delete space, Trim selection, overlapping and stacked notes, time markers.
+    #[test]
+    fn piano_roll_menu_space_trim_select_and_markers() {
+        use crate::piano_tools::{NCmd, run};
+        let Ok(mut cv) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        app.state.z = vec![Win::PianoRoll];
+        app.state.selected_channel = 0;
+        frame(&mut app, &mut cv, None);
+        let ch = piano::channel(&app.state).expect("a channel");
+        let add = |app: &mut App, at: u32, len: u32, key: u16| {
+            let mut n = Note::step(ch, at);
+            n.key = key;
+            n.length = len;
+            piano::pattern_mut(&mut app.state.session).notes.push(n);
+        };
+        for (at, key) in [(0, 60), (96, 62), (192, 64), (288, 65)] {
+            add(&mut app, at, 48, key);
+        }
+        let pos = |app: &mut App| {
+            let mut v: Vec<u32> = piano::pattern_mut(&mut app.state.session).notes.iter().filter(|n| n.channel == ch).map(|n| n.position).collect();
+            v.sort();
+            v
+        };
+        assert!(run(&mut app, NCmd::InsertSpace).is_some_and(|m| m.contains("range")), "needs a time range");
+        // Insert 96 ticks at 96, then take them out again.
+        app.state.piano.range = Some((96, 192));
+        run(&mut app, NCmd::InsertSpace);
+        assert_eq!(pos(&mut app), [0, 192, 288, 384]);
+        app.state.piano.range = Some((96, 192));
+        run(&mut app, NCmd::DeleteSpace);
+        assert_eq!(pos(&mut app), [0, 96, 192, 288]);
+        // Delete space removes the notes inside the range and closes the gap.
+        app.state.piano.range = Some((96, 192));
+        run(&mut app, NCmd::DeleteSpace);
+        assert_eq!(pos(&mut app), [0, 96, 192], "the note at 96 went, the later ones moved left");
+        // Trim selection keeps the selected notes from tick 0.
+        app.state.piano.range = None;
+        let idx: Vec<usize> = piano::pattern_mut(&mut app.state.session).notes.iter().enumerate().filter(|(_, n)| n.position >= 96).map(|(i, _)| i).collect();
+        app.state.piano.select(app.state.pattern(), ch, idx);
+        run(&mut app, NCmd::TrimSelection);
+        assert_eq!(pos(&mut app), [0, 96]);
+        // Overlapping and stacked notes: on key 60 a note at 0, then two at 24 that overlap it and each other.
+        add(&mut app, 0, 48, 60);
+        add(&mut app, 24, 48, 60);
+        add(&mut app, 24, 48, 60);
+        run(&mut app, NCmd::SelectOverlapping);
+        assert_eq!(app.state.piano.selection(app.state.pattern(), Some(ch)).len(), 2, "all but the first of the three");
+        run(&mut app, NCmd::SelectStacked);
+        assert_eq!(app.state.piano.selection(app.state.pattern(), Some(ch)).len(), 1, "one of the two copies");
+        // Time markers: add two at the range's ends, then delete the ones inside it.
+        app.state.piano.range = Some((96, 192));
+        run(&mut app, NCmd::MarkerTwo);
+        let names = |app: &mut App| piano::pattern_mut(&mut app.state.session).markers.iter().map(|m| (m.position, m.name.clone())).collect::<Vec<_>>();
+        assert_eq!(names(&mut app), [(96, "Start".to_string()), (192, "End".to_string())]);
+        app.state.piano.range = Some((0, 100));
+        run(&mut app, NCmd::MarkersDelete);
+        assert_eq!(names(&mut app), [(192, "End".to_string())]);
+        app.state.piano.range = None;
+        run(&mut app, NCmd::MarkersDelete);
+        assert!(names(&mut app).is_empty(), "no range: every marker");
+    }
+
     /// Paint drum (N, the manual's "Adds multiple notes as you drag"): notes as long as the snap along the row, half of
     /// it with Alt; a left click on a note mutes or unmutes it, a right click deletes it.
     #[test]

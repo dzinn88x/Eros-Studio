@@ -65,17 +65,18 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 
 ## 🚧 Piano roll
 
-- Not yet: the view options corner button (greyed; the ▸ button now opens a Piano roll menu with File, Edit, Tools, Snap,
-  Select, Group and View (Edit: Cut, Copy, Paste, Delete, Shift, Rotate, Transpose), but not FL's whole list: no Open/Save score, MIDI clipboard, Insert/Delete space, Trim, further Select entries, Zoom, Time markers beyond Add one, or the View
-  ▸ Grid, Content and Time submenus; Note properties, the Scale and chord helpers and Paint drum exist); note
-  colours (the tab is greyed); toggles for slide and portamento notes (an opt-in hold gesture makes them); Riff machine
-  (only a sort-order test string mentions it), Articulate and scripts; selecting by note group; a sound for the Release lane (the engine reads no release velocity)
-- Detect chords (Alt+D, or the Tools menu of the toolbar and of ▸): a time marker named after each chord the selected notes play (the channel's
-  notes with none selected; muted ones left out), at the start of the chord, kept once when run again, one undo step.
-  Names come from `chord_detect` (Lemon Studio's own table, not FL's): triads, sus2/sus4, 6, m6, 7, maj7, m7, m(maj7), dim7,
-  m7b5, 7sus4, 7b5, 7#5, add9, madd9, add11, 6/9, 9, maj9, m9, 7b9, 7#9, and 7, maj7 and m7 without the fifth; inversions
-  are named over the bass ("C/E"). Fewer than three pitch classes, or a set no shape fits (11th and 13th chords, clusters),
-  get no marker. "Show chord name for selection" still uses the chords file's names ("C Major")
+- Not yet: the view options corner button (greyed); in the ▸ Piano roll menu, FL's Open/Save score, the MIDI clipboard,
+  Slice & insert space, Insert current controller value, Turn into automation clip, Select odd and Magic lasso, Select
+  previous/next time, the quick-zoom presets (Shift+1 to 6), Time markers' Add one every / time signature / key marker,
+  and the View ▸ Grid, Content and Time submenus, Keyboard style and labels, Swap panels, Target control, Auto smoothing,
+  Preview notes, Center and Detached; note colours (the tab is greyed); toggles for slide and portamento notes (an opt-in
+  hold gesture makes them); Riff machine (only a sort-order test string mentions it), Articulate and scripts; selecting
+  by note group; a sound for the Release lane (the engine reads no release velocity)
+- The ▸ button opens the Piano roll menu: File (MIDI import and export), Edit (Cut, Copy, Paste, Delete, Shift, Rotate,
+  Transpose, Insert space, Delete space, Trim selection, Duplicate, Discard lengths, Mute, Unmute), Tools, Snap, Select
+  (Deselect, All, Invert, Muted, Random one or more, By color, Overlapping, Stacked, Time around selection), Group, Zoom,
+  View and Time markers (Add one, Add auto, Add two, Delete). Insert space moves the channel's notes from the time
+  selection's start; Delete space removes the notes that start inside it, closes the gap and shortens a note running into it
 - All eight tools plus Paint drum (N, the toolbar's + icon: as long as the snap, Alt half of it; a click on a note mutes or
   unmutes it, a right click deletes; Ctrl selects), with velocity and event lanes
 - Quantize (FL's templates and Snap grids, sensitivity, four duration modes, levels), chop (FL's patterns, tied rows, levels, groups), glue, legato, strum,
