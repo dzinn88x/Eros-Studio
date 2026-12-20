@@ -12,7 +12,8 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 ## 🚧 Step sequencing and patterns
 
 - Not yet: a layer channel's settings beyond volume and pan (Set and Show children, Random, Crossfade, Sequential); the
-  Misc tab's arpeggiator, echo delay, gate, time shift, tracking and Full porta (greyed); the graph editor's Ctrl, right
+  Misc tab's arpeggiator, echo delay, gate, tracking and Full porta (greyed; Shift works: it delays the channel's notes by up to a
+  step, set when the pattern is scheduled, so a change shows from the next pass); the graph editor's Ctrl, right
   and Alt gestures and its undo step. Filter groups exist (rack menu "Add filter group", Group selected); a new or cloned
   channel joins no group, so it is hidden while a group filter is on
 - Channel rack with steps and mini piano rolls
