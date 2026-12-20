@@ -304,6 +304,22 @@ pub fn half_flag() -> std::sync::Arc<std::sync::atomic::AtomicBool> {
     }
 }
 
+/// The Tempo tapper's Mute and now (`ui/tempo-tapper.md`): while it is set every playback engine is silent
+/// (`Engine::set_tap_mute`). One per test thread under tests.
+pub fn tap_mute_flag() -> std::sync::Arc<std::sync::atomic::AtomicBool> {
+    use std::sync::{atomic::AtomicBool, Arc};
+    #[cfg(any(test, feature = "test-util"))]
+    {
+        thread_local!(static TEST: Arc<AtomicBool> = Arc::new(AtomicBool::new(false)));
+        TEST.with(Arc::clone)
+    }
+    #[cfg(not(any(test, feature = "test-util")))]
+    {
+        static FLAG: std::sync::OnceLock<Arc<AtomicBool>> = std::sync::OnceLock::new();
+        FLAG.get_or_init(|| Arc::new(AtomicBool::new(false))).clone()
+    }
+}
+
 /// Largest analyzer FFT the output monitor asks of the tap (`Transport::tap` hands back at most this many samples).
 pub const MAX_FFT: usize = 1 << 14;
 
@@ -2012,6 +2028,7 @@ impl Audio {
             e.set_run_on(run_on_flag());
             e.set_nudge(nudge_flag());
             e.set_half_speed(half_flag());
+            e.set_tap_mute(tap_mute_flag());
             e.set_record_tap(self.shared.record.lock().ok().and_then(|t| t.clone()));
             if let Some(gate) = self.shared.gate.lock().ok().and_then(|g| *g) {
                 e.set_load_gate(gate);

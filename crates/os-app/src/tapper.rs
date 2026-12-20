@@ -34,6 +34,7 @@ pub struct Tapper {
 }
 
 impl Tapper {
+
     /// A tap at `t` seconds: it continues the count, or starts a new one when it comes too long after the previous
     /// tap (§2). Returns the new tempo, from the second tap of a count on.
     pub fn tap(&mut self, t: f64) -> Option<f64> {
@@ -53,7 +54,6 @@ impl Tapper {
     }
 
     /// Taps in the current count (0 before the first).
-    #[cfg(test)]
     pub fn taps(&self) -> usize {
         self.taps
     }
@@ -86,7 +86,7 @@ impl Tapper {
     }
 }
 
-/// What the window's working controls do (Sync, Mute and now are not available yet).
+/// What the window's working controls do (Sync is not available yet).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TapAct {
     /// The pad: a tap on press.
@@ -95,6 +95,10 @@ pub enum TapAct {
     Apply,
     /// − nudge (-1) / nudge + (+1), held: playback runs slower / faster until the button is let go (§6).
     Nudge(i8),
+    /// The Mute switch.
+    Mute,
+    /// The now button: playback is silent for the next four bars.
+    MuteNow,
 }
 
 /// The nudge held now (`transport::nudge_flag`).
@@ -112,6 +116,8 @@ pub struct TapperUi {
     /// When the last tap lit the pad, while its flash fades, and how lit it is (1 at the tap, 0 when gone).
     pub flash_at: Option<Instant>,
     pub flash: f32,
+    /// Playback is silenced (Mute during the first taps, now) until this moment.
+    pub mute_until: Option<Instant>,
     /// The tapper's clock: taps are seconds since this.
     epoch: Instant,
     /// Tests tap at times of their own.
@@ -130,6 +136,7 @@ impl Default for TapperUi {
             count: Tapper::default(),
             flash_at: None,
             flash: 0.0,
+            mute_until: None,
             epoch: crate::anim::now(),
             #[cfg(test)]
             test_time: None,
@@ -214,6 +221,14 @@ fn with<R>(f: impl FnOnce(&mut Settings) -> R) -> R {
 /// The current settings: read from `tapper.txt` the first time.
 pub fn get() -> Settings {
     with(|s| *s)
+}
+
+/// Toggles Mute and keeps it; returns the new state.
+pub fn toggle_mute() -> bool {
+    with(|s| {
+        s.mute = !s.mute;
+        s.mute
+    })
 }
 
 /// Toggles Apply tempo and keeps it; returns the new state.

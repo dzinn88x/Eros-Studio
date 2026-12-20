@@ -1180,6 +1180,8 @@ pub struct Engine {
     /// The tempo menu's Half speed (`set_half_speed`), and whether the clock runs at half speed now.
     half: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     halved: bool,
+    /// The Tempo tapper's Mute (`set_tap_mute`): while set, playback is silent (an export never is).
+    tap_mute: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// The arrangement's time markers (song mode with clips; spec: audio/transport.md "Time markers in SONG mode").
     marks: marks::Marks,
     /// The next tick was arrived at by a start or a jump: markers on it do not act.
@@ -1782,6 +1784,7 @@ impl Engine {
             nudged: 0,
             half: None,
             halved: false,
+            tap_mute: None,
             run_on: None,
             marks,
             landed: true,
@@ -1870,6 +1873,12 @@ impl Engine {
     /// (faster) from the next tick on; the tempo itself stays. An export never nudges.
     pub fn set_nudge(&mut self, flag: std::sync::Arc<std::sync::atomic::AtomicI8>) {
         self.nudge = Some(flag);
+    }
+
+    /// The Tempo tapper's Mute and now (spec: ui/tempo-tapper.md §6): while `flag` is set the master output is silent
+    /// (the song goes on). An export is never muted.
+    pub fn set_tap_mute(&mut self, flag: std::sync::Arc<std::sync::atomic::AtomicBool>) {
+        self.tap_mute = Some(flag);
     }
 
     /// The tempo menu's Half speed (spec: ui/tempo-menu.md): while `flag` is set, playback runs at half the tempo from
@@ -3464,6 +3473,9 @@ impl Engine {
             }
             1.0
         };
+        if !self.exporting && self.tap_mute.as_ref().is_some_and(|m| m.load(std::sync::atomic::Ordering::Relaxed)) {
+            self.out.fill(0.0);
+        }
         // The tail rule: the first quiet tick at or after the song's end is the last one. With delay compensation, and
         // the stored main volume exactly 12800, only the part of the tick the file has by then is tested: with a delay
         // of a tick or more none, and the tick counts as quiet (spec: audio/timing.md "Where the file ends").
@@ -10202,6 +10214,25 @@ mod tests {
         assert!((plain - 832.0).abs() < 2.0, "{plain}");
         assert!((slow / plain - 0.98).abs() < 0.003 && (fast / plain - 1.02).abs() < 0.003, "{slow} {plain} {fast}");
         assert!((slow_after - plain).abs() < 2.0 && (fast_after - plain).abs() < 2.0, "{slow_after} {fast_after}");
+    }
+
+    // spec: ui/tempo-tapper.md §6 (Mute, now)
+    #[test]
+    fn tap_mute_silences_playback_but_the_song_goes_on() {
+        use std::sync::atomic::AtomicBool;
+        let mut p = project(vec![Note { length: 96, ..Note::step(0, 0) }], vec![]);
+        p.channels[0].enabled = true;
+        let loud = |mute: bool| {
+            let mut e = Engine::new(&p, &mut SampleLibrary::new(None), 48000, PlayMode::Pattern(1));
+            e.set_tap_mute(std::sync::Arc::new(AtomicBool::new(mute)));
+            let mut out = vec![0.0; 2 * 48000];
+            e.process(&mut out);
+            (out.iter().fold(0.0f32, |m, x| m.max(x.abs())), e.tick_position())
+        };
+        let ((heard, t1), (silent, t2)) = (loud(false), loud(true));
+        assert!(heard > 0.01, "the note sounds: {heard}");
+        assert_eq!(silent, 0.0);
+        assert_eq!(t1, t2, "the position runs on");
     }
 
     // spec: ui/tempo-menu.md "Half speed"

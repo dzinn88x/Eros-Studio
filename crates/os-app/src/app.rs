@@ -3848,6 +3848,18 @@ impl App {
                         self.tempo_edit(bpm, None);
                     }
             }
+            TapAct::Mute => {
+                if !crate::tapper::toggle_mute() {
+                    self.tap_unmute();
+                }
+            }
+            // Silences playback for four bars at the tempo now (Lemon Studio's reading of "for a few bars").
+            TapAct::MuteNow => {
+                if self.state.session.transport.playing() {
+                    let secs = 16.0 * 60.0 / self.state.tempo().max(1.0);
+                    self.tap_mute_for(secs);
+                }
+            }
             // Held while playing (§6): the engine runs 2 % slower / faster until the release; stopped, it does nothing.
             TapAct::Nudge(n) => {
                 if self.state.session.transport.playing() && !self.state.session.transport.paused() {
@@ -3856,6 +3868,18 @@ impl App {
             }
         }
         self.damage_win(Win::Tapper);
+    }
+
+    /// Playback is silent for `secs` from now (the next call replaces the end).
+    fn tap_mute_for(&mut self, secs: f64) {
+        self.state.tapper.mute_until = Some(crate::anim::now() + std::time::Duration::from_secs_f64(secs));
+        crate::transport::tap_mute_flag().store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Sound again.
+    fn tap_unmute(&mut self) {
+        self.state.tapper.mute_until = None;
+        crate::transport::tap_mute_flag().store(false, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// A tap at `t` seconds on the tapper's clock: it counts (§2), lights the pad (§4), clicks (the metronome's Tick,
@@ -3877,6 +3901,16 @@ impl App {
         }
         if let Some(bpm) = bpm.filter(|_| crate::tapper::get().apply) {
             self.tempo_edit(bpm, Some(crate::history::Run::Tap));
+        }
+        // Mute (during playback, with Apply tempo on): silent through the first four taps of a count, and for two
+        // seconds after each of them (the count's gap), then sound again.
+        let set = crate::tapper::get();
+        if set.mute && set.apply && self.state.session.transport.playing() {
+            if self.state.tapper.count.taps() <= 4 {
+                self.tap_mute_for(crate::tapper::FIRST_GAP);
+            } else {
+                self.tap_unmute();
+            }
         }
         self.damage_win(Win::Tapper);
     }
@@ -4275,6 +4309,10 @@ impl App {
         // refresh while nothing is slow), not just how often something else changed.
         if self.state.cpu.fps_view {
             self.damage_band(CPU_RECT);
+        }
+        // Mute ends (Mute during the first taps, now).
+        if self.state.tapper.mute_until.is_some_and(|u| now >= u) || (self.state.tapper.mute_until.is_some() && !self.state.session.transport.playing()) {
+            self.tap_unmute();
         }
         // The tapper's pad fades back after a tap (spec: ui/tempo-tapper.md §4).
         if self.state.tapper.fade(now) && self.state.shown(Win::Tapper) {
@@ -14972,13 +15010,10 @@ mod tests {
         app.release();
         assert_eq!(crate::tapper::nudging(), 0);
         app.state.session.transport.stop();
-        for name in [
-            "Resynchronize to taps",
-            "Mute all audio during first taps (during playback)",
-            "Mute now, for a few bars (during playback)",
-        ] {
-            assert_eq!(hint(&app, &Action::Placeholder(name)), format!("{name}: not available yet"));
-        }
+        let name = "Resynchronize to taps";
+        assert_eq!(hint(&app, &Action::Placeholder(name)), format!("{name}: not available yet"));
+        assert_eq!(hint(&app, &Action::Tapper(TapAct::Mute)), "Mute all audio during first taps (during playback)");
+        assert_eq!(hint(&app, &Action::Tapper(TapAct::MuteNow)), "Mute now, for a few bars (during playback)");
 
         // Apply tempo on (the default): from the second tap, every tempo is the project's.
         let pad = hit_rect(&app, &Action::Tapper(TapAct::Pad));
@@ -15065,6 +15100,61 @@ mod tests {
 
     /// While the tapper is open, typing-keyboard notes and Touch controller presses tap like MIDI keys, a chord once
     /// (spec: ui/tempo-tapper.md §8); auto-repeat, the other keys and a glissando do not, and a closed tapper ignores them.
+    #[test]
+    fn tempo_tapper_mute_and_now_silence_playback() {
+        use crate::tapper::TapAct;
+        use std::sync::atomic::Ordering;
+        let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(test_project());
+        app.state.wins.iter_mut().for_each(|w| w.maxed = false);
+        app.act(Action::ToggleWin(Win::Tapper));
+        frame(&mut app, &mut c, None);
+        let muted = || crate::transport::tap_mute_flag().load(Ordering::Relaxed);
+        assert!(crate::tapper::get().apply && !crate::tapper::get().mute);
+        // Stopped: now does nothing.
+        app.act(Action::Tapper(TapAct::MuteNow));
+        assert!(!muted());
+        app.state.session.transport.pretend_at(0.0, false);
+        app.act(Action::Tapper(TapAct::MuteNow));
+        assert!(muted(), "now silences playback");
+        assert!(app.state.tapper.mute_until.is_some());
+        // Four bars at 130 BPM; the end of the time unmutes (the clock is the frame's).
+        let end = app.state.tapper.mute_until.unwrap();
+        let secs = end.saturating_duration_since(crate::anim::now()).as_secs_f64();
+        assert!((secs - 16.0 * 60.0 / 130.0).abs() < 0.5, "{secs}");
+        app.state.tapper.mute_until = Some(crate::anim::now());
+        app.tick();
+        assert!(!muted() && app.state.tapper.mute_until.is_none(), "sound again");
+
+        // The Mute switch: the first four taps of a count are silent, the fifth brings the sound back.
+        let mw = hit_rect(&app, &Action::Tapper(TapAct::Mute));
+        click(&mut app, &mut c, mw);
+        assert!(crate::tapper::get().mute);
+        let pad = hit_rect(&app, &Action::Tapper(TapAct::Pad));
+        for (i, t) in [30.0, 30.5, 31.0, 31.5].into_iter().enumerate() {
+            app.state.tapper.test_time = Some(t);
+            click(&mut app, &mut c, pad);
+            assert!(muted(), "tap {}", i + 1);
+        }
+        app.state.tapper.test_time = Some(32.0);
+        click(&mut app, &mut c, pad);
+        assert!(!muted(), "the fifth tap");
+        // Switched off while muted: sound at once. Stopped: taps do not mute.
+        app.state.tapper.test_time = Some(60.0);
+        click(&mut app, &mut c, pad);
+        assert!(muted());
+        let mw = hit_rect(&app, &Action::Tapper(TapAct::Mute));
+        click(&mut app, &mut c, mw);
+        assert!(!crate::tapper::get().mute && !muted());
+        crate::tapper::toggle_mute();
+        app.state.session.transport.stop();
+        app.state.tapper.test_time = Some(90.0);
+        click(&mut app, &mut c, pad);
+        assert!(!muted(), "no playback, nothing to mute");
+        crate::tapper::toggle_mute();
+    }
+
     #[test]
     fn tempo_tapper_typing_and_touch_keys_tap() {
         use crate::touch::TouchAct;

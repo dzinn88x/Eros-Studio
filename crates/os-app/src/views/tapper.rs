@@ -154,26 +154,31 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     label(ui, nf, left.cx() + 2.0, left.cy(), true, text(hov_l, held < 0), "- nudge");
     label(ui, nf, right.cx() - 2.0, right.cy(), true, text(hov_r, held > 0), "nudge +");
 
-    // Sync, Mute (switches) and now (a button): not available yet (§6, §8); with Apply tempo off FL greys them too.
+    // Sync is not available yet (§6, §8); Mute and now work with Apply tempo on (FL greys them with it off).
     let lf = Font::new(14);
     let cy = y0 + 231.0;
     ui.off(at(5.0, 222.0, 43.0, 18.0), "Resynchronize to taps");
     led(ui, x0 + 14.0, cy, set.sync, false, true);
     label(ui, lf, x0 + 26.0, cy, false, dim, "Sync");
-    ui.off(at(59.0, 222.0, 48.0, 18.0), "Mute all audio during first taps (during playback)");
-    led(ui, x0 + 68.0, cy, set.mute, false, true);
-    label(ui, lf, x0 + 79.0, cy, false, dim, "Mute");
+    let enabled = set.apply;
+    let hov = if enabled { ui.hit(at(59.0, 222.0, 48.0, 18.0), Action::Tapper(TapAct::Mute), "Mute all audio during first taps (during playback)") } else { ui.off(at(59.0, 222.0, 48.0, 18.0), "Mute all audio during first taps (during playback)"); false };
+    led(ui, x0 + 68.0, cy, set.mute, hov, !enabled);
+    label(ui, lf, x0 + 79.0, cy, false, if enabled { t.text } else { dim }, "Mute");
     let now = at(109.0, 219.0, 42.0, 25.0);
-    ui.off(now, "Mute now, for a few bars (during playback)");
+    let hov_now = if enabled { ui.hit(now, Action::Tapper(TapAct::MuteNow), "Mute now, for a few bars (during playback)") } else { ui.off(now, "Mute now, for a few bars (during playback)"); false };
     if lemon {
         ui.c.stroke_rrect(now, lk::r_btn(t), 1.0, t.s(0x34383a));
     } else {
         ui.c.fill_polygon(&[(now.x, now.y), (now.right(), now.y), (now.right(), now.bottom()), (now.x + 6.0, now.bottom())], t.s(0x1e2122));
     }
-    label(ui, lf, now.cx() + 2.0, now.cy(), true, dim, "now");
+    label(ui, lf, now.cx() + 2.0, now.cy(), true, if enabled && hov_now { t.tx(0xffffff) } else if enabled { t.text } else { dim }, "now");
     if !lemon {
         // Classic greys out by veiling the faces with the background.
-        for r in [Rect::new(left.x, left.y, right.right() - left.x, left.h), at(5.0, 222.0, 102.0, 18.0), now] {
+        let mut veiled = vec![Rect::new(left.x, left.y, right.right() - left.x, left.h), at(5.0, 222.0, 43.0, 18.0)];
+        if !enabled {
+            veiled.extend([at(59.0, 222.0, 48.0, 18.0), now]);
+        }
+        for r in veiled {
             ui.veil(r, bg);
         }
     }
