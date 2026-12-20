@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! A Lemon plugin's state blob, as the host and the plugins read it: nih-plug's JSON, with or without an 8-byte
+//! A Eros plugin's state blob, as the host and the plugins read it: nih-plug's JSON, with or without an 8-byte
 //! little-endian length before it.
 
 /// The JSON of state `blob`, and whether a length came before it. The length is told by its value, not by the first

@@ -162,7 +162,7 @@ pub fn put(misc: &mut ChannelMisc, m: M, v: f32) {
     }
 }
 
-/// Lemon Sampler parameters that play a Misc value (name, plain value): the sampler does root note and fine tuning
+/// Eros Sampler parameters that play a Misc value (name, plain value): the sampler does root note and fine tuning
 /// itself (spec: plugins/lemon-sampler.md §9).
 pub fn sampler_param(misc: &ChannelMisc, m: M) -> Option<(&'static str, f64)> {
     Some(match m {
@@ -180,7 +180,7 @@ pub fn follow_in(s: &mut crate::session::Session, row: usize) {
     s.touched.repaint = true;
 }
 
-/// Rack row `row`'s Lemon Sampler takes Misc values `ms` it plays.
+/// Rack row `row`'s Eros Sampler takes Misc values `ms` it plays.
 pub fn sync(s: &mut crate::session::Session, row: usize, ms: &[M]) {
     let Some(ch) = s.project.channels.get(row).filter(|c| c.kind.is_sampler()) else { return };
     let misc = ch.misc;
@@ -369,7 +369,7 @@ impl M {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MiscVals {
     pub v: [f32; M::COUNT],
-    /// A sampler channel: "Add to key" reaches the sound (Lemon Sampler plays it; the engine has no such setting).
+    /// A sampler channel: "Add to key" reaches the sound (Eros Sampler plays it; the engine has no such setting).
     pub sampler: bool,
 }
 

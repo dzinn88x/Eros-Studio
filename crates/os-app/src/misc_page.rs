@@ -8,7 +8,7 @@
 //! to the app as `FrameEvent::Misc`.
 //!
 //! Coordinates in the tables are FL window pixels of the measured Sampler window (568 x 466 with its title bar), the
-//! same frame of reference as Lemon Sampler's pages: the page's top-left is FL (4, 72).
+//! same frame of reference as Eros Sampler's pages: the page's top-left is FL (4, 72).
 // spec: ui/plugin-window.md (Misc tab), plugins/lemon-sampler.md §9 (Misc page layout)
 
 pub use crate::misc::{default_of, range_of, MiscVals, CHORD_ENTRIES, M};
@@ -22,7 +22,7 @@ use os_ui::{Canvas, Font, Glyph, Rect};
 /// FL x / y of the page's top-left corner.
 const OX: f32 = 4.0;
 const OY: f32 = 72.0;
-/// Page size (the joined Lemon Sampler editor's size).
+/// Page size (the joined Eros Sampler editor's size).
 pub const PAGE_W: f32 = 560.0;
 pub const PAGE_H: f32 = 390.0;
 
@@ -458,7 +458,7 @@ fn state_of(ui: &MiscUi, v: &MiscVals, h: Hit) -> KS {
 }
 
 /// A highlight colour of the page: FL's orange accent and the root key's blues. The Lemon design draws them in its
-/// yellow (through the theme), as Lemon Sampler's pages do.
+/// yellow (through the theme), as Eros Sampler's pages do.
 fn hi(t: &Palette, hex: u32) -> Color {
     if !t.style.lemon() {
         return t.a(hex);
@@ -472,7 +472,7 @@ fn hi(t: &Palette, hex: u32) -> Color {
     }
 }
 
-/// Veils over what is greyed out: whole panels with nothing working, as Lemon Sampler greys out its panels in the
+/// Veils over what is greyed out: whole panels with nothing working, as Eros Sampler greys out its panels in the
 /// Lemon design. The single controls (`works`) draw their disabled look; Classic veils them too (FL px rects).
 fn veil_off(c: &mut Canvas, t: &Palette, v: &MiscVals) {
     let veil = t.s(0x222525).with_alpha(crate::app::OFF_VEIL);
@@ -504,7 +504,7 @@ pub fn paint(c: &mut Canvas, t: &Palette, ax: f32, ay: f32, v: &MiscVals, ui: &M
     ORG.with(|o| o.set((ax, ay)));
     let lemon = t.style.lemon();
     c.push_clip(Rect::new(ax, ay, PAGE_W, PAGE_H));
-    // The Lemon design: Lemon Sampler's editor background around the panels.
+    // The Lemon design: Eros Sampler's editor background around the panels.
     c.fill_rect(Rect::new(ax, ay, PAGE_W, PAGE_H), if lemon { plug::BG } else { t.s(0x202324) });
     for &(x0, x1, y0, y1, tw, title) in &PANELS {
         let r = rect(x0, x1, y0, y1);
@@ -578,7 +578,7 @@ pub fn paint(c: &mut Canvas, t: &Palette, ax: f32, ay: f32, v: &MiscVals, ui: &M
     let (lo, hi) = range_of(mid);
     let track = slider_track(c, t, sx0, sx1, scy, (v.get(mid) - lo) / (hi - lo), st, (!st.disabled).then_some(accent));
     let _ = track;
-    // Root note row: the title is the panel's in the Lemon design (Lemon Sampler's root note panel).
+    // Root note row: the title is the panel's in the Lemon design (Eros Sampler's root note panel).
     let root = v.get(M::Root).round() as i32;
     let title = format!("Root note: {}", note_name(root));
     if lemon {
@@ -593,7 +593,7 @@ pub fn paint(c: &mut Canvas, t: &Palette, ax: f32, ay: f32, v: &MiscVals, ui: &M
     inst::hslider(c, t, fx0 + dx(), fx1 + dx(), fcy + dy(), (v.get(M::Fine) + 100.0) / 200.0, state_of(ui, v, Hit::Value(M::Fine)));
     let (hx, hy) = p(TOUCH.0, TOUCH.1);
     let st = state_of(ui, v, Hit::Touch);
-    // The Lemon design boxes the hand like Lemon Sampler's multi-touch button.
+    // The Lemon design boxes the hand like Eros Sampler's multi-touch button.
     let hand = if lemon {
         lk::plug_button(c, rect(522.0, 555.0, 337.0, 362.0).inset(1.0), 6.0, st)
     } else if st.disabled {
@@ -618,7 +618,7 @@ fn headers(c: &mut Canvas, t: &Palette, v: &MiscVals, ui: &MiscUi) {
     let (tf, title_col) = if lemon { (inst::LABEL.bold(), brand::TEXT) } else { (inst::LABEL, t.tx(0xd2d8dc)) };
     let lh = c.line_height(inst::LABEL);
     let ty = (88.5 + dy() - lh / 2.0).round();
-    // Tracking: "Vol" and "Key" are tabs; the active one is orange on a dark cell (Lemon: Lemon Sampler's tabs).
+    // Tracking: "Vol" and "Key" are tabs; the active one is orange on a dark cell (Lemon: Eros Sampler's tabs).
     for (i, &(x0, x1)) in TRACK_TABS.iter().enumerate() {
         let on = ui.track_key == (i == 1);
         let st = state_of(ui, v, Hit::TrackTab(i == 1));
@@ -636,7 +636,7 @@ fn headers(c: &mut Canvas, t: &Palette, v: &MiscVals, ui: &MiscUi) {
         c.text(inst::LABEL, x, ty, col, s);
     }
     c.text(tf, 497.0 + dx(), ty, title_col, "Tracking");
-    // Arpeggiator: direction marks, the active one on a darker cell (Lemon: Lemon Sampler's LFO shape buttons).
+    // Arpeggiator: direction marks, the active one on a darker cell (Lemon: Eros Sampler's LFO shape buttons).
     let dir = v.get(M::ArpDir).round() as usize;
     let my = 196.5 + dy();
     let ty2 = (196.5 + dy() - lh / 2.0).round();
@@ -690,7 +690,7 @@ fn headers(c: &mut Canvas, t: &Palette, v: &MiscVals, ui: &MiscUi) {
 
 /// FL's number box: a rounded grey block, brightest across its middle, with the value right-aligned (or `---`) and
 /// small up / down arrows at its right edge; a disabled box has a faint value. The Lemon design draws it as a field
-/// (Lemon Sampler's list boxes).
+/// (Eros Sampler's list boxes).
 fn spin_box(c: &mut Canvas, t: &Palette, r: Rect, text: Option<&str>, st: KS) {
     if t.style.lemon() {
         lk::field(c, r, st);
@@ -734,7 +734,7 @@ fn spin_box(c: &mut Canvas, t: &Palette, r: Rect, text: Option<&str>, st: KS) {
     }
 }
 
-/// FL's dark push button (Cut self, Reset); the Lemon design's is Lemon Sampler's (`inst::text_button`).
+/// FL's dark push button (Cut self, Reset); the Lemon design's is Eros Sampler's (`inst::text_button`).
 fn dark_button(c: &mut Canvas, t: &Palette, r: Rect, s: &str, st: KS) {
     if t.style.lemon() {
         inst::text_button(c, r, s, st);
@@ -758,7 +758,7 @@ fn slider_track(c: &mut Canvas, t: &Palette, x0: f32, x1: f32, cy: f32, value: f
     track
 }
 
-/// Root-note keyboard (spec: plugins/lemon-sampler.md §3.1, same look as Lemon Sampler's).
+/// Root-note keyboard (spec: plugins/lemon-sampler.md §3.1, same look as Eros Sampler's).
 fn keyboard(c: &mut Canvas, t: &Palette, root: u8, ui: &MiscUi) {
     let area = rect(KB_X0, KB_X1, KB_RULER, KB_BAR);
     c.push_clip(area);
@@ -823,7 +823,7 @@ fn keyboard(c: &mut Canvas, t: &Palette, root: u8, ui: &MiscUi) {
     c.pop_clip();
 }
 
-/// The root-note keyboard in the Lemon design, drawn by Lemon Sampler's rules (spec: plugins/lemon-sampler.md §3.1): a
+/// The root-note keyboard in the Lemon design, drawn by Eros Sampler's rules (spec: plugins/lemon-sampler.md §3.1): a
 /// light ruler, C keys flat and the other white keys a gradient, the root key and its ruler column in the brand
 /// yellow with its octave label dark, a held key orange; the scroll bar a grey strip with a thin thumb.
 fn keyboard_lemon(c: &mut Canvas, t: &Palette, root: u8, ui: &MiscUi) {

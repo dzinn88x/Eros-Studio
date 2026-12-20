@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! The channel's levels: how Eros Studio hands a Lemon instrument the channel's volume and pan, which the instrument
+//! The channel's levels: how Eros Studio hands a Eros instrument the channel's volume and pan, which the instrument
 //! then works into its voices' final levels the way FL's sampler does (spec: audio/voice-levels.md "Final levels"),
 //! instead of the engine putting them on the instrument's output.
 //!

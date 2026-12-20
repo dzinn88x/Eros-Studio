@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Lemon's transient detector and beat finder, shared by Lemon Slicer's auto slicing and Tesla's auto-slicing and
+//! Lemon's transient detector and beat finder, shared by Eros Slicer's auto slicing and Tesla's auto-slicing and
 //! Detect beats: where the hits of a sound start, the zero-cross check, a loop's tempo from its length, and a sound's
 //! tempo and beats from its hits. All of it is Eros Studio's design (the originals' detectors were not measured).
 //!

@@ -52,7 +52,7 @@ pub const TRACKS_LABEL: &str = "Which tracks to import?";
 pub const CHANNELS_LABEL: &str = "Which channels to import?";
 pub const TYPE_LABEL: &str = "Channel type";
 
-/// The instrument the import's new channels play (spec §10.3). Lemon SoundFont Player is Eros Studio's own entry
+/// The instrument the import's new channels play (spec §10.3). Eros SoundFont Player is Eros Studio's own entry
 /// (issue #440): every channel plays one font chosen at the import, at its track's General MIDI program.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Instrument {
@@ -75,7 +75,7 @@ impl Instrument {
     }
 }
 
-/// The title of the font's open dialog, which follows the form when the channel type is Lemon SoundFont Player.
+/// The title of the font's open dialog, which follows the form when the channel type is Eros SoundFont Player.
 pub const FONT_TITLE: &str = "Choose a SoundFont for the new channels";
 /// General MIDI's drum channel (MIDI channel 10) and the bank SoundFonts keep drum kits in.
 const DRUM_CHANNEL: u8 = 9;
@@ -89,7 +89,7 @@ pub struct Options {
     /// MIDI channels 1 to 16.
     pub channels: [bool; 16],
     pub instrument: Instrument,
-    /// The SoundFont the channels play with Lemon SoundFont Player: the last one chosen this session.
+    /// The SoundFont the channels play with Eros SoundFont Player: the last one chosen this session.
     pub font: Option<PathBuf>,
     /// FILE's form: Start new project.
     pub new_project: bool,
@@ -244,7 +244,7 @@ pub fn track_name(f: &Smf, i: usize) -> String {
 
 /// A channel the import makes: its name, its notes and channel control points (channel field 0 until placed), and the
 /// General MIDI bank and program its MIDI channel plays at its first note (bank 128 on MIDI channel 10), which a
-/// Lemon SoundFont Player channel takes.
+/// Eros SoundFont Player channel takes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Part {
     pub name: String,
@@ -610,7 +610,7 @@ fn stem(path: &Path) -> String {
 /// The channels' notes go into pattern `n` with the import's control points and signature markers, the markers into
 /// the playlist; the new channels into a filter group named after the file, which the rack then shows (spec §3, §7).
 /// One undo step `IMPORT_STEP`, or (`step` false: a new project's first content) none.
-/// `states`: each part's channel's saved plugin state (Lemon SoundFont Player's), else none.
+/// `states`: each part's channel's saved plugin state (Eros SoundFont Player's), else none.
 fn place(s: &mut State, imp: Imported, o: &Options, states: Vec<Vec<u8>>, name: &str, n: u16, step: bool) {
     use crate::control::command::Command;
     crate::control_ui::settle_ids(s);
@@ -750,7 +750,7 @@ impl App {
         }
     }
 
-    /// The open dialog for the font FILE's import plays with Lemon SoundFont Player, in the last one's folder with its
+    /// The open dialog for the font FILE's import plays with Eros SoundFont Player, in the last one's folder with its
     /// name filled in; the import waits for it.
     fn ask_font(&mut self, path: PathBuf, smf: Smf, o: Options) {
         use crate::filedlg::{FileDlg, Mode};
@@ -776,7 +776,7 @@ impl App {
     }
 
     /// The settings are chosen: the piano roll's import at once; FILE's into this project at once, into a new one
-    /// once unsaved changes are answered. FILE's import with Lemon SoundFont Player asks for the font first when
+    /// once unsaved changes are answered. FILE's import with Eros SoundFont Player asks for the font first when
     /// `ask` (the form was shown) or the last one is gone.
     fn midi_accepted(&mut self, path: PathBuf, smf: Smf, o: Options, piano: bool, ask: bool) {
         if !piano && o.instrument == Instrument::SoundFont && (ask || !o.font.as_deref().is_some_and(Path::is_file)) {
@@ -814,7 +814,7 @@ impl App {
         if imp.parts.is_empty() {
             return self.tell(Kind::Info, TITLE, spans(&["", &file_name(path), " has no notes in the tracks and channels chosen."]));
         }
-        // Lemon SoundFont Player's states come first: a font that can't be used stops the import before anything changes.
+        // Eros SoundFont Player's states come first: a font that can't be used stops the import before anything changes.
         let states = match (o.instrument, o.font.as_deref()) {
             (Instrument::SoundFont, Some(font)) => {
                 let wants: Vec<(u16, u8)> = imp.parts.iter().map(|p| (p.bank, p.program)).collect();
@@ -1286,7 +1286,7 @@ mod tests {
         assert_eq!(p.ppq, 96);
         assert_eq!(p.channels.iter().map(|c| c.name.as_deref().unwrap_or("")).collect::<Vec<_>>(), ["Piano", "Bass", "Drums"]);
         assert_eq!(p.channels.iter().map(|c| c.mixer_track).collect::<Vec<_>>(), [1, 2, 3]);
-        assert!(p.channels.iter().all(|c| c.plugin.as_deref() == Some(crate::osc3::FILE_NAME)), "Lemon Trio plays them");
+        assert!(p.channels.iter().all(|c| c.plugin.as_deref() == Some(crate::osc3::FILE_NAME)), "Eros Trio plays them");
         assert_eq!(p.patterns.len(), 1);
         assert_eq!(p.patterns[0].name.as_deref(), Some(stem(&path).as_str()));
         assert_eq!(p.patterns[0].notes.len(), 4);
@@ -1352,7 +1352,7 @@ mod tests {
         path
     }
 
-    /// Issue #440: Lemon SoundFont Player as the channel type. Accept asks for the font; every channel plays it, at
+    /// Issue #440: Eros SoundFont Player as the channel type. Accept asks for the font; every channel plays it, at
     /// its program where the font has it (else bank 0's first preset), the drums at the drum kit. Cancelled, the
     /// import doesn't happen; a file that is not a font stops it with a warning.
     #[cfg(any())]

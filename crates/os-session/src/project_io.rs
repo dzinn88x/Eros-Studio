@@ -13,7 +13,7 @@ use std::path::Path;
 
 use crate::session::Session;
 
-/// Sampler channels keep their sample and settings in Lemon Sampler: copied to the channel so the FLP stores them.
+/// Sampler channels keep their sample and settings in Eros Sampler: copied to the channel so the FLP stores them.
 pub fn store_samplers(ses: &mut Session) {
     for row in ses.hosted_rows.clone() {
         if ses.project.channels.get(row).is_some_and(|c| c.kind.is_sampler()) {
@@ -40,7 +40,7 @@ pub fn store_samplers(ses: &mut Session) {
 }
 
 /// The built-in recreations write their settings into the model as the file's own plugin state: Lemon Parametric
-/// EQ, Tesla (as Edison), Pulp Filter (as Love Philter) and Press (as Maximus) into their slots, Lemon Trio into its
+/// EQ, Tesla (as Edison), Pulp Filter (as Love Philter) and Press (as Maximus) into their slots, Eros Trio into its
 /// channels.
 pub fn store_builtin_states(ses: &mut Session) {
     use crate::plugins::{EDISON_FILE_NAME, EQ_FILE_NAME, LOVE_PHILTER_FILE_NAME, MAXIMUS_FILE_NAME};

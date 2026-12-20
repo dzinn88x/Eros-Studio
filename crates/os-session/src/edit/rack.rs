@@ -412,10 +412,10 @@ pub fn moved_link(l: crate::typein::Target, m: &dyn Fn(usize) -> Option<usize>) 
 /// The highest declick mode (spec: audio/declick.md).
 pub const DECLICK_MAX: u8 = 5;
 
-/// Lemon Sampler's declick mode parameter (its index is the mode).
+/// Eros Sampler's declick mode parameter (its index is the mode).
 pub const SAMPLER_DECLICK: &str = "Click removal";
 
-/// Row `row`'s Lemon Sampler takes the channel's declick mode, which it plays in the engine's place (spec:
+/// Row `row`'s Eros Sampler takes the channel's declick mode, which it plays in the engine's place (spec:
 /// plugins/lemon-sampler.md §7).
 pub fn sync_declick(s: &mut crate::session::Session, row: usize) {
     let Some(mode) = s.project.channels.get(row).filter(|c| c.kind.is_sampler()).map(|c| c.sound.declick) else {

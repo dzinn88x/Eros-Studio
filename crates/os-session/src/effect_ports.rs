@@ -9,12 +9,12 @@ use os_flp::wrapper::{self, WRAPPER};
 use os_model::Project;
 
 /// The plugin name a project file stores for Vocodex (file-format identifier, kept for interop): slots with it are
-/// played and edited by Lemon Vocoder (spec: plugins/lemon-vocoder.md §6).
+/// played and edited by Eros Vocoder (spec: plugins/lemon-vocoder.md §6).
 pub const VOCODEX_FILE_NAME: &str = "Vocodex";
 
 /// The input ports a mixer slot's wrapped plugin is saved with: its main and first auxiliary input bus, each the number
 /// of a track's input counted from 1, 0 for none (spec: audio/sidechain.md "Hosted plugins' input buses"). A Vocodex
-/// slot (played by Lemon Vocoder) feeds its sidechain bus the input its carrier selector names, or else its modulator
+/// slot (played by Eros Vocoder) feeds its sidechain bus the input its carrier selector names, or else its modulator
 /// selector's (spec: plugins/lemon-vocoder.md §1).
 pub fn slot_ports(project: &Project, track: usize, slot: usize) -> (usize, usize) {
     let Some(s) =

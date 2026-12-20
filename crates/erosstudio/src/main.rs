@@ -1865,7 +1865,7 @@ pub fn run() {
     os_app::set_waker(wake_ui);
     // CLAP plugins asking which thread they are on (`thread-check`): this one is the main thread.
     os_clap::set_main_thread();
-    // Lemon plugins' editors run on threads of their own off Windows and wake the app when they send something.
+    // Eros plugins' editors run on threads of their own off Windows and wake the app when they send something.
     #[cfg(not(windows))]
     os_hostlink::set_host_waker(wake_ui);
     // Linux: the cards the sound server gave up on while a run before this one had them through ALSA (one that
@@ -1915,7 +1915,7 @@ pub fn run() {
     if message.is_some() {
         app.state.message = message;
     }
-    // Plugin menus and dialogs run modal loops on this thread on Windows (elsewhere Lemon plugins' editors have threads
+    // Plugin menus and dialogs run modal loops on this thread on Windows (elsewhere Eros plugins' editors have threads
     // of their own).
     let watchdog = stall::Watchdog::new(stall::LATE);
     #[cfg(windows)]

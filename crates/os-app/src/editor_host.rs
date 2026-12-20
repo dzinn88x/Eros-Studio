@@ -23,7 +23,7 @@ use crate::plugins::*;
 pub struct Editor {
     #[cfg(plugin_windows)]
     pub window: Option<FrameWindow>,
-    /// Set while the open editor belongs to a Lemon plugin that joined the strip (host link).
+    /// Set while the open editor belongs to a Eros plugin that joined the strip (host link).
     #[cfg(plugin_windows)]
     pub link: Option<os_hostlink::Link>,
     /// The instance whose editor is open in `window` (closed through it when the editor goes, `Drop`).
@@ -40,7 +40,7 @@ pub struct Editor {
     /// When its open window opened (`Plugins::opens`): the limit on open editors closes the earliest first.
     #[cfg(plugin_windows)]
     opened: u64,
-    /// While a Lemon plugin's editor is linked: the instance's state as last known (`EditorHost::refresh_known`). An
+    /// While a Eros plugin's editor is linked: the instance's state as last known (`EditorHost::refresh_known`). An
     /// edit in the window (`Request::Edited`) is undone back to it.
     #[cfg(plugin_windows)]
     known: Option<Known>,
@@ -79,7 +79,7 @@ impl Editor {
         false
     }
 
-    /// The open editor is a Lemon plugin's that joined the strip through the host link.
+    /// The open editor is a Eros plugin's that joined the strip through the host link.
     #[cfg(plugin_windows)]
     fn linked(&self) -> bool {
         self.link.is_some()
@@ -122,26 +122,26 @@ pub enum Request {
     ShowTrack(usize),
     /// A strip knob or box was let go, or the wheel over it paused: its run of changes ends (`FrameEvent::RunEnd`).
     RunEnd,
-    /// A preview note from a Lemon plugin's own keyboard (host link): row, key, velocity, on.
+    /// A preview note from a Eros plugin's own keyboard (host link): row, key, velocity, on.
     Note(usize, u8, u8, bool),
-    /// "Create automation clip" from a Lemon plugin's own parameter menu (host link): row, parameter index.
+    /// "Create automation clip" from a Eros plugin's own parameter menu (host link): row, parameter index.
     #[cfg_attr(not(plugin_windows), allow(dead_code))]
     Automate(usize, usize),
-    /// A sample file a Lemon plugin sent (host link `Audio`, Tesla's Send): to the selected channel (true) or the
+    /// A sample file a Eros plugin sent (host link `Audio`, Tesla's Send): to the selected channel (true) or the
     /// playlist.
     #[cfg_attr(not(plugin_windows), allow(dead_code))]
     Audio(String, os_hostlink::AudioTo),
-    /// Notes a Lemon plugin sent for its channel's current pattern (host link `Notes`, Lemon Slicer's dump): row,
+    /// Notes a Eros plugin sent for its channel's current pattern (host link `Notes`, Eros Slicer's dump): row,
     /// notes.
     #[cfg_attr(not(plugin_windows), allow(dead_code))]
     Notes(usize, Vec<os_hostlink::NoteOut>),
-    /// The user changed a Lemon plugin's saved state in its own window (host link `Edited`): row.
+    /// The user changed a Eros plugin's saved state in its own window (host link `Edited`): row.
     #[cfg_attr(not(plugin_windows), allow(dead_code))]
     Edited(usize),
-    /// A Lemon plugin's sample key for the piano roll's Scale highlighting (host link `ScaleToRoll`): tonic, minor.
+    /// A Eros plugin's sample key for the piano roll's Scale highlighting (host link `ScaleToRoll`): tonic, minor.
     #[cfg_attr(not(plugin_windows), allow(dead_code))]
     PianoScale(u8, bool),
-    /// A Lemon plugin's tempo for the project (host link `SetTempo`).
+    /// A Eros plugin's tempo for the project (host link `SetTempo`).
     #[cfg_attr(not(plugin_windows), allow(dead_code))]
     ProjectTempo(f64),
     /// The window was clicked (or docked / detached): it goes to the front of the app's window stack.
@@ -178,7 +178,7 @@ pub fn earliest_over(open: impl Iterator<Item = (usize, u64)>, max: usize) -> Op
     open.iter().min_by_key(|o| o.1).filter(|_| open.len() >= max).map(|o| o.0)
 }
 
-/// Sizes window `w` to its freshly opened editor (`size` in device px at `scale`). A Lemon plugin answers the host
+/// Sizes window `w` to its freshly opened editor (`size` in device px at `scale`). A Eros plugin answers the host
 /// link's hello: its page tabs go into the strip row and its editor shrinks to what is below them.
 #[cfg(plugin_windows)]
 pub fn fit_editor(w: &FrameWindow, (ew, eh): (u32, u32), scale: f32) -> Option<os_hostlink::Link> {
@@ -402,7 +402,7 @@ impl EditorHost {
     }
 
     /// Drops file `path` on row `row`'s plugin window at screen point (x, y), as Explorer would: the window under the
-    /// point that accepts files gets `WM_DROPFILES`. Lemon Sampler rows without one (the strip, the frame) load the sample
+    /// point that accepts files gets `WM_DROPFILES`. Eros Sampler rows without one (the strip, the frame) load the sample
     /// through their state. Returns whether the plugin got the file.
     #[cfg(windows)]
     pub fn drop_file(&mut self, pl: &mut Plugins, row: usize, x: i32, y: i32, path: &str, sampler: bool) -> bool {
@@ -429,7 +429,7 @@ impl EditorHost {
     }
 
     /// Drops file `path` on row `row`'s plugin window: macOS plugins take files only from a drag session of their own,
-    /// so only Lemon Sampler rows load it (through their state). Returns whether the plugin got the file.
+    /// so only Eros Sampler rows load it (through their state). Returns whether the plugin got the file.
     #[cfg(target_os = "macos")]
     pub fn drop_file(&mut self, pl: &mut Plugins, row: usize, _x: i32, _y: i32, path: &str, sampler: bool) -> bool {
         self.sync(pl);
@@ -728,7 +728,7 @@ impl EditorHost {
                     if let Some((lw, lh)) = l.size() {
                         w.set_editor_size((lw as f32, lh as f32));
                     }
-                    // A resizable Lemon plugin (Tesla): the frame's edges resize it.
+                    // A resizable Eros plugin (Tesla): the frame's edges resize it.
                     w.set_resizable(l.resizable().map(|(mw, mh)| (mw as f32, mh as f32)));
                 }
                 for e in w.take_events() {

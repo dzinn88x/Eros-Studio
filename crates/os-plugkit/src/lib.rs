@@ -6,7 +6,7 @@
 //! confirms them ([`live`]), menu definitions shown with the app's own popup look ([`MenuDef`], `os_ui::kit::menu`),
 //! and the native parts every editor needs: popups, type-in boxes, painting a canvas into a window ([`win`] on Windows,
 //! `x11` on Linux, `mac` on macOS). Linux and macOS share one API and input type ([`gui`]), so a plugin's editor loop
-//! is the same on both. A Lemon instrument takes the channel's volume and pan as [`levels::Levels`].
+//! is the same on both. A Eros instrument takes the channel's volume and pan as [`levels::Levels`].
 //!
 //! The native parts are the `gui` feature (on by default): without it a plugin built on this crate has no editor
 //! window, as the session with no interface hosts the stock plugins.
@@ -125,7 +125,7 @@ pub fn debug() -> bool {
     *ON.get_or_init(|| std::env::var_os("OS_DEBUG").is_some())
 }
 
-/// Tests that click at random set `OPENSTUDIO_PLUGIN_NO_MODAL` (or Lemon Sampler's `LEMONSAMPLER_NO_MODAL`): menus and
+/// Tests that click at random set `OPENSTUDIO_PLUGIN_NO_MODAL` (or Eros Sampler's `LEMONSAMPLER_NO_MODAL`): menus and
 /// type-in boxes then return nothing instead of running a modal loop.
 pub fn no_modal() -> bool {
     std::env::var_os("OPENSTUDIO_PLUGIN_NO_MODAL").is_some() || std::env::var_os("LEMONSAMPLER_NO_MODAL").is_some()

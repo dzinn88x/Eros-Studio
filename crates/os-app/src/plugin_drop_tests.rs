@@ -3,7 +3,7 @@
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! A sample dropped over a plugin window, from the system's file manager or the browser, goes into that plugin: Lemon
-//! Sampler and Lemon Slicer load it, and nothing else in the app gets it (spec: ui/plugin-window-sample-drop.md).
+//! Sampler and Eros Slicer load it, and nothing else in the app gets it (spec: ui/plugin-window-sample-drop.md).
 
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -16,7 +16,7 @@ thread_local! {
     pub static PLUGIN_UNDER_CURSOR: Cell<Option<usize>> = const { Cell::new(None) };
 }
 
-/// The test project with Lemon Sampler on its sampler channels and Lemon Slicer on a channel of its own (loaded with
+/// The test project with Eros Sampler on its sampler channels and Eros Slicer on a channel of its own (loaded with
 /// `first`); returns the app and the Slicer's row.
 fn app(first: &str) -> (App, usize) {
     let mut a = App::new(None);
@@ -27,7 +27,7 @@ fn app(first: &str) -> (App, usize) {
     assert!(a.state.session.hosted_rows.contains(&0), "Eros Sampler on channel 1");
     a.sample_from_plugin(first.to_string(), os_hostlink::AudioTo::Slicer);
     let slicer = a.state.session.project.channels.len() - 1;
-    assert!(a.state.session.plugins.slicer_file_state(slicer).is_some(), "Lemon Slicer on the last channel");
+    assert!(a.state.session.plugins.slicer_file_state(slicer).is_some(), "Eros Slicer on the last channel");
     a.state.message = None;
     (a, slicer)
 }
@@ -40,7 +40,7 @@ fn wav(name: &str) -> PathBuf {
 }
 
 fn slicer_path(a: &App, row: usize) -> String {
-    let st = a.state.session.plugins.slicer_file_state(row).expect("Lemon Slicer");
+    let st = a.state.session.plugins.slicer_file_state(row).expect("Eros Slicer");
     lemon_slicer::state::State::parse(&st).expect("its state").path().to_string()
 }
 
@@ -48,8 +48,8 @@ fn under(row: Option<usize>) {
     PLUGIN_UNDER_CURSOR.with(|c| c.set(row));
 }
 
-/// A file from the system's file manager dropped over Lemon Sampler's window replaces its sample (and the channel's);
-/// over Lemon Slicer's it replaces the loop. No channel is added, whatever lies under the window.
+/// A file from the system's file manager dropped over Eros Sampler's window replaces its sample (and the channel's);
+/// over Eros Slicer's it replaces the loop. No channel is added, whatever lies under the window.
 #[test]
 fn system_drop_over_a_plugin_window_loads_into_it() {
     let first = wav("first");
@@ -70,7 +70,7 @@ fn system_drop_over_a_plugin_window_loads_into_it() {
     a.host_commands();
     assert_eq!(slicer_path(&a, slicer), looped.to_string_lossy());
     assert_eq!(a.state.session.project.channels.len(), channels, "no new channel");
-    assert!(a.state.message.as_deref().is_some_and(|m| m.contains("loaded in Lemon Slicer")), "{:?}", a.state.message);
+    assert!(a.state.message.as_deref().is_some_and(|m| m.contains("loaded in Eros Slicer")), "{:?}", a.state.message);
 
     // Over a plugin that takes no samples (a channel of a plugin not hosted here): it stays out, with a message.
     let other = crate::projects::add_plugin_channel(a.state.session.project.get_mut(), "Some Synth");
@@ -84,7 +84,7 @@ fn system_drop_over_a_plugin_window_loads_into_it() {
     }
 }
 
-/// A sample dragged from the browser and released over Lemon Sampler's or Lemon Slicer's window goes into it.
+/// A sample dragged from the browser and released over Eros Sampler's or Eros Slicer's window goes into it.
 #[test]
 fn browser_drop_over_a_plugin_window_loads_into_it() {
     let first = wav("bfirst");

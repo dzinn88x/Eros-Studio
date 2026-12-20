@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! The EQ's processing, shared by the engine's own slot effect and the Lemon Parametric EQ plugin: the main level, then
+//! The EQ's processing, shared by the engine's own slot effect and the Eros Parametric EQ plugin: the main level, then
 //! LIN, or the bands as plain processing, HQ Legacy, HQ+ or HQ Enhanced; the silence gate, the bands' countdowns and the
 //! clean-up at block ends. A block is one call of [`Equalizer::process`].
 //!

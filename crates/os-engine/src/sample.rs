@@ -658,14 +658,14 @@ pub struct SampleLibrary {
     pub resample_stretches: bool,
     /// Reads a file's length in frames and its rate from its headers, the frames exactly those decoding gives, for the
     /// files it knows (`None` for the others): for a host whose sampler plugin plays the channels' samples itself
-    /// (Eros Studio gives Lemon Sampler's, which knows the files it can play from disk). Engines built with hosted
+    /// (Eros Studio gives Eros Sampler's, which knows the files it can play from disk). Engines built with hosted
     /// instruments then keep only that of a sample one of them plays, not its decoded frames (`length`,
     /// `Engine::with_instruments`).
     pub length_reader: Option<fn(&Path) -> Option<(usize, u32)>>,
     /// Lengths read so far, by project path, with the stamp of the file they were read from.
     lengths: HashMap<String, (Stamp, Option<(usize, u32)>)>,
     /// Tells whether the host's sampler plugin plays a file with a sustain loop of its own (a WAV `smpl` loop), for a
-    /// host whose sampler plays the channels' samples itself (Eros Studio gives Lemon Sampler's): such a channel's
+    /// host whose sampler plays the channels' samples itself (Eros Studio gives Eros Sampler's): such a channel's
     /// voices sound until their notes end, so the note rules must hand them their note ends (`file_loops`).
     pub loop_reader: Option<fn(&Path) -> bool>,
     /// Loops read so far, by project path, with the stamp of the file they were read from.

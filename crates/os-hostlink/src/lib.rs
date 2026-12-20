@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Host link: the private conversation between an "Open" plugin (Lemon Sampler, ...) and Eros Studio's plugin window.
+//! Host link: the private conversation between an "Open" plugin (Eros Sampler, ...) and Eros Studio's plugin window.
 //!
 //! Eros Studio draws the frame of every plugin window, including the strip row (page tabs, Misc wrench, Presets, channel
-//! controls). A plain VST only gets the "plug" tab. A Lemon plugin can instead *join* the strip: it tells the host which
+//! controls). A plain VST only gets the "plug" tab. A Eros plugin can instead *join* the strip: it tells the host which
 //! pages it has (sample, envelope, ...), the host draws their tabs in the same row as the Misc tab and tells the plugin
 //! which page is active, and the plugin hides its own tab row. A plugin that never receives the hello (another DAW)
 //! keeps drawing its own tabs, so one binary works everywhere.
@@ -14,12 +14,12 @@
 //! using one registered message (`MESSAGE_NAME`), `wparam` = [`Cmd`], `lparam` = argument, result = answer. Both sides
 //! run on the GUI thread of the same process.
 //!
-//! Elsewhere (Linux) the link is in-process: a Lemon plugin's editor registers a `Peer` under the window the host gave
-//! it, and the host finds it there. The editor runs on a thread of its own, so the peer is shared state. The Lemon plugins
+//! Elsewhere (Linux) the link is in-process: a Eros plugin's editor registers a `Peer` under the window the host gave
+//! it, and the host finds it there. The editor runs on a thread of its own, so the peer is shared state. The Eros plugins
 //! compiled into Eros Studio share this crate with the app; a copy loaded from a bundle has its own registry and is never
 //! hosted, as in another DAW.
 //!
-//! On the audio side, [`levels`] hands a Lemon instrument the channel's volume and pan. Both sides read a plugin's
+//! On the audio side, [`levels`] hands a Eros instrument the channel's volume and pan. Both sides read a plugin's
 //! saved state with [`state`].
 //!
 //! Spec: `plugins/host-link.md`. This is a Eros Studio design, not FL's protocol.
@@ -63,8 +63,8 @@ pub enum Cmd {
     /// instance and answers 1; 0 = not handled (a plugin that never got the hello keeps the entry disabled).
     Automate = 10,
     /// Plugin -> host: an audio file for the project (Tesla's "Send to playlist as audio clip" / "Send to selected
-    /// channel" / "Send to new Lemon Slicer channel"), `lparam` = [`AudioTo`]: 0 = to the playlist as an audio clip,
-    /// 1 = into the selected channel, 2 = into a new Lemon Slicer channel (sliced at the file's cue points). The file's
+    /// channel" / "Send to new Eros Slicer channel"), `lparam` = [`AudioTo`]: 0 = to the playlist as an audio clip,
+    /// 1 = into the selected channel, 2 = into a new Eros Slicer channel (sliced at the file's cue points). The file's
     /// path waits in the process's outbox ([`post_audio`]; the host takes it with [`take_audio`]). The host answers 1;
     /// 0 = not handled (the plugin empties the outbox again).
     Audio = 11,
@@ -75,7 +75,7 @@ pub enum Cmd {
     /// ([`pack_size`]). The plugin resizes its editor (to at least its smallest size) and answers 1; [`Cmd::Metrics`]
     /// then gives the size it took, and the frame follows.
     SetSize = 13,
-    /// Plugin -> host: notes for the plugin's channel in the current pattern (Lemon Slicer's dump), replacing the
+    /// Plugin -> host: notes for the plugin's channel in the current pattern (Eros Slicer's dump), replacing the
     /// channel's notes there. `lparam` = the token [`post_notes`] gave; the host takes the notes with [`take_notes`]
     /// and answers 1; 0 = not handled (the plugin takes them back).
     Notes = 14,
@@ -146,7 +146,7 @@ pub enum AudioTo {
     Playlist = 0,
     /// The selected channel's sample (a new sampler channel when it isn't a sampler).
     Channel = 1,
-    /// A new Lemon Slicer channel, sliced at the file's cue points.
+    /// A new Eros Slicer channel, sliced at the file's cue points.
     Slicer = 2,
 }
 
@@ -291,7 +291,7 @@ mod win {
         })
     }
 
-    /// Host side: a connection to the editor window of a Lemon plugin.
+    /// Host side: a connection to the editor window of a Eros plugin.
     #[derive(Debug)]
     pub struct Link {
         editor: isize,
@@ -318,7 +318,7 @@ mod win {
     }
 
     impl Link {
-        /// Looks for a Lemon plugin's editor among the children of `area` (the window the host gave the plugin) and
+        /// Looks for a Eros plugin's editor among the children of `area` (the window the host gave the plugin) and
         /// says hello. `None` = an ordinary plugin: show its editor as it is.
         pub fn connect(area: isize) -> Option<Link> {
             let editor = unsafe { GetWindow(area as HWND, GW_CHILD) } as isize;
@@ -503,7 +503,7 @@ mod local {
         QUEUE.lock().map(|mut q| std::mem::take(&mut *q)).unwrap_or_default()
     }
 
-    /// Host side: a connection to the editor of a Lemon plugin.
+    /// Host side: a connection to the editor of a Eros plugin.
     pub struct Link {
         peer: Arc<Peer>,
         pub pages: Vec<PageIcon>,
@@ -517,7 +517,7 @@ mod local {
     }
 
     impl Link {
-        /// Looks for a Lemon plugin's editor in `area` (the window the host gave the plugin) and says hello. `None` =
+        /// Looks for a Eros plugin's editor in `area` (the window the host gave the plugin) and says hello. `None` =
         /// an ordinary plugin: show its editor as it is.
         pub fn connect(area: isize) -> Option<Link> {
             let peer = REGISTRY.lock().ok()?.iter().find(|(p, _)| *p == area as u64).and_then(|(_, w)| w.upgrade())?;

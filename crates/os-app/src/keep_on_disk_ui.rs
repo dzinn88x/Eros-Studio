@@ -138,7 +138,7 @@ mod tests {
         let _ = std::fs::remove_file(p);
     }
 
-    /// The channel's Lemon Sampler gets the switch with the sample on the next tick, and follows undo.
+    /// The channel's Eros Sampler gets the switch with the sample on the next tick, and follows undo.
     #[test]
     fn the_hosted_sampler_sees_it() {
         let mut app = App::new(None);

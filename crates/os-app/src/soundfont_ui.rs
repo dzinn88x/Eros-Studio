@@ -5,7 +5,7 @@
 //! The interface's side of `crate::soundfont` (the session's side stays there).
 
 impl crate::app::App {
-    /// Hosts Lemon SoundFont Player on every SoundFont player channel without an instance, started from the channel's
+    /// Hosts Eros SoundFont Player on every SoundFont player channel without an instance, started from the channel's
     /// saved state. A row waiting for the picker's own instance is left to it; a row whose instance failed is not tried
     /// again.
     pub fn sync_soundfont(&mut self) {

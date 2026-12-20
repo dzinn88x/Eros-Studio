@@ -667,7 +667,7 @@ pub struct Plugin {
     /// The render extension (offline or realtime), if the plugin has one.
     render: *const clap_plugin_render,
     offline: bool,
-    /// Linked into this program ([`Library::from_entry`]): a Lemon plugin, whose state the host frames itself
+    /// Linked into this program ([`Library::from_entry`]): a Eros plugin, whose state the host frames itself
     /// ([`Plugin::load_state`]).
     linked: bool,
     /// The voice-info extension (the plugin's polyphony), if it has one.
@@ -1346,7 +1346,7 @@ impl Plugin {
     }
 
     /// Sends each audio clip voice's end (`Instrument::voice_start`) as per-note modulation of the parameter named
-    /// `name` (UI thread): Lemon Sampler's own link, whose parameter is hidden and so carries no per-note flag
+    /// `name` (UI thread): Eros Sampler's own link, whose parameter is hidden and so carries no per-note flag
     /// (nih-plug gives a hidden parameter none); the instance then ends the voice there itself
     /// (`Instrument::voice_ends`; spec: audio/audio-clips.md "What a clip plays"). False if the plugin has no parameter
     /// of that name.
@@ -1356,7 +1356,7 @@ impl Plugin {
     }
 
     /// Sends a reversed audio clip voice's switch (`NoteLevels::reverse`) as per-note modulation (to 1) of the
-    /// parameter named `name` (UI thread): Lemon Sampler's hidden "Clip reverse", found as `use_end_param` finds its
+    /// parameter named `name` (UI thread): Eros Sampler's hidden "Clip reverse", found as `use_end_param` finds its
     /// "Clip end" (spec: ui/audio-clip-pitch-reverse.md). False if the plugin has no parameter of that name.
     pub fn use_reverse_param(&mut self, name: &str) -> bool {
         self.rev_param = self.param_named(name);
@@ -1416,7 +1416,7 @@ impl Plugin {
     }
 
     /// Sends the gains the engine gives audio clip voices (`Instrument::voice_gain`; UI thread) as CLAP volume note
-    /// expressions with the voice's note id: for Lemon Sampler, which takes the first at once and glides to each later
+    /// expressions with the voice's note id: for Eros Sampler, which takes the first at once and glides to each later
     /// one over `os_engine::instrument::VOICE_GAIN_FRAMES` frames (a Eros Studio choice: CLAP says nothing of how a
     /// plugin moves to a new volume). Without it the engine puts the clips' fades on the instance's whole output.
     pub fn use_voice_gains(&mut self) -> bool {
@@ -1431,7 +1431,7 @@ impl Plugin {
     }
 
     /// Sends the channel's volume and pan (`Instrument::channel_levels`) as the SysEx message of
-    /// `os_hostlink::levels`, at the start of the block they apply from, when they change: for Lemon Sampler, which
+    /// `os_hostlink::levels`, at the start of the block they apply from, when they change: for Eros Sampler, which
     /// works them into its voices' final levels (spec: plugins/host-link.md "Channel levels"). The engine then leaves
     /// the instance's output as it is.
     pub fn use_channel_levels(&mut self) -> bool {
@@ -1597,7 +1597,7 @@ impl Plugin {
             }
             n as i64
         }
-        // A Lemon plugin's state is nih-plug's JSON after an 8-byte length (`os_hostlink::state`), and nih-plug believes
+        // A Eros plugin's state is nih-plug's JSON after an 8-byte length (`os_hostlink::state`), and nih-plug believes
         // that length: it reserves it before reading. So the host writes the length, from the bytes it has, whatever a
         // file or a client gave: a wrong one fails the JSON instead of asking for exabytes.
         let framed;
@@ -2700,7 +2700,7 @@ mod tests {
         assert!(extra[128..].iter().all(|&v| v == 0.0));
     }
 
-    /// Loads the bundled Lemon Sampler (built by `cargo run -p bundle-plugins`) when it is there.
+    /// Loads the bundled Eros Sampler (built by `cargo run -p bundle-plugins`) when it is there.
     fn lemon_sampler() -> Option<Arc<Library>> {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         // This test's own build folder (target*/debug/deps/x.exe -> target*), then the usual ones.
@@ -2857,7 +2857,7 @@ mod tests {
         assert!(peak > 0.05, "engine output through Eros Sampler (peak {peak})");
     }
 
-    /// An MP3 sample (os-engine's fixture: click of 0.9 at 0.1 s) loads and plays through Lemon Sampler at 48 kHz.
+    /// An MP3 sample (os-engine's fixture: click of 0.9 at 0.1 s) loads and plays through Eros Sampler at 48 kHz.
     #[test]
     fn lemon_sampler_plays_an_mp3() {
         let Some(lib) = lemon_sampler() else { return };
@@ -3012,7 +3012,7 @@ mod tests {
     }
 
     /// JSON string literal holding `s` as a JSON string (nih-plug stores persisted fields as serialised JSON).
-    /// Every sound control of Lemon Sampler must change what a note sounds like (state-set parameters, rendered here).
+    /// Every sound control of Eros Sampler must change what a note sounds like (state-set parameters, rendered here).
     #[test]
     fn lemon_sampler_parameters_change_the_sound() {
         let Some(lib) = lemon_sampler() else { return };
@@ -3098,7 +3098,7 @@ mod tests {
     }
 
     /// Mono + portamento on the channel (the Misc tab): a second, overlapping note does not start a new attack; the
-    /// sounding note glides to the new key through CLAP tuning expressions, which Lemon Sampler follows.
+    /// sounding note glides to the new key through CLAP tuning expressions, which Eros Sampler follows.
     // spec: audio/channel-voices.md
     #[test]
     fn mono_portamento_glides_through_lemon_sampler() {
@@ -3164,7 +3164,7 @@ mod tests {
         wav
     }
 
-    /// The built-in Lemon Sampler playing `wav` (the state Eros Studio gives a sampler channel: its sample), activated
+    /// The built-in Eros Sampler playing `wav` (the state Eros Studio gives a sampler channel: its sample), activated
     /// at 48 kHz.
     fn sampler_of(wav: &Path) -> Plugin {
         let entry = &lemon_sampler::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void;
@@ -3178,7 +3178,7 @@ mod tests {
         p
     }
 
-    /// Glides (spec: audio/channel-voices.md): a plugin whose note port takes CLAP notes (Lemon Sampler) gets tuning
+    /// Glides (spec: audio/channel-voices.md): a plugin whose note port takes CLAP notes (Eros Sampler) gets tuning
     /// expressions; one that reads MIDI only gets them as pitch bend over its range, centred before each new note.
     #[test]
     fn glides_are_tuning_expressions_or_pitch_bend() {
@@ -3243,7 +3243,7 @@ mod tests {
         let _ = std::fs::remove_file(&wav);
     }
 
-    /// An audio clip voice's end (`use_end_param`): Lemon Sampler's hidden "Clip end" is found by name and given the
+    /// An audio clip voice's end (`use_end_param`): Eros Sampler's hidden "Clip end" is found by name and given the
     /// end as per-note modulation with the voice's note id, and the voice closes there (spec: audio/audio-clips.md
     /// "What a clip plays"); the engine is told the instance ends its voices. Without the switch the voice plays on.
     #[test]
@@ -3283,7 +3283,7 @@ mod tests {
         assert_eq!(p.auto[0].1, p.ranges[0].0);
     }
 
-    /// The channel's levels (`use_channel_levels`): Lemon Sampler is sent the volume and pan as the host-link message,
+    /// The channel's levels (`use_channel_levels`): Eros Sampler is sent the volume and pan as the host-link message,
     /// at the block's start and ahead of its notes, only when they change, and again after it is activated; it works
     /// them into its voices, so the engine is told to leave the output alone. Without the switch it is told otherwise.
     #[test]
@@ -3342,7 +3342,7 @@ mod tests {
         let _ = std::fs::remove_file(&wav);
     }
 
-    /// Two overlapping audio clips of one sample through Lemon Sampler, as Eros Studio plays them: one audio clip
+    /// Two overlapping audio clips of one sample through Eros Sampler, as Eros Studio plays them: one audio clip
     /// channel, one key. With automatic crossfades each voice has its own fades, so the level stays flat through the
     /// overlap and the second clip plays to its own end (spec: audio/audio-clips.md "Automatic crossfades").
     #[test]

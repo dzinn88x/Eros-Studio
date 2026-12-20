@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Lemon MIDI Out: the built-in generator that plays a "MIDI out" channel by sending its notes to a MIDI output port.
+//! Eros MIDI Out: the built-in generator that plays a "MIDI out" channel by sending its notes to a MIDI output port.
 //! The channel keeps the file's plugin state (event 213) byte for byte; Eros Studio reads its settings from it and
 //! rewrites only the fields it edits. The instrument makes no sound: it puts its messages in a queue the MIDI output
 //! thread (`midi_out`) sends to the output devices with the plugin's port.
 //!
-// spec: plugins/midi-out.md §2 (state), §3 (what it sends), §6 (Lemon MIDI Out)
+// spec: plugins/midi-out.md §2 (state), §3 (what it sends), §6 (Eros MIDI Out)
 
 #![allow(deprecated)] // writes the project directly (`crate::locked`; control-plane step 14 removes this)
 #[cfg(not(any(test, feature = "test-util")))]

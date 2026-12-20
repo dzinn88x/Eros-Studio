@@ -196,7 +196,7 @@ pub fn run(app: &mut App, c: PlugCmd) -> Option<String> {
 }
 
 /// A new channel for generator `index` (spec §1): at the bottom of the rack, or right below row `after`; selected and
-/// in view. Lemon Sampler makes an empty sampler channel (hosted on the next tick); any other generator a plugin
+/// in view. Eros Sampler makes an empty sampler channel (hosted on the next tick); any other generator a plugin
 /// channel hosting it. Its plugin window opens once it is hosted. One undo step, "Add channel" (`Command::AddChannel`):
 /// undone, the channel goes and its instance is kept; redone, it comes back with it (`control::host`).
 pub fn add_generator(app: &mut App, index: usize, after: Option<usize>) -> Option<String> {
@@ -230,7 +230,7 @@ pub fn add_generator(app: &mut App, index: usize, after: Option<usize>) -> Optio
     sampler.then(|| "Added a sampler channel (Eros Sampler)".into())
 }
 
-/// Whether generator `d` is the built-in Lemon Sampler (a channel of its own kind, no plugin).
+/// Whether generator `d` is the built-in Eros Sampler (a channel of its own kind, no plugin).
 pub fn is_sampler(d: &os_host::Descriptor) -> bool {
     d.name == crate::plugins::LEMON_SAMPLER && crate::project_plugins::is_builtin(d)
 }

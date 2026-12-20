@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Instrument-window controls (channel / plugin windows: Lemon Sampler and later Lemon plugins): the FL-style dial with
+//! Instrument-window controls (channel / plugin windows: Eros Sampler and later Eros plugins): the FL-style dial with
 //! a 360° value ring, the big brushed filter knob, round radios, outlined panels with a header tab, the A/B switch,
 //! the fine-tune slider and the dark list box. Measured looks: spec `plugins/lemon-sampler.md` §Look. The Lemon
 //! design draws every one of them its own way in the same place (spec `ui/lemon-design.md` §11.1). The controls the

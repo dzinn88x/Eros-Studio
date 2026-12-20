@@ -157,7 +157,7 @@ pub fn rename(s: &mut State, t: u16, k: u8, id: u32, text: &str) {
     edit_own(s, t, k, id, NAME, |m| m.label = (!text.is_empty() && text != m.name).then(|| text.to_string()));
 }
 
-/// The slot menu's Container ▸ for a container in slot `slot` of the current track: its members, "1. Lemon Limiter
+/// The slot menu's Container ▸ for a container in slot `slot` of the current track: its members, "1. Eros Limiter
 /// (wet 100%, dry 0%)", each opening its window, then Edit list... (the container's window, `show`).
 pub fn list_items(s: &State, slot: u8) -> Option<Vec<PItem>> {
     let m = members(&s.session, s.selected_mixer, slot)?;
@@ -440,7 +440,7 @@ impl App {
         v
     }
 
-    /// Where member `key` plays, for the performance monitor: "Bus 2, slot 1, container", "Lemon Trio, container".
+    /// Where member `key` plays, for the performance monitor: "Bus 2, slot 1, container", "Eros Trio, container".
     pub fn member_place(&self, key: usize) -> Option<String> {
         let slot_key = self.state.session.plugins.containers.iter().find(|(_, l)| l.keys.contains(&Some(key)))?.0;
         Some(match key_place(*slot_key)? {

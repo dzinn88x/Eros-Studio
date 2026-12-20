@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Lemon SoundFont Player in Eros Studio: compiled in like Lemon Drum Sampler, it plays every SoundFont player
+//! Eros SoundFont Player in Eros Studio: compiled in like Eros Drum Sampler, it plays every SoundFont player
 //! channel of a project (started from the state the file holds, its font opened from the stored path) and every one
 //! added from the picker; saving writes the state it plays back into the channel byte for byte, so the file keeps its
 //! own plugin with its font, preset and controls.
@@ -15,7 +15,7 @@ use os_model::{Channel, ChannelKind, Project};
 use crate::plugins::{Plugins, FX_KEY};
 
 /// The built-in plugin's name (picker, window title).
-pub const LEMON_SOUNDFONT: &str = "Lemon SoundFont Player";
+pub const LEMON_SOUNDFONT: &str = "Eros SoundFont Player";
 /// The plugin id new channels store for it (event 201): the 32-bit player's, which the 64-bit player opens too.
 pub const FILE_NAME: &str = "Fruity soundfont player";
 /// The 64-bit player's own id.
@@ -32,7 +32,7 @@ pub fn is_soundfont(ch: &Channel) -> bool {
 }
 
 impl Plugins {
-    /// The state the Lemon SoundFont Player on rack row `row` plays, `None` when the row hosts something else.
+    /// The state the Eros SoundFont Player on rack row `row` plays, `None` when the row hosts something else.
     pub fn soundfont_file_state(&self, row: usize) -> Option<Vec<u8>> {
         #[cfg(any())]
         {
@@ -51,7 +51,7 @@ impl Plugins {
     }
 }
 
-/// Before a save: every hosted Lemon SoundFont Player writes the state it plays into its channel (a channel keeps its
+/// Before a save: every hosted Eros SoundFont Player writes the state it plays into its channel (a channel keeps its
 /// own spelling of the id).
 pub fn store(proj: &mut Project, plugins: &Plugins) {
     for row in plugins.hosted.range(..FX_KEY).map(|(&k, _)| k).collect::<Vec<_>>() {
@@ -118,7 +118,7 @@ pub fn general_midi_states(font: &std::path::Path, wants: &[(u16, u8)]) -> Resul
     }
 }
 
-/// Hosts Lemon SoundFont Player on every SoundFont player channel without an instance, started from the channel's
+/// Hosts Eros SoundFont Player on every SoundFont player channel without an instance, started from the channel's
 /// saved state. A row waiting for the picker's own instance is left to it; a row whose instance failed is not tried
 /// again.
 pub fn sync_soundfont(s: &mut crate::session::Session) {

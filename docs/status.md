@@ -29,6 +29,8 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
   watermark, notices and packaging tests pass. Not run: a full `cargo test --workspace`, a release build, the CI
   workflows themselves.
 
+Plugin names: every built-in "Lemon <plugin>" is now "Eros <plugin>" (display names, factory-preset folders and preset headers). The old names stay in `OLD_NAMES` (`plugins.rs`), so `.lemon`/`.eros`/`.flp` projects, presets and scripts that use them still resolve (`canonical_name`). Plugin ids (`org.lemonstudio.*`), VST3 class ids and the `LemonStudioColors` key are unchanged on purpose: they are identity bytes in saved projects. The "Lemon" skin stays as a theme. Tested: `cargo test -p os-session/os-app/os-engine/os-flp/os-model/notices/watermark`, `tools/package/test.sh`, clippy on the workspace. Not tested: full `cargo test --workspace`, loading old real-world projects by eye.
+
 ## Project files are `.eros` (2026-12-20)
 
 - Save, Save as, Save new version, backups, templates and the Save as form write `.eros` (the container is still an
@@ -365,7 +367,7 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 - Audio clips play at the sample's own level
 - Audio clip fades follow the measured fade curve. Automatic crossfades (Project settings) fade overlapping
   audio clips on a track into each other and follow moves, the tempo and undo; the playlist draws each one
-  as an X with a handle that bends both fades. Lemon Sampler gives each clip its own fades, so two clips of
+  as an X with a handle that bends both fades. Eros Sampler gives each clip its own fades, so two clips of
   one sample crossfade flat; another instrument on an audio clip channel shares one gain between overlapping
   clips, so their crossfade dips
 - MP3 samples are placed as the original encoder output (the info frame plays as silence)
@@ -426,7 +428,7 @@ from taking typed keys, which then play and steer Eros Studio instead (Windows a
 Lock all tracks to their clips locks each playlist track whose clips share one source to it, so Draw and Paint place
 that source there whatever the current one is (a lock shows in the track header); Unlock all tracks from their
 clips clears the locks. Both are one undo step, and the locks are saved in `.lemon` projects.
-TOOLS > Set up for MIDI export asks first, then turns every sampler and instrument channel into a Lemon MIDI Out
+TOOLS > Set up for MIDI export asks first, then turns every sampler and instrument channel into a Eros MIDI Out
 channel (MIDI channel 1, 2, 3 … in rack order, port 0, patch 1, on the master track, each with a cut group of its
 own; names, places and notes kept), as one undo step that brings the channels and their instruments back.
 Not yet (greyed in the menu bar): TOOLS > Control builder; VIEW > Script output.
@@ -524,11 +526,11 @@ and Touch controller. Kept with the program's settings, not the project. Which w
 
 ## 🚧 Built-in instruments and effects
 
-- This fork builds in Lemon Sampler only. The other built-in plugins (Lemon Trio, Citrus, Smith, Tesla, Lemon Slicer,
-  the Lemon effects, Lemon Drum Sampler, Lemon SoundFont Player, Lemon Drop and the rest) were removed: a project's
+- This fork builds in Eros Sampler only. The other built-in plugins (Eros Trio, Citrus, Smith, Tesla, Eros Slicer,
+  the Eros effects, Eros Drum Sampler, Eros SoundFont Player, Eros Drop and the rest) were removed: a project's
   slots that held them open as missing plugins, and the Audio editing section below no longer applies (the audio
   editor, its recording and the picker's Edit sample... say "not in this build")
-- Lemon Sampler, also available as a VST3 and CLAP bundle for other hosts
+- Eros Sampler, also available as a VST3 and CLAP bundle for other hosts
 - The sampler plays a project's sample settings (start and length, the sample file's loop, the sample
   effects, the channel filter, declicking) and each note's own pan and filter offsets
 - A file of 30 s or more loaded into a sampler channel turns its Keep on disk on (General settings ▸
@@ -570,11 +572,11 @@ and Touch controller. Kept with the program's settings, not the project. Which w
   curve, and Clean up takes away noise matching a profile acquired from a noise-only selection (Acquire noise
   profile, Alt+U), with a declipper that redraws flattened tops; all three preview, and mix with the original
 - Tesla slices: Regions > Auto-slice (dull, medium (Alt+S, the auto-slicing tool button) and sharp, with the
-  transient detector Lemon Slicer uses; small, medium and large grids at the sample's tempo), Detect beats (sets the
+  transient detector Eros Slicer uses; small, medium and large grids at the sample's tempo), Detect beats (sets the
   tempo and makes a region per beat) and Zero-cross check all regions; the slices are regions, so a saved file opens
-  in Lemon Slicer with them
-- Tesla's Send to new Lemon Slicer channel (Tools > Sequencing, and the auto-slicing button's menu) puts the selection
-  or the whole sample in a new Lemon Slicer channel, sliced at its regions (auto-sliced when it has none); dragging
+  in Eros Slicer with them
+- Tesla's Send to new Eros Slicer channel (Tools > Sequencing, and the auto-slicing button's menu) puts the selection
+  or the whole sample in a new Eros Slicer channel, sliced at its regions (auto-sliced when it has none); dragging
   the sample out of Tesla carries its regions too
 - Tesla's Drum(loop) stretch... (Ctrl+T, the stretch button's right click) makes a loop longer or shorter by moving
   its slices (its regions, or the detected hits) apart or together, each keeping its sound; the gaps are filled with
@@ -622,16 +624,16 @@ and Touch controller. Kept with the program's settings, not the project. Which w
 ## ✅ MIDI files
 
 - FILE ▸ Import ▸ MIDI file... (or a .mid dropped on the window): the Import MIDI data form picks the tracks, the
-  MIDI channels, the instrument (Lemon Trio, Citrus, Lemon Sampler or Lemon SoundFont Player) and the options; a new
+  MIDI channels, the instrument (Eros Trio, Citrus, Eros Sampler or Eros SoundFont Player) and the options; a new
   project, or the file added to this one as one undo step. A channel per track (or per MIDI channel) with its notes,
   volume, pan and pitch bends, the tempo changes, time signatures and markers, in a channel group named after the file
-- With Lemon SoundFont Player, Accept asks for a SoundFont and every new channel plays it, at its track's General MIDI
+- With Eros SoundFont Player, Accept asks for a SoundFont and every new channel plays it, at its track's General MIDI
   program and bank (MIDI channel 10 at the drum kit), or the nearest preset the font has. One preset per channel: a
   program change later in the track is not followed
 - The modifier held while choosing the file picks whether the form shows (General ▸ Input ▸ Manage shortcuts, MIDI
   import window)
 - FILE ▸ Export MIDI... (Shift+Ctrl+M): the current pattern, or the song's pattern clips, with a track per channel
-- Lemon MIDI Out (ADD ▸ MIDI Out, and a project's MIDI Out channels): a channel's notes go to the MIDI output devices
+- Eros MIDI Out (ADD ▸ MIDI Out, and a project's MIDI Out channels): a channel's notes go to the MIDI output devices
   whose Port (Settings ▸ MIDI) is the channel's port, on its MIDI channel, while Enable MIDI output is on; starting
   playback sends its pan, volume, pitch-bend range, bank and program, as its On reset settings say. Its window sets
   the channel, port, patch (with the General MIDI names), bank and its two checks; the file's MIDI Out state is kept
@@ -784,7 +786,7 @@ ASIO is a registered trademark of Steinberg Media Technologies GmbH.
 
 ## Plugin framework: nice-plug
 
-Lemon Sampler (the only bundled plugin) is built with nice-plug 0.4 instead of nih-plug. Differences that matter:
+Eros Sampler (the only bundled plugin) is built with nice-plug 0.4 instead of nih-plug. Differences that matter:
 `initialize` is `activate`, the editor implements the new `Editor`/`EditorHandle` traits, and nice-plug does not
 reactivate a plugin after a state load, so the host (`os-clap`) does it for the plugins it links. The Windows and macOS
 editor paths were adapted by analogy and are not compile-checked here (Linux only: tests, clippy).
@@ -794,7 +796,7 @@ editor paths were adapted by analogy and are not compile-checked here (Linux onl
 `os-vst3` uses the `vst3` crate (Rust bindings generated from the VST 3 headers, MIT or Apache-2.0) instead of the
 GPL-3.0 `vst3-sys` git fork. Host objects are `vst3::Class` types in `ComWrapper`s; the test plug-in (`mock.rs`) is
 written the same way. With nih-plug gone too, `Cargo.lock` has no git sources. Tested on Linux: `cargo test -p
-os-vst3` (37 tests, including the built Lemon Sampler bundle) and the whole workspace. Not tested: Windows and macOS
+os-vst3` (37 tests, including the built Eros Sampler bundle) and the whole workspace. Not tested: Windows and macOS
 code paths, and third-party VST3 plug-ins (none are installed here). Three tests that needed the removed Parametric EQ
 were deleted. CLAP hosting (`os-clap`) is still on its own CLAP bindings.
 
@@ -809,7 +811,7 @@ were deleted. CLAP hosting (`os-clap`) is still on its own CLAP bindings.
   menus, messages, plugin name, bundle `Eros Sampler.clap/.vst3`). Unchanged on purpose: plugin ids (CLAP id, VST3
   class id), the user's folders, file types, copyright lines. A project, preset folder or script that says "Lemon
   Sampler" still finds the plugin (`plugins::OLD_NAMES`, `canonical_name`); `bundle-plugins` removes an old
-  "Lemon Sampler" bundle.
+  "Eros Sampler" bundle.
 - **Tempo and key of a loaded sample** (`os-dsp::analysis`, `lemon-sampler::analysis`): found on a thread of their own
   after each load (`Shared::set_file`), kept by file path. Tempo: the beat finder (60..200 BPM) folded into 60..180;
   key: a chromagram against the Krumhansl-Schmuckler major and minor profiles. The sampler's window is titled

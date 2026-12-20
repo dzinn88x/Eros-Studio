@@ -397,7 +397,7 @@ impl FrameWindow {
         }
     }
 
-    /// A Lemon plugin joined the strip (host link): its page tabs replace the plug tab.
+    /// A Eros plugin joined the strip (host link): its page tabs replace the plug tab.
     pub fn set_pages(&self, pages: Vec<PageIcon>, active: usize) {
         let mut st = self.f.state.borrow_mut();
         if !pages.is_empty() && (st.pages != pages || st.page != active) {

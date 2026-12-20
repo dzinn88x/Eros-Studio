@@ -120,7 +120,7 @@ Eros Studio is a Cargo workspace of focused crates:
 | [`os-paths`](../crates/os-paths) | Where Eros Studio keeps its settings, themes and presets on each platform |
 
 Each built-in plugin is a crate in [`plugins/`](../plugins), built into Eros Studio and also as a VST3 and CLAP plugin.
-`lemon-small-fx` is what the small Lemon effects share, `lemon-3x-osc` is Lemon Trio and `lemon-parametric-eq-2` is Lemon
+`lemon-small-fx` is what the small Eros effects share, `lemon-3x-osc` is Eros Trio and `lemon-parametric-eq-2` is Lemon
 Parametric EQ.
 
 ### Optional parts
@@ -141,7 +141,7 @@ of them alone, and the session without its plugins' editors (`cargo check -p os-
 
 ## Old plugin names
 
-Lemon Trio and Lemon Parametric EQ were called Lemon 3x Osc and Lemon Parametric EQ 2 before, and earlier all three
+Eros Trio and Eros Parametric EQ were called Lemon 3x Osc and Eros Parametric EQ 2 before, and earlier all three
 plugins were called Open Sampler, Open 3x Osc and Open Parametric EQ 2. They keep their plugin IDs, so sessions saved with
 the old names still open with the new plugins. Installing the plugins (by the run from source or `bundle-plugins
 --install`) removes bundles installed under the old names; delete any others you copied yourself, or DAWs will list each

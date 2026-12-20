@@ -11,14 +11,14 @@ use crate::plugins::{Plugins, FX_KEY};
 use crate::slicer::*;
 
 impl crate::app::App {
-    /// Hosts Lemon Slicer on every Fruity Slicer channel without an instance, started from the channel's saved state
+    /// Hosts Eros Slicer on every Fruity Slicer channel without an instance, started from the channel's saved state
     /// (a new instance's when it has none). A row waiting for the picker's own instance is left to it; a row whose
     /// instance failed is not tried again.
     pub fn sync_slicer(&mut self) {
         self.host(sync_slicer);
     }
 
-    /// Notes a plugin sent for channel row `row` (Lemon Slicer's dump): they replace the channel's notes in the
+    /// Notes a plugin sent for channel row `row` (Eros Slicer's dump): they replace the channel's notes in the
     /// current pattern, positions rounded to the project's ticks, as one undo step. An effect's notes (`row` a mixer
     /// slot's key: Tesla's Convert to score) go to the selected channel.
     pub fn notes_from_plugin(&mut self, row: usize, notes: &[os_hostlink::NoteOut]) {
@@ -130,8 +130,8 @@ mod tests {
         let _ = std::fs::remove_file(wav);
     }
 
-    /// A file Tesla sends to a new Lemon Slicer channel: a hosted Fruity Slicer channel named after the file, sliced at
-    /// its regions, selected; undone, it goes (spec: plugins/tesla/README.md "Sending slices to Lemon Slicer").
+    /// A file Tesla sends to a new Eros Slicer channel: a hosted Fruity Slicer channel named after the file, sliced at
+    /// its regions, selected; undone, it goes (spec: plugins/tesla/README.md "Sending slices to Eros Slicer").
     #[test]
     fn a_sent_file_becomes_a_sliced_slicer_channel() {
         use tesla::sample::{Cue, Format, Sample};
@@ -162,7 +162,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    /// A loop dropped on Lemon Slicer's window, from the system or the browser (Discord feedback 2026-10-30), replaces its
+    /// A loop dropped on Eros Slicer's window, from the system or the browser (Discord feedback 2026-10-30), replaces its
     /// loop and is sliced as its own Load does, on the same channel; a file it can't read leaves the loop as it was and
     /// says why; another plugin's window doesn't take it this way.
     #[test]
@@ -191,7 +191,7 @@ mod tests {
         assert_eq!(st.path(), dropped.to_string_lossy());
         assert!(!st.slices.is_empty() && st.slices.iter().all(|s| s.name() != "Part 2"), "sliced anew");
         assert_eq!(a.state.session.project.channels.len(), channels, "no new channel");
-        assert!(a.state.message.as_deref().is_some_and(|m| m.contains("loaded in Lemon Slicer")), "{:?}", a.state.message);
+        assert!(a.state.message.as_deref().is_some_and(|m| m.contains("loaded in Eros Slicer")), "{:?}", a.state.message);
         assert!(a.state.session.plugin_edited, "the project counts as changed");
         // One undo step: the loop before comes back, and redo brings the dropped one again.
         assert_eq!(a.state.session.history.newest_done(), Some(crate::control::command::PLUGIN_STATE));
@@ -206,8 +206,8 @@ mod tests {
         std::fs::write(&bad, b"not audio").unwrap();
         assert!(a.loop_to_slicer(row, &bad.to_string_lossy()));
         assert_eq!(loaded(&a).path(), dropped.to_string_lossy(), "the loop stays");
-        assert!(a.state.message.as_deref().is_some_and(|m| m.starts_with("Lemon Slicer: ")), "{:?}", a.state.message);
-        assert!(!a.loop_to_slicer(0, &dropped.to_string_lossy()), "row 0 hosts no Lemon Slicer");
+        assert!(a.state.message.as_deref().is_some_and(|m| m.starts_with("Eros Slicer: ")), "{:?}", a.state.message);
+        assert!(!a.loop_to_slicer(0, &dropped.to_string_lossy()), "row 0 hosts no Eros Slicer");
         for p in [first, dropped, bad] {
             let _ = std::fs::remove_file(p);
         }

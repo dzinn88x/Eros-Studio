@@ -1573,7 +1573,7 @@ pub struct App {
     /// The running plugin scan, and the scan asked for while it runs (spec: ui/plugin-manager.md §4).
     pub sweep: Option<crate::plugin_scan::Sweep>,
     pub scan_queued: Option<crate::plugin_db::Mode>,
-    /// When the Lemon Trio instances were last looked at for a sample they loaded (`follow_osc3_samples`).
+    /// When the Eros Trio instances were last looked at for a sample they loaded (`follow_osc3_samples`).
     pub osc3_look: Option<std::time::Instant>,
     /// The running export opens the file manager on its first file when done (Open the folder when done).
     export_reveal: bool,
@@ -1625,7 +1625,7 @@ impl App {
         #[cfg(test)]
         os_engine::sample::set_thread_search_folders(Vec::new());
         let transport = Transport::new(crate::factory_folder::dir(&crate::settings_file::store()));
-        // Tests keep the old five-channel template; a new session starts with one Lemon Sampler channel.
+        // Tests keep the old five-channel template; a new session starts with one Eros Sampler channel.
         #[cfg(test)]
         let project = test_project();
         #[cfg(not(test))]
@@ -1991,7 +1991,7 @@ impl App {
         let mode = if song { PlayMode::Song } else { PlayMode::Pattern(self.state.pattern()) };
         self.export_reveal = job.options.reveal;
         self.state.session.plugins.set_offline(job.options.hq);
-        // Lemon Sampler voices playing from disk wait for their frames in every export, high quality or not.
+        // Eros Sampler voices playing from disk wait for their frames in every export, high quality or not.
         lemon_sampler::stream::export_started();
         self.state.session.transport.export(&p, mode, rate, job);
         self.state.session.export = Some((name, 0.0));
@@ -2519,7 +2519,7 @@ impl App {
     }
 
     /// The built-in recreations write their settings into the model as the file's own plugin state: Lemon Parametric
-    /// EQ, Tesla (as Edison), Pulp Filter (as Love Philter) and Press (as Maximus) into their slots, Lemon Trio into its
+    /// EQ, Tesla (as Edison), Pulp Filter (as Love Philter) and Press (as Maximus) into their slots, Eros Trio into its
     /// channels.
     pub fn store_builtin_states(&mut self) {
         crate::project_io::store_builtin_states(&mut self.state.session);
@@ -2575,12 +2575,12 @@ impl App {
         Some((l.progress(), l.status().split_whitespace().collect::<Vec<_>>().join(" ")))
     }
 
-    /// Mixer slots that hold the project file's parametric EQ are played and edited by Lemon Parametric EQ, started
+    /// Mixer slots that hold the project file's parametric EQ are played and edited by Eros Parametric EQ, started
     /// from the slot's saved state (spec: plugins/lemon-parametric-eq-2.md §8). Without the plugin the engine's own EQ
     /// plays them. Edison's slots are opened as Tesla the same way, with their sample, loop, markers and recording
     /// settings (spec: plugins/tesla/README.md "Opening Edison slots"), Love Philter's as Pulp Filter and Maximus's as
     /// Press with their state (spec: plugins/lemon-pulp-filter.md §6, plugins/lemon-press.md §6), and the FL effects
-    /// another Lemon effect recreates (`plugins::FL_RECREATIONS`: Reeverb 2, Balance, Chorus, ...) by that effect.
+    /// another Eros effect recreates (`plugins::FL_RECREATIONS`: Reeverb 2, Balance, Chorus, ...) by that effect.
     pub fn sync_effects(&mut self) {
         self.host(sync_effects);
     }
@@ -4853,8 +4853,8 @@ impl App {
     }
 
     /// A sample dropped on the channel rack at window y `y` (spec: ui/channel-rack.md, New project / drops): onto a
-    /// sampler row it replaces that channel's sample (Lemon Sampler loads it) and renames the channel after the file
-    /// while "Name channels after their sample or plugin" is on (`rack::auto_name`); elsewhere it adds a Lemon Sampler channel named after the
+    /// sampler row it replaces that channel's sample (Eros Sampler loads it) and renames the channel after the file
+    /// while "Name channels after their sample or plugin" is on (`rack::auto_name`); elsewhere it adds a Eros Sampler channel named after the
     /// file. Either channel reads the file's root note and beats (`rack::read_tags`). One history step, "Load channel
     /// sample(s)" (`Command::LoadSample`).
     pub fn sample_to_rack(&mut self, path: String, y: f32) {
@@ -4863,7 +4863,7 @@ impl App {
         self.sample_to_channel(path, row);
     }
 
-    /// Sample `path` into sampler row `row`, or into a new Lemon Sampler channel at the bottom of the rack (`None`), named
+    /// Sample `path` into sampler row `row`, or into a new Eros Sampler channel at the bottom of the rack (`None`), named
     /// after the file; that channel is selected.
     pub fn sample_to_channel(&mut self, path: String, row: Option<usize>) {
         let s = &mut self.state;
@@ -4897,9 +4897,9 @@ impl App {
         self.invalidate();
     }
 
-    /// Sample `path` in a new Lemon Slicer channel at the bottom of the rack (the file's Fruity Slicer), named after the
-    /// file and selected: sliced at the file's cue points (Tesla's regions), else auto-sliced, as Lemon Slicer's own
-    /// Load does (spec: plugins/tesla/README.md "Sending slices to Lemon Slicer"). One undo step, "Add channel", as the
+    /// Sample `path` in a new Eros Slicer channel at the bottom of the rack (the file's Fruity Slicer), named after the
+    /// file and selected: sliced at the file's cue points (Tesla's regions), else auto-sliced, as Eros Slicer's own
+    /// Load does (spec: plugins/tesla/README.md "Sending slices to Eros Slicer"). One undo step, "Add channel", as the
     /// plugin picker's.
     pub fn sample_to_slicer(&mut self, path: String) {
         #[cfg(any())]
@@ -4934,11 +4934,11 @@ impl App {
         }
     }
 
-    /// A sample a Lemon plugin sent (Tesla's "Send to arranger as audio clip" / "Send to selected channel" / "Send to
-    /// new Lemon Slicer channel", host link `Audio`; spec: plugins/tesla/README.md "Version 1", "Sending slices to
-    /// Lemon Slicer"): an audio clip at the song position on the first track free over it (one "Arranger edit" step),
+    /// A sample a Eros plugin sent (Tesla's "Send to arranger as audio clip" / "Send to selected channel" / "Send to
+    /// new Eros Slicer channel", host link `Audio`; spec: plugins/tesla/README.md "Version 1", "Sending slices to
+    /// Eros Slicer"): an audio clip at the song position on the first track free over it (one "Arranger edit" step),
     /// the selected channel's sample (a new sampler channel when the selected one isn't a sampler), as a drop on the
-    /// rack does, or a new Lemon Slicer channel.
+    /// rack does, or a new Eros Slicer channel.
     pub fn sample_from_plugin(&mut self, path: String, to: os_hostlink::AudioTo) {
         match to {
             os_hostlink::AudioTo::Channel => {
@@ -4992,7 +4992,7 @@ impl App {
     }
 
     /// A browser sample released over a hosted plugin window (it sits above the main window, which keeps the mouse
-    /// capture during the drag): the plugin gets the file as if it came from Explorer (on macOS only Lemon Sampler takes
+    /// capture during the drag): the plugin gets the file as if it came from Explorer (on macOS only Eros Sampler takes
     /// it, through its state). Returns whether it was one.
     #[cfg(any(windows, target_os = "macos"))]
     pub fn sample_to_plugin_window(&mut self, path: &str) -> bool {
@@ -5034,7 +5034,7 @@ impl App {
 
     /// A file dropped on a plugin window's frame (its title bar or strip, or an editor that takes no files; spec:
     /// plugins/presets.md "Drag and drop"), or anywhere on a plugin window on macOS: a preset loads into the plugin, a
-    /// sample into Lemon Slicer or a sampler channel's Lemon Sampler; another plugin leaves it, with a message.
+    /// sample into Eros Slicer or a sampler channel's Eros Sampler; another plugin leaves it, with a message.
     #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
     pub fn file_on_plugin_window(&mut self, row: usize, path: PathBuf) {
         if crate::presets::is_preset_file(&path) {
@@ -5050,8 +5050,8 @@ impl App {
         self.sample_taken(row, &p, sampler, taken);
     }
 
-    /// A file dropped on Lemon Slicer's window, from the system or the browser (spec: plugins/lemon-slicer.md §6): it
-    /// replaces the loop and is sliced, as the window's own Load does. False when row `row` hosts no Lemon Slicer.
+    /// A file dropped on Eros Slicer's window, from the system or the browser (spec: plugins/lemon-slicer.md §6): it
+    /// replaces the loop and is sliced, as the window's own Load does. False when row `row` hosts no Eros Slicer.
     #[cfg_attr(not(windows), allow(dead_code))]
     pub fn loop_to_slicer(&mut self, row: usize, path: &str) -> bool {
         if self.state.session.plugins.slicer_file_state(row).is_none() {
@@ -5686,16 +5686,16 @@ impl App {
                     self.swap_builtin_overrides();
                 }
             }
-            // Real native plugins in place of the Lemon recreations (spec plugins/fruity-abi.md "Opened projects").
+            // Real native plugins in place of the Eros recreations (spec plugins/fruity-abi.md "Opened projects").
             SAct::Check(k) if k == views::settings::NATIVE_FIRST_CHECK => {
                 let on = !os_session::native::prefer_native();
                 os_session::native::set_prefer_native(on);
                 let n = self.swap_builtin_overrides();
                 self.state.message = Some(match (on, n) {
-                    (true, 0) => "Opened projects play their own native plugins, not the Lemon recreations".into(),
-                    (true, n) => format!("Opened projects play their own native plugins: {n} channels / slots switched from the Lemon recreations"),
-                    (false, 0) => "Lemon recreations play their projects' plugins again".into(),
-                    (false, n) => format!("Lemon recreations play their projects' plugins again: {n} channels / slots switched back"),
+                    (true, 0) => "Opened projects play their own native plugins, not the Eros recreations".into(),
+                    (true, n) => format!("Opened projects play their own native plugins: {n} channels / slots switched from the Eros recreations"),
+                    (false, 0) => "Eros recreations play their projects' plugins again".into(),
+                    (false, n) => format!("Eros recreations play their projects' plugins again: {n} channels / slots switched back"),
                 });
             }
             // The plugin manager (spec: ui/plugin-manager.md §2).
@@ -9548,13 +9548,13 @@ impl App {
         }
     }
 
-    /// Open rack row `i`'s window (not hosted: Lemon Sampler's for a sampler or audio clip, else the channel window).
+    /// Open rack row `i`'s window (not hosted: Eros Sampler's for a sampler or audio clip, else the channel window).
     pub fn open_channel_window(&mut self, i: usize) {
         let s = &mut self.state;
         if s.session.project.channels.get(i).is_some_and(crate::container::is_container_channel) {
             crate::container_ui::show(s, i as u16, crate::container::CHANNEL);
         } else if s.session.project.channels.get(i).is_some_and(|c| c.kind.is_sampler()) {
-            // Not hosted yet (just added): Lemon Sampler starts on the next tick and its window opens then.
+            // Not hosted yet (just added): Eros Sampler starts on the next tick and its window opens then.
             s.session.pending_open = Some(i);
             self.state.session.plugins.sampler_failed.retain(|&r| r != i);
         } else {
@@ -9586,7 +9586,7 @@ impl App {
     }
 
     /// ADD > Audio clip / Automation clip (spec: ui/add-clip-channels.md §3): the channel goes last in the rack (kept
-    /// in view) and its window opens: an audio clip's settings (Lemon Sampler's window), an automation clip's channel
+    /// in view) and its window opens: an audio clip's settings (Eros Sampler's window), an automation clip's channel
     /// window.
     pub fn add_clip_channel(&mut self, kind: ChannelKind) {
         let row = crate::playlist::add_clip_channel(&mut self.state, kind);
@@ -9857,7 +9857,7 @@ impl App {
             MenuCmd::Settings(tab) => self.open_settings(tab),
             MenuCmd::ExportZip => crate::zipped_ui::export_dialog(self),
             MenuCmd::ExportGroups => crate::group_export::ask_folder(self),
-            // ADD > Sampler: a new Lemon Sampler channel at the bottom of the rack (spec: ui/plugin-menu.md §1).
+            // ADD > Sampler: a new Eros Sampler channel at the bottom of the rack (spec: ui/plugin-menu.md §1).
             MenuCmd::Sampler => {
                 if let Some(index) = self.state.session.plugins.index_of(crate::plugins::LEMON_SAMPLER) {
                     self.state.message = crate::plugin_menu::add_generator(self, index, None);
@@ -10462,7 +10462,7 @@ mod tests {
         }
     }
 
-    /// Slots holding the file's parametric EQ get a Lemon Parametric EQ instance and show its name; adding the EQ
+    /// Slots holding the file's parametric EQ get a Eros Parametric EQ instance and show its name; adding the EQ
     /// stores the file's EQ (spec: plugins/lemon-parametric-eq-2.md §8).
     #[test]
     #[cfg(any())]
@@ -10487,11 +10487,11 @@ mod tests {
     }
 
     /// A project's Fruity Reeverb 2, Balance and Chorus slots (user report 2026-10-26: "This slot's plugin is not
-    /// hosted") are opened as Lemon Reverb, Lemon Balance and Lemon Chorus with their state, show the Lemon names, and
-    /// a save keeps the FL effects, not wrapped, with the state the Lemon effects write back. Stereo Shaper stays the
+    /// hosted") are opened as Eros Reverb, Eros Balance and Eros Chorus with their state, show the Eros names, and
+    /// a save keeps the FL effects, not wrapped, with the state the Eros effects write back. Stereo Shaper stays the
     /// engine's (its difference output is the slot's alone).
     // spec: plugins/lemon-small-effects.md "Opened projects' slots"
-    /// A project's Wave Candy slot opens as Lemon Drop with its state, shows the Lemon name, and a save keeps Wave
+    /// A project's Wave Candy slot opens as Eros Drop with its state, shows the Lemon name, and a save keeps Wave
     /// Candy with the same bytes.
     // spec: plugins/lemon-drop.md "Projects"
     #[test]
@@ -10524,16 +10524,16 @@ mod tests {
         assert_eq!((slot.name.as_str(), &slot.state), ("Wave Candy", &fl));
     }
 
-    /// A project's Fruity Flanger and Fruity Phaser slots open as Lemon Flanger and Lemon Phaser with their state, show
-    /// the Lemon names, and a save keeps the FL effects with the state the Lemon effects write back.
+    /// A project's Fruity Flanger and Fruity Phaser slots open as Eros Flanger and Eros Phaser with their state, show
+    /// the Eros names, and a save keeps the FL effects with the state the Eros effects write back.
     // spec: plugins/lemon-small-effects.md "Opened projects' slots", plugins/lemon-flanger.md §5, plugins/lemon-phaser.md §5
-    /// A project's Fruity Peak Controller slot opens as Lemon Peak Controller with its state, and a save keeps the FL
+    /// A project's Fruity Peak Controller slot opens as Eros Peak Controller with its state, and a save keeps the FL
     /// effect with that state and the project's controller links.
     // spec: plugins/lemon-peak-controller.md "Opened projects"
-    /// A project's Vocodex slot opens as Lemon Vocoder with its state (the parts Lemon Vocoder does not play
+    /// A project's Vocodex slot opens as Eros Vocoder with its state (the parts Eros Vocoder does not play
     /// included), its sidechain bus takes the input the carrier selector names, and a save writes the same bytes back.
     // spec: plugins/lemon-vocoder.md "Opened projects"
-    /// A project's Fruity Formula Controller slot opens as Lemon Formula Controller with its state (the formula and the
+    /// A project's Fruity Formula Controller slot opens as Eros Formula Controller with its state (the formula and the
     /// comments too), and a save keeps the FL effect with that state and the project's controller links.
     // spec: plugins/lemon-formula-controller.md "Opened projects"
     /// Writes the toolbar with a live-looking signal to OS_MONITOR_SHOT (a look-and-feel check, not an assertion).
@@ -10557,7 +10557,7 @@ mod tests {
         assert_eq!(p.channels.len(), 1);
         let c = &p.channels[0];
         assert_eq!((c.kind, c.name.as_deref(), c.sample_path.as_deref(), c.mixer_track), (ChannelKind::Sampler, Some("Eros Sampler"), None, 1));
-        // Its starting Lemon Sampler state names no sample and carries the channel's envelope records.
+        // Its starting Eros Sampler state names no sample and carries the channel's envelope records.
         let st = crate::plugins::sampler_state(&crate::settings_file::store(), c);
         let json = String::from_utf8_lossy(&st[8..]).to_string();
         assert!(json.contains("\"envvol_on\":{\"bool\":false}") && json.contains("\"sample-path\":\"\\\"\\\"\""), "{json}");
@@ -15229,7 +15229,7 @@ mod tests {
     /// a block (least, mean, most), the driver's own latency, the longest time between two blocks (a driver that
     /// stalled), the audio load and the dropouts. Needs the driver installed and free. LEMON_ASIO: the driver
     /// ("ASIO4ALL v2"); LEMON_ASIO_BUFFERS: the lengths ("64,128,256");
-    /// LEMON_SONG: an .flp to play, or "trio:<n>" for a pattern of n Lemon Trio channels playing chords on every step;
+    /// LEMON_SONG: an .flp to play, or "trio:<n>" for a pattern of n Eros Trio channels playing chords on every step;
     /// LEMON_PLUGINS: host the song's plugins the app's last scan found; LEMON_SECONDS: how long at each length (30);
     /// LEMON_RUNS: how many times each length is played (1).
     #[test]
@@ -15257,13 +15257,13 @@ mod tests {
             }
         };
         if let Some(n) = song.strip_prefix("trio:") {
-            // A heavy pattern instead of a song: `n` Lemon Trio channels, each playing four-note chords on every step,
+            // A heavy pattern instead of a song: `n` Eros Trio channels, each playing four-note chords on every step,
             // a beat long.
-            let index = app.state.session.plugins.index_of(crate::osc3::LEMON_TRIO).expect("Lemon Trio");
+            let index = app.state.session.plugins.index_of(crate::osc3::LEMON_TRIO).expect("Eros Trio");
             let mut notes = Vec::new();
             for c in 0..n.parse::<u16>().unwrap_or(8) {
                 let row = add_plugin_channel(app.state.session.project.get_mut(), crate::osc3::LEMON_TRIO);
-                app.state.session.plugins.create(row, index).expect("a Lemon Trio instance");
+                app.state.session.plugins.create(row, index).expect("a Eros Trio instance");
                 app.state.session.hosted_rows.push(row);
                 let ch = app.state.session.project.channels[row].index;
                 for i in 0..16 {
@@ -15347,7 +15347,7 @@ mod tests {
         }
     }
 
-    /// An empty project with a Lemon Trio played from the typing keyboard while the UI ticks, then in a playing
+    /// An empty project with a Eros Trio played from the typing keyboard while the UI ticks, then in a playing
     /// pattern: the streams keep up (no run of dropouts) and the voices end.
     #[test]
     #[ignore]
@@ -15464,7 +15464,7 @@ mod tests {
         click(&mut app, &mut c, r0);
         assert!(rows(&app.state).iter().all(|r| r.item != Item::Pattern(1)));
         assert_eq!(crate::edit::playlist::clips(&app.state.session).len(), n0 + 1);
-        // Plugin database tab: open Generators and its Sampler category, drag Lemon Sampler onto the playlist -> a new
+        // Plugin database tab: open Generators and its Sampler category, drag Eros Sampler onto the playlist -> a new
         // channel.
         app.state.session.plugins = crate::plugins::Plugins::builtins();
         app.state.plugdb.rebuild(&app.state.session.plugins);
@@ -15530,7 +15530,7 @@ mod tests {
         assert!(buf.iter().any(|v| v.abs() > 0.05), "preview is silent");
     }
 
-    /// Audio-clip channels (dropped audio, FL's audio clips) are hosted and opened by Lemon Sampler, never the info
+    /// Audio-clip channels (dropped audio, FL's audio clips) are hosted and opened by Eros Sampler, never the info
     /// window (spec: plugins/lemon-sampler.md §7).
     #[test]
     fn audio_clip_channels_use_lemon_sampler() {
@@ -15631,7 +15631,7 @@ mod tests {
         assert!(wrong.is_empty(), "{} of {} frames: {:?}", wrong.len(), left.len(), &wrong[..wrong.len().min(8)]);
     }
 
-    /// Lemon Sampler's Keep on disk (spec: plugins/lemon-sampler.md "Keep on disk (Eros Studio)"): an export, high
+    /// Eros Sampler's Keep on disk (spec: plugins/lemon-sampler.md "Keep on disk (Eros Studio)"): an export, high
     /// quality off (the instances stay in realtime mode), of an audio clip playing from disk and a copy trimmed to start
     /// half way into the file is the export with the sample in memory, to the bit, and no decoded copy of the file is
     /// held while it plays from disk (the host's engine keeps only its length).
@@ -15701,7 +15701,7 @@ mod tests {
     }
 
     /// One sample on one playlist track twice, the copy starting half way through the first, with Project ▸ Automatic
-    /// crossfades on, exported as FILE ▸ Export audio does it (one audio clip channel, played by Lemon Sampler): the
+    /// crossfades on, exported as FILE ▸ Export audio does it (one audio clip channel, played by Eros Sampler): the
     /// level stays flat through the overlap and the second clip plays to its own end (spec: audio/audio-clips.md
     /// "Automatic crossfades").
     #[test]
@@ -15752,7 +15752,7 @@ mod tests {
         assert!(worst < 1e-3 * level, "flat: off by {worst} at frame {f} of {end} (level {level})");
     }
 
-    /// ADD ▸ Lemon Sampler with "Open new plugin windows floating" on: the new channel's instance opens detached; channels added
+    /// ADD ▸ Eros Sampler with "Open new plugin windows floating" on: the new channel's instance opens detached; channels added
     /// before and the project's own keep docked (spec: ui/settings-choices.md "Miscellaneous: naming, detached plugins
     /// and startup").
     #[test]
@@ -15776,7 +15776,7 @@ mod tests {
         assert!(!detached(0), "the project's channel");
     }
 
-    /// Lemon Sampler's settings are saved with the project and come back when it is reopened (spec:
+    /// Eros Sampler's settings are saved with the project and come back when it is reopened (spec:
     /// plugins/lemon-sampler.md §7): envelopes and LFOs, the channel filter, declick, the sampler flags, the start
     /// offset, the precomputed settings and the root note page. Untouched settings keep the channel's own values.
     #[test]
@@ -15840,7 +15840,7 @@ mod tests {
         assert_eq!((fx.fade_in, fx.pogo, fx.length_bits), (untouched.sound.fx.fade_in, untouched.sound.fx.pogo, untouched.sound.fx.length_bits));
         assert_eq!(ch.sound.resonance, untouched.sound.resonance);
 
-        // Reopened: the file holds them, and the new Lemon Sampler starts with them.
+        // Reopened: the file holds them, and the new Eros Sampler starts with them.
         let saved = ch.clone();
         let mut b = App::new(None);
         b.state.session.plugins = crate::plugins::Plugins::default();
@@ -15867,7 +15867,7 @@ mod tests {
         }
     }
 
-    /// A Lemon Sampler state read back into the channel it started from changes nothing: every value the file holds,
+    /// A Eros Sampler state read back into the channel it started from changes nothing: every value the file holds,
     /// even one a knob cannot show exactly, is kept while its knob is untouched.
     #[test]
     fn untouched_sampler_settings_store_as_they_were() {
@@ -15895,7 +15895,7 @@ mod tests {
         assert_eq!(back, ch);
     }
 
-    /// Loop points are frames of the sample file and Lemon Sampler's loop knobs fractions of its last frame's index
+    /// Loop points are frames of the sample file and Eros Sampler's loop knobs fractions of its last frame's index
     /// (2000 for this 2001-frame file; spec: plugins/lemon-sampler.md §7): FL's values for the sample's ends show the
     /// whole sample, stored points come back while the knobs are untouched, and a moved knob stores its frame.
     #[test]
@@ -17265,7 +17265,7 @@ mod tests {
         app.act(Action::ToggleWin(Win::ChannelRack));
         frame(&mut app, &mut a, None);
 
-        // Name button opens the channel's Lemon Sampler (a sampler row never shows the info window); the slot selects.
+        // Name button opens the channel's Eros Sampler (a sampler row never shows the info window); the slot selects.
         let hr = hit_rect(&app, &Action::ChannelSelect(2));
         click(&mut app, &mut a, hr);
         assert_eq!((app.state.session.pending_open, app.state.selected_channel), (Some(2), 2));
@@ -17338,7 +17338,7 @@ mod tests {
         frame(&mut app, &mut a, None);
 
         // Add channels until the rows overflow: a vertical scroll bar appears. "+" opens the plugin palette of generators
-        // (spec: ui/plugin-menu.md §1, §6); Lemon Sampler adds a sampler channel at the bottom.
+        // (spec: ui/plugin-menu.md §1, §6); Eros Sampler adds a sampler channel at the bottom.
         app.state.session.plugins = crate::plugins::Plugins::builtins();
         app.state.plugdb.rebuild(&app.state.session.plugins);
         let n = app.state.session.project.channels.len();
@@ -21220,7 +21220,7 @@ mod tests {
         let _ = std::fs::remove_file(&made);
     }
 
-    /// Double-clicking an audio clip opens its channel's Lemon Sampler and selects the channel in the rack; one
+    /// Double-clicking an audio clip opens its channel's Eros Sampler and selects the channel in the rack; one
     /// click does not; a pattern clip opens its pattern in the piano roll (spec: ui/playlist.md §9, §2b).
     #[test]
     fn audio_clip_double_click_opens_its_sampler() {
@@ -22687,7 +22687,7 @@ mod tests {
     /// The menu bar dropdown's ▸ entries (spec: ui/menus.md "Look"): a click opens the submenu, the app's popup, to the
     /// right of the row over the dropdown, which stays open; a click on the entry again closes it, one elsewhere closes
     /// both; a pick closes both. TOOLS > Change declicking for selected channels to ▸ sets the mode of every selected
-    /// channel, in the channel and its Lemon Sampler, for playback (spec: ui/channel-rack.md §17, audio/declick.md).
+    /// channel, in the channel and its Eros Sampler, for playback (spec: ui/channel-rack.md §17, audio/declick.md).
     #[test]
     fn dropdown_submenu_changes_declicking_of_selected_channels() {
         use views::menus::{DECLICK_LABEL, TOOLS_MENU};
@@ -22728,7 +22728,7 @@ mod tests {
         let modes: Vec<u8> = app.state.session.project.channels.iter().map(|ch| ch.sound.declick).collect();
         assert_eq!(modes, [0, 3, 0, 3, 0]);
         assert!(app.unsaved() && app.state.session.dirty, "a change to the project, played at once");
-        // Lemon Sampler plays the new mode (and a save keeps it): the change reaches it on the next UI tick.
+        // Eros Sampler plays the new mode (and a save keeps it): the change reaches it on the next UI tick.
         app.plugin_tick();
         let mut ch = app.state.session.project.channels[1].clone();
         ch.sound.declick = 0;
@@ -23114,7 +23114,7 @@ mod tests {
     }
 
     /// The toolbar's pattern box: a short name sits at its right; a name too long for the box keeps its start, cut at
-    /// the spin arrow (macOS test of #61: "Lemon Sampler" read "mon Sampler").
+    /// the spin arrow (macOS test of #61: "Eros Sampler" read "mon Sampler").
     #[test]
     fn pattern_box_keeps_the_start_of_long_names() {
         let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };
@@ -23973,7 +23973,7 @@ mod tests {
 
     /// TOOLS / the channel rack's options > Switch all / selected audio clip channels to ▸ (spec: ui/channel-switches.md
     /// §1, §6): the stretch methods in two columns; a pick asks "Confirm" first; Ok sets the method on the audio clip
-    /// channels (all, or the selected ones) and their Lemon Sampler, keeping TIME, PITCH and MUL; Cancel changes nothing;
+    /// channels (all, or the selected ones) and their Eros Sampler, keeping TIME, PITCH and MUL; Cancel changes nothing;
     /// with no channel concerned nothing is asked. Saving keeps the method.
     #[test]
     fn switch_audio_clip_channels_stretch_method() {

@@ -40,7 +40,7 @@ use crate::plugins::{fx_key, fx_of, Hosted, Plugins, FX_KEY, MEMBER_KEY};
 
 /// The slot plugin name a container is kept under (Eros Studio's own; the original's Patcher slots whose patch is a
 /// plain serial chain open as containers, [`open_patchers`]).
-pub const CONTAINER: &str = "Lemon Container";
+pub const CONTAINER: &str = "Eros Container";
 
 /// The state's first bytes and version (1: without the members' ids; 2: without their kinds; 3: without their CPU
 /// switches, names, colours and icons).
@@ -201,7 +201,7 @@ pub fn state_in_mut(p: &mut Project, t: u16, k: u8) -> Option<&mut Vec<u8>> {
     (slot.name == CONTAINER).then_some(&mut slot.state)
 }
 
-/// A level knob's hint: "Lemon Limiter wet: 60%".
+/// A level knob's hint: "Eros Limiter wet: 60%".
 pub fn level_text(name: &str, wet: bool, v: f32) -> String {
     format!("{name} {}: {:.0}%", if wet { "wet" } else { "dry" }, v * 100.0)
 }
@@ -442,7 +442,7 @@ pub fn stuck_text(n: usize) -> String {
 /// The member a node of the original's Patcher opens as, its plugin found among `effects` the way a plain mixer slot
 /// holding that plugin is played on opening (spec: plugins/patcher/state.md §7):
 /// 1. with the "installed native plugins first" setting, the installed native plugin (`App::host_native`);
-/// 2. an FL effect a Lemon effect recreates: that effect, with the state its reader makes of the node's stream
+/// 2. an FL effect a Eros effect recreates: that effect, with the state its reader makes of the node's stream
 ///    (`App::sync_effects`);
 /// 3. a wrapped plugin (the wrapper's stream, `flp/events/plugins.md` §4): the plugin `project_plugins::find` gives,
 ///    from its defaults when it is a copy in another format (`App::sync_wrapped`);

@@ -322,7 +322,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// The whole way through Lemon Sampler, as FILE ▸ Export audio plays it: a clip of a rising ramp reversed plays
+    /// The whole way through Eros Sampler, as FILE ▸ Export audio plays it: a clip of a rising ramp reversed plays
     /// falling, and pitched an octave up plays it twice as fast. With `reopen` the project is saved as a `.lemon` file
     /// and opened in a new app first, which exports it without any edit (the reversed copy is switched on as the
     /// project's samplers start).
@@ -394,7 +394,7 @@ mod tests {
         }
     }
 
-    /// Lemon Sampler keeps a reversed copy of the sample while the channel has a reversed clip: switched on when one
+    /// Eros Sampler keeps a reversed copy of the sample while the channel has a reversed clip: switched on when one
     /// is reversed, on again when the project is opened (with no edit, the song not played offline), and off when the
     /// last one plays forward again with the song stopped.
     #[test]

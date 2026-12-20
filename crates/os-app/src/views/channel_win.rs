@@ -162,7 +162,7 @@ fn switch(ui: &mut Ui, s: &State, id: KnobId, x: f32, cy: f32, label: &str) {
     ui.c.text(Font::new(13), x + 16.0, cy - 8.0, t.text, label);
 }
 
-/// Lemon MIDI Out's settings (spec: plugins/midi-out.md §6.3; Eros Studio's layout): Channel, Port, Patch and the two
+/// Eros MIDI Out's settings (spec: plugins/midi-out.md §6.3; Eros Studio's layout): Channel, Port, Patch and the two
 /// Bank boxes as value boxes a drag or the wheel changes, the two checks, and the channel's volume and pan, which its
 /// reset messages send.
 fn paint_midi_out(ui: &mut Ui, s: &State, body: Rect) {
@@ -176,7 +176,7 @@ fn paint_midi_out(ui: &mut Ui, s: &State, body: Rect) {
         let ly = body.y + 10.0 + 24.0 * i as f32;
         ui.c.text(f, body.x + 12.0, ly, t.text_dim, k);
         if knobs.is_empty() {
-            ui.c.text(f, body.x + 100.0, ly, t.text, "Lemon MIDI Out");
+            ui.c.text(f, body.x + 100.0, ly, t.text, "Eros MIDI Out");
             continue;
         }
         for (j, &m) in knobs.iter().enumerate() {

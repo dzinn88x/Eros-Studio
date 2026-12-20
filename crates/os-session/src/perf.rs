@@ -295,7 +295,7 @@ mod tests {
         let t0 = Instant::now();
         let mut p = Perf::default();
         let list = |a: &Arc<Meter>, b: &Arc<Meter>| {
-            vec![src(0, "Eros Sampler", a, true), src(1 << 24, "Lemon Parametric EQ", b, false)]
+            vec![src(0, "Eros Sampler", a, true), src(1 << 24, "Eros Parametric EQ", b, false)]
         };
         p.read(t0, list(&a, &b));
         assert!(p.rows.iter().all(|r| r.time == 0.0), "no time over the first reading");
@@ -314,9 +314,9 @@ mod tests {
         assert_eq!(p.rows[0].peak, 0.0);
         // Text sorts A to Z; a second click reverses.
         p.sort_by(Col::Plugin);
-        assert_eq!(p.rows[0].name, "Eros Sampler");
+        assert_eq!(p.rows[0].name, "Eros Parametric EQ");
         p.sort_by(Col::Plugin);
-        assert_eq!(p.rows[0].name, "Lemon Parametric EQ");
+        assert_eq!(p.rows[0].name, "Eros Sampler");
         p.find = "EQ".into();
         assert_eq!(p.shown().len(), 1);
         p.find = "channel 0".into();

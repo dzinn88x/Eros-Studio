@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! A project's Fruity Formula Controller slots, played by Lemon Formula Controller's processing: a formula of three
+//! A project's Fruity Formula Controller slots, played by Eros Formula Controller's processing: a formula of three
 //! knobs, the song position, the tempo and the system's clock, worked out once per tick, puts out one controller value
 //! for the links that read it (`engine/controllers.rs`). The sound passes through.
 //!

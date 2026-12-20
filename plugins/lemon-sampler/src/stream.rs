@@ -283,7 +283,7 @@ fn aiff(f: &mut File, aifc: bool) -> Option<Layout> {
 }
 
 /// The length in frames and the rate of a file that can play from disk ([`Layout::of`]), from its headers: the frames
-/// and rate decoding it gives. Eros Studio's engine keeps only these of a sample Lemon Sampler plays, not its decoded
+/// and rate decoding it gives. Eros Studio's engine keeps only these of a sample Eros Sampler plays, not its decoded
 /// frames (`os_engine::SampleLibrary::length_reader`).
 pub fn length(path: &Path) -> Option<(usize, u32)> {
     Layout::of(path).map(|l| (l.frames, l.rate))

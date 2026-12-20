@@ -211,7 +211,7 @@ fn set_rows(s: &mut State, name: &'static str, rows: &[usize], f: impl Fn(&State
     apply(s, name, commands)
 }
 
-/// Name button width at 100 % (§17): wide enough for a new project's "Lemon Sampler" at every UI scale with every text
+/// Name button width at 100 % (§17): wide enough for a new project's "Eros Sampler" at every UI scale with every text
 /// engine; Linux's Barlow is the widest (Eros Studio).
 pub const NAME_W: f32 = 94.0;
 /// FL's name button width at 100 % (§17): the measured columns right of the name button assume it.
@@ -1644,7 +1644,7 @@ fn ask_stretch(app: &mut App, all: bool, method: i32, sel: &[usize]) {
 }
 
 /// Rows `rows` take stretch method `method`, their TIME, PITCH and MUL kept: the channel's sound settings, which the
-/// engine plays and the project saves, and its Lemon Sampler (spec: ui/channel-switches.md §1).
+/// engine plays and the project saves, and its Eros Sampler (spec: ui/channel-switches.md §1).
 pub fn set_stretch(app: &mut App, rows: &[usize], method: i32) {
     let s = &mut app.state;
     if let Some(e) = set_rows(s, SETTINGS, rows, |s, r| set_channel!(s, r, stretch: method as u32)) {
@@ -1653,7 +1653,7 @@ pub fn set_stretch(app: &mut App, rows: &[usize], method: i32) {
 }
 
 /// Every selected channel (`rows`) takes declick mode `mode`: the channel's sound settings, which the engine plays, and
-/// a sampler channel's Lemon Sampler, which plays it in their place (spec: audio/declick.md, plugins/lemon-sampler.md §7).
+/// a sampler channel's Eros Sampler, which plays it in their place (spec: audio/declick.md, plugins/lemon-sampler.md §7).
 fn set_declick(app: &mut App, rows: &[usize], mode: u8) -> Option<String> {
     set_rows(&mut app.state, SETTINGS, rows, |s, r| set_channel!(s, r, declick: mode))
 }
@@ -2361,7 +2361,7 @@ pub fn open_fill(s: &mut State, r: usize) {
 /// Restretch all (§17, Ctrl+Alt+R; Eros Studio's design, the original's manual: it fits time-stretched samples to the
 /// set tempo, which the original stops doing by itself while the project has tempo automation). Eros Studio fits them
 /// all the time, tempo automation or not, so this does it at once: the audio clips get their lengths, each channel
-/// whose sample is fitted to a time in beats gives its Lemon Sampler the settings again, and playback takes the
+/// whose sample is fitted to a time in beats gives its Eros Sampler the settings again, and playback takes the
 /// stretches on its next tick. A hint counts the channels. No undo step: the lengths are worked out, not edited
 /// (ui/playlist.md §9c).
 fn restretch_all(app: &mut App) -> Option<String> {
@@ -3470,7 +3470,7 @@ mod tests {
         assert!(on(&app)[2]);
     }
 
-    /// A new project's channel name, "Lemon Sampler", fits the 100 % name button at every UI scale: the label keeps
+    /// A new project's channel name, "Eros Sampler", fits the 100 % name button at every UI scale: the label keeps
     /// 4 px on each side (§17). Runs with the platform's text engine (GDI's Cuprum on Windows, Barlow on Linux).
     #[test]
     fn default_name_button_shows_lemon_sampler_whole() {
@@ -4178,7 +4178,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// The channel's Lemon Sampler gets the root note and stretch the load read, with the sample, in the next tick;
+    /// The channel's Eros Sampler gets the root note and stretch the load read, with the sample, in the next tick;
     /// a plain file after it keeps the stretch there too.
     #[test]
     fn lemon_sampler_takes_what_the_load_read() {
@@ -4214,7 +4214,7 @@ mod tests {
         }
     }
 
-    /// Row `r`'s Lemon Sampler: its sample, root note, stretch method (its menu index) and TIME in steps.
+    /// Row `r`'s Eros Sampler: its sample, root note, stretch method (its menu index) and TIME in steps.
     fn sampler_side(app: &App, r: usize) -> (String, i64, i64, i64) {
         let st = app.state.session.plugins.state(r).expect("hosted");
         let (_, json) = crate::plugins::state_json(&st);
@@ -4308,7 +4308,7 @@ mod tests {
         let _ = std::fs::remove_file(file);
     }
 
-    /// Undo and redo of a load reach the channel's Lemon Sampler on the next tick: its sample, root note and stretch
+    /// Undo and redo of a load reach the channel's Eros Sampler on the next tick: its sample, root note and stretch
     /// match the channel again, back to no sample at all; a channel a drop made loses its instrument and gets it back.
     /// A clone's instrument is a copy of the original's as it plays now, not one made from the channel's settings: a
     /// value set only on the instance comes along (`Command::CloneChannel`, hosted from the kept state on the tick).

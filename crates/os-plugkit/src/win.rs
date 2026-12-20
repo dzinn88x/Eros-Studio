@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Win32 parts of a Lemon plugin editor: window classes, painting a canvas into a window, the cursor held in place
+//! Win32 parts of a Eros plugin editor: window classes, painting a canvas into a window, the cursor held in place
 //! during a drag, popup menus painted with `os_ui::kit::menu` (never native menus), and the "Type in value" box.
 
 // `HWND` and `HDC` are handles the system checks, not memory read here.

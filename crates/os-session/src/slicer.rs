@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Lemon Slicer in Eros Studio: compiled in like Citrus, it plays every Fruity Slicer channel of a project (started
+//! Eros Slicer in Eros Studio: compiled in like Citrus, it plays every Fruity Slicer channel of a project (started
 //! from the state the file holds, its loop opened from the stored path) and every one added from the picker; saving
 //! writes the state it plays back into the channel, so the file keeps its own plugin with its loop and slices. The
 //! dump to the piano roll arrives through the host link (`Notes`) and replaces the channel's notes in the current
@@ -16,7 +16,7 @@ use os_model::{Channel, ChannelKind, Project};
 use crate::plugins::{Plugins, FX_KEY};
 
 /// The built-in plugin's name (picker, window title).
-pub const LEMON_SLICER: &str = "Lemon Slicer";
+pub const LEMON_SLICER: &str = "Eros Slicer";
 /// The plugin id project files store for it (event 201); FL's own demos also store "Fruity slicer".
 pub const FILE_NAME: &str = "Fruity Slicer";
 
@@ -31,7 +31,7 @@ pub fn is_slicer(ch: &Channel) -> bool {
 }
 
 impl Plugins {
-    /// The Fruity Slicer state the Lemon Slicer on rack row `row` plays, `None` when the row hosts something else.
+    /// The Fruity Slicer state the Eros Slicer on rack row `row` plays, `None` when the row hosts something else.
     pub fn slicer_file_state(&self, row: usize) -> Option<Vec<u8>> {
         #[cfg(any())]
         {
@@ -49,9 +49,9 @@ impl Plugins {
         }
     }
 
-    /// The state of the Lemon Slicer on rack row `row` with loop file `path` loaded as its own Load does (a file dropped
+    /// The state of the Eros Slicer on rack row `row` with loop file `path` loaded as its own Load does (a file dropped
     /// on its window): the file's beats, tempo and slices, the settings kept. The state, in the plugin's own form, and
-    /// the number of slices, or why the file was not taken; `None` when the row hosts no Lemon Slicer.
+    /// the number of slices, or why the file was not taken; `None` when the row hosts no Eros Slicer.
     pub fn slicer_loop_state(&self, row: usize, path: &str) -> Option<Result<(Vec<u8>, usize), String>> {
         #[cfg(any())]
         {
@@ -72,7 +72,7 @@ impl Plugins {
     }
 }
 
-/// Before a save: every hosted Lemon Slicer writes the state it plays into its channel as the file's Fruity Slicer
+/// Before a save: every hosted Eros Slicer writes the state it plays into its channel as the file's Fruity Slicer
 /// (a channel keeps its own spelling of the id).
 pub fn store(proj: &mut Project, plugins: &Plugins) {
     for row in plugins.hosted.range(..FX_KEY).map(|(&k, _)| k).collect::<Vec<_>>() {
@@ -106,7 +106,7 @@ pub fn plugin_state(settings: &crate::settings_file::SettingsStore, fl: &[u8]) -
     }
 }
 
-/// Hosts Lemon Slicer on every Fruity Slicer channel without an instance, started from the channel's saved state
+/// Hosts Eros Slicer on every Fruity Slicer channel without an instance, started from the channel's saved state
 /// (a new instance's when it has none). A row waiting for the picker's own instance is left to it; a row whose
 /// instance failed is not tried again.
 pub fn sync_slicer(s: &mut crate::session::Session) {
@@ -193,7 +193,7 @@ mod tests {
         s.to_bytes()
     }
 
-    /// The built-in Lemon Slicer starts from a channel's state, opens its loop, plays slice 2 on C#5 and gives the
+    /// The built-in Eros Slicer starts from a channel's state, opens its loop, plays slice 2 on C#5 and gives the
     /// same bytes back.
     #[test]
     fn builtin_slicer_takes_and_gives_the_file_state() {
@@ -202,7 +202,7 @@ mod tests {
         let mut pl = Plugins::default();
         pl.available = crate::plugins::builtin();
         pl.set_rate(48000);
-        let index = pl.index_of(LEMON_SLICER).expect("built-in Lemon Slicer");
+        let index = pl.index_of(LEMON_SLICER).expect("built-in Eros Slicer");
         assert!(crate::project_plugins::is_builtin(&pl.available[index].desc));
         let fl = state_for(&path);
         pl.create_with(1, index, Some(&plugin_state(st, &fl))).unwrap();
@@ -227,7 +227,7 @@ mod tests {
     }
 
     /// `OS_SLICER_FLP=<a.flp>;<b.flp> cargo test -p os-session corpus_slicer -- --ignored`: every Fruity Slicer channel of
-    /// the projects comes back byte for byte through Lemon Slicer, and its loop is found.
+    /// the projects comes back byte for byte through Eros Slicer, and its loop is found.
     #[test]
     #[ignore]
     fn corpus_slicer_states_round_trip() {

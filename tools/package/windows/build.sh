@@ -57,7 +57,7 @@ for kind in VST3 CLAP; do
   fi
 done
 
-# One of the CLAP plugins, which the installers look for to tell whether Lemon plugins are installed already.
+# One of the CLAP plugins, which the installers look for to tell whether Eros plugins are installed already.
 probe=$(cd "$plugins/CLAP" && ls -1 | head -n 1)
 
 # WiX is a Windows program: give it Windows paths.

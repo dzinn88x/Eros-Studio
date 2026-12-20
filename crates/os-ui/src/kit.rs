@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Eros Studio's widget kit: every control the app and Lemon plugins draw, in one place.
+//! Eros Studio's widget kit: every control the app and Eros plugins draw, in one place.
 //!
 //! Widgets are pure painters: `kit::<widget>(canvas, &palette, rect/centre, value, State)`. Hit-testing and actions
 //! stay with the caller (immediate mode). All colours come from the theme palette (named tokens or the role

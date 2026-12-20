@@ -11,7 +11,7 @@ use crate::plugins::{Plugins, FX_KEY};
 use crate::drums::*;
 
 impl crate::app::App {
-    /// Hosts Lemon Drum Sampler on every FPC channel without an instance, started from the channel's saved state (a new
+    /// Hosts Eros Drum Sampler on every FPC channel without an instance, started from the channel's saved state (a new
     /// instance's when it has none). A row waiting for the picker's own instance is left to it; a row whose instance
     /// failed is not tried again.
     pub fn sync_drums(&mut self) {

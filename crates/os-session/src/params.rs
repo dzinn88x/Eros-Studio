@@ -225,7 +225,7 @@ pub struct Tick {
 }
 
 /// `App::params_tick` in the session: the hosted instances' parameter lists kept, their editors' edits as undo steps,
-/// the user's edits marked, Lemon Sampler's own settings taken by its channel.
+/// the user's edits marked, Eros Sampler's own settings taken by its channel.
 pub fn params_in(ses: &mut crate::session::Session) -> Tick {
     let ui = &mut ses.params;
     ui.lists.retain(|k, _| ses.plugins.hosted.contains_key(k));
@@ -363,7 +363,7 @@ pub fn params_in(ses: &mut crate::session::Session) -> Tick {
     for key in edited {
         ses.plugins.mark_edited(key);
     }
-    // Lemon Sampler's time-stretch knobs are the channel's own settings: the channel takes the editor's edits, so
+    // Eros Sampler's time-stretch knobs are the channel's own settings: the channel takes the editor's edits, so
     // its audio clips get their new length (`playlist::fit_audio`), playback and saving follow (ui/playlist.md §9c).
     // So are its root note page's: the engine applies the main pitch switch.
     for (row, name, v) in stretch {

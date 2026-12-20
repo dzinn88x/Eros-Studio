@@ -260,7 +260,7 @@ pub fn host_commands(ses: &mut crate::session::Session) {
     }
 }
 
-/// Samples loaded into channels (`Session::sample_loads`) reach their hosted Lemon Sampler, with the root note and
+/// Samples loaded into channels (`Session::sample_loads`) reach their hosted Eros Sampler, with the root note and
 /// stretch settings the load may have read from the file (`rack::read_tags`).
 pub fn sample_loads(ses: &mut crate::session::Session) {
     for (row, path) in std::mem::take(&mut ses.sample_loads) {

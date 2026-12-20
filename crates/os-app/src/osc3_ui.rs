@@ -12,14 +12,14 @@ use crate::plugins::{Plugins, FX_KEY};
 use crate::osc3::*;
 
 impl crate::app::App {
-    /// Hosts Lemon Trio on every 3x Osc channel without an instance, started from the channel's saved state (a new
+    /// Hosts Eros Trio on every 3x Osc channel without an instance, started from the channel's saved state (a new
     /// instance's state when the channel has none). A row waiting for the picker's own instance is left to it; a row
     /// whose instance failed is not tried again.
     pub fn sync_osc3(&mut self) {
         self.host(sync_osc3);
     }
 
-    /// Every half second: a sample a hosted Lemon Trio loaded for its custom shape (its own file dialog) becomes its
+    /// Every half second: a sample a hosted Eros Trio loaded for its custom shape (its own file dialog) becomes its
     /// channel's (`follow_sample`). The instances the audio thread is rendering are looked at next time.
     pub fn follow_osc3_samples(&mut self) {
         let now = Instant::now();
@@ -121,7 +121,7 @@ mod tests {
         assert_eq!([op::CUTOFF, op::RESONANCE, op::FILTER].map(|k| field(&st, k + 1)), [64, 32, 3]);
     }
 
-    /// A 3x Osc channel's sample is the custom shape's: Lemon Trio starts with it and plays it as one period; a sample
+    /// A 3x Osc channel's sample is the custom shape's: Eros Trio starts with it and plays it as one period; a sample
     /// the plugin loads itself becomes the channel's (path and name) and is saved as the channel's sample, the 3x Osc
     /// state staying 460 bytes (spec: plugins/3x-osc.md §1, plugins/lemon-3x-osc.md §6).
     #[test]
@@ -194,7 +194,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// The rack's Add one ▸ and Insert ▸ menus add a Lemon Trio channel and ask for the built-in plugin (the
+    /// The rack's Add one ▸ and Insert ▸ menus add a Eros Trio channel and ask for the built-in plugin (the
     /// instance itself is made on the next tick, which also opens its window: done by hand here).
     #[test]
     fn plugin_menus_add_lemon_3x_osc_channels() {
@@ -206,8 +206,8 @@ mod tests {
         let index = a.state.session.plugins.index_of(LEMON_TRIO).unwrap();
         let pick = |a: &App, target| crate::plugin_menu::items(&a.state, target, true).into_iter().find(|it| it.label == LEMON_TRIO).map(|it| it.cmd);
         let n = a.state.session.project.channels.len();
-        assert!(crate::rack::add_one_items(&a.state).iter().any(|it| it.label == LEMON_TRIO), "Add one lists Lemon Trio");
-        let cmd = pick(&a, Target::Gen(None)).expect("the generator menu lists Lemon Trio");
+        assert!(crate::rack::add_one_items(&a.state).iter().any(|it| it.label == LEMON_TRIO), "Add one lists Eros Trio");
+        let cmd = pick(&a, Target::Gen(None)).expect("the generator menu lists Eros Trio");
         crate::playlist::run(&mut a, cmd);
         assert_eq!(a.state.session.project.channels.len(), n + 1);
         assert_eq!(a.state.session.pending_plugin, Some((n, index)));
@@ -228,7 +228,7 @@ mod tests {
     }
 
     /// Replace ▸ (channel menu): the channel keeps its row, notes, mixer track and levels, and takes the new generator.
-    /// A sample the channel had goes: it would be the new Lemon Trio's custom shape sample.
+    /// A sample the channel had goes: it would be the new Eros Trio's custom shape sample.
     #[test]
     fn replace_puts_another_generator_on_a_channel() {
         use crate::plugin_menu::Target;
@@ -251,7 +251,7 @@ mod tests {
         assert!(!a.state.session.hosted_rows.contains(&2), "the old instance is gone");
     }
 
-    /// Corpus check (OPENSTUDIO_FLP_CORPUS): every 3x Osc channel of every file is hosted by Lemon Trio from its
+    /// Corpus check (OPENSTUDIO_FLP_CORPUS): every 3x Osc channel of every file is hosted by Eros Trio from its
     /// saved state, gives the same bytes back, and an unedited save leaves the whole project as it was.
     #[test]
     fn corpus_osc3_channels_survive_hosting_and_saving() {
@@ -274,7 +274,7 @@ mod tests {
             a.sync_osc3();
             for &r in &rows {
                 let st = project.channels[r].plugin_state.clone().expect("3x Osc state");
-                let hosted = a.state.session.plugins.osc3_file_state(r).expect("a Lemon Trio");
+                let hosted = a.state.session.plugins.osc3_file_state(r).expect("a Eros Trio");
                 if st.len() < op::STATE_LEN {
                     // An older version's state (projects older than FL 21): its fields kept, the channel's records
                     // and filter added, the rest the defaults, at the current version.

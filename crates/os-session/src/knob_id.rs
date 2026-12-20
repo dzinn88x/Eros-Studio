@@ -40,7 +40,7 @@ pub enum KnobId {
     /// A control of the LFO of the automation clip on channel row `.0` (model `Automation::lfo`; spec:
     /// audio/automation.md "The LFO"). Its switch and mode are two-position controls that a click flips.
     AutoLfo(usize, LfoKnob),
-    /// A setting of the Lemon MIDI Out on channel row `.0` (its plugin state; spec: plugins/midi-out.md §6). The checks
+    /// A setting of the Eros MIDI Out on channel row `.0` (its plugin state; spec: plugins/midi-out.md §6). The checks
     /// are two-position controls that a click flips.
     MidiOut(usize, crate::lemon_midi_out::MoKnob),
     /// The wet (`.3`) or dry level of member `.2` of the container in slot `.1` of track `.0`, 0..1 (the container's

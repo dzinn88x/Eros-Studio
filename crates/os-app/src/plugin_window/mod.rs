@@ -4,7 +4,7 @@
 
 //! The window around a hosted plugin's editor: Eros Studio's title bar (menu arrow, gear, channel name, "(mixer target)",
 //! Presets box, minimize, close) and the gear-toggled strip, one row: the plugin's page tabs (a plain plugin has the plug
-//! tab, a Lemon plugin joined through the host link brings its own pages), the Misc wrench, then
+//! tab, a Eros plugin joined through the host link brings its own pages), the Misc wrench, then
 //! ON / PAN / VOL / PITCH / RANGE / TRACK. The plugin parents its editor into a child area below the strip.
 //!
 //! This module is the frame itself, the same everywhere: its state, drawing (os-ui) and what input does to it. The
@@ -87,7 +87,7 @@ pub trait Frames {
     fn stack(&self, parent: isize, hwnds: &[isize]);
     /// A frame was uncovered or resized since the last call (repaint).
     fn take_exposed(&self) -> bool;
-    /// Lemon plugins' messages from their editors: (editor area, message).
+    /// Eros plugins' messages from their editors: (editor area, message).
     fn take_link(&self) -> Vec<(isize, LinkMsg)>;
     /// Serves the frames' events (Linux: X11 and the editors' run loop).
     fn pump(&self) {}
@@ -179,7 +179,7 @@ pub fn moved_to(p: (i32, i32), from: [i32; 4], to: [i32; 4], keep: (i32, i32)) -
     (x.min(to[2] - keep.0).max(to[0]), y.min(to[3] - keep.1).max(to[1]))
 }
 
-/// A message a Lemon plugin's editor sent to its frame (host link, plugin -> host).
+/// A message a Eros plugin's editor sent to its frame (host link, plugin -> host).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LinkMsg {
     /// Hint or page changed: poll the link now.
@@ -191,7 +191,7 @@ pub enum LinkMsg {
     /// A sample sent to the host (Tesla's Send): to the selected channel (true) or the playlist; the files wait in
     /// `os_hostlink::take_audio`.
     Audio(bool),
-    /// Notes for the plugin's channel (Lemon Slicer's dump), waiting in `os_hostlink::take_notes` under this token.
+    /// Notes for the plugin's channel (Eros Slicer's dump), waiting in `os_hostlink::take_notes` under this token.
     Notes(isize),
     /// The user changed the plugin's saved state in its own window (no parameter the host sees moved).
     Edited,
@@ -210,7 +210,7 @@ pub enum LiftInput {
     Up,
 }
 
-/// Host link messages from Lemon plugins' editors since the last call: (editor area window, message). The editors queue
+/// Host link messages from Eros plugins' editors since the last call: (editor area window, message). The editors queue
 /// them in `os_hostlink` (on Linux from threads of their own; UI thread).
 #[cfg(not(windows))]
 pub fn take_link() -> Vec<(isize, LinkMsg)> {
@@ -418,7 +418,7 @@ pub struct State {
     pub misc_ui: crate::misc_page::MiscUi,
     /// Plugin editor size (logical px).
     pub editor: (f32, f32),
-    /// The editor's smallest size when the frame's edges may resize it (a resizable Lemon plugin, as Tesla).
+    /// The editor's smallest size when the frame's edges may resize it (a resizable Eros plugin, as Tesla).
     pub resize_min: Option<(f32, f32)>,
     /// An edge drag in progress.
     pub sizing: Option<Sizing>,

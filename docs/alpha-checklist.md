@@ -34,11 +34,11 @@ Systems a fully functional DAW can't ship without.
 - [x] **Engine rework (sampler voice, automation).** The README's roadmap names it as the next big step; land it
   before the alpha rather than after. For the alpha (decided 2026-11-02): what the engine does against FL, the four
   rows of section 1 of the specs' engine roadmap (slide notes bend only the notes of their colour, a length-0 step on
-  a hosted instrument has no end, a control point's change as one limited gain ramp per tick, Lemon Trio's 3x Osc
+  a hosted instrument has no end, a control point's change as one limited gain ramp per tick, Eros Trio's 3x Osc
   DSP), and the mixer's separation term in single precision. The other engine pages (the arpeggiator, echo delay,
   tracking, gate time, time shift, glides on all five levels, control points on sends, tempo by control point) come
   after the alpha, under "After the alpha". The engine's own voice (the browser's previews, the engine's tests and
-  `os-render`) stays Eros Studio's own and is not held to the voice pages. Lemon Trio keeps FL 26's averaged edges
+  `os-render`) stays Eros Studio's own and is not held to the voice pages. Eros Trio keeps FL 26's averaged edges
   with HQ off: FL 24.1's exports show a plain table lookup, and the specs leave open which version is right
 
 ## Built-in instruments and effects
@@ -46,26 +46,26 @@ Systems a fully functional DAW can't ship without.
 Without third-party plugins, the built-in ones are the whole sound palette. Eros Studio has three instruments,
 sixteen effects and the Tesla audio editor; these are the gaps a project made in FL Studio runs into most.
 
-- [x] **Drum sampler (FPC).** A pad-based drum instrument. Lemon Drum Sampler plays projects' FPC channels with their
+- [x] **Drum sampler (FPC).** A pad-based drum instrument. Eros Drum Sampler plays projects' FPC channels with their
   pads and samples (layers by velocity, the original's level, pan and tune laws, cut groups) and saves them back
   unchanged
-- [x] **SoundFont player (Fruity Soundfont Player).** Lemon SoundFont Player plays SoundFont 2 files and projects'
+- [x] **SoundFont player (Fruity Soundfont Player).** Eros SoundFont Player plays SoundFont 2 files and projects'
   player channels, with a Classic mode (the 32-bit player's sound) and a Modern mode (the 64-bit player's), and saves
   the channels back unchanged
-- [x] **Slicer (Slicex, Fruity Slicer).** A loop chopped into slices that the piano roll plays. Lemon Slicer
+- [x] **Slicer (Slicex, Fruity Slicer).** A loop chopped into slices that the piano roll plays. Eros Slicer
   recreates Fruity Slicer: it slices a loop by its markers, by beats or by transients, plays slice n on C5 + n, dumps
   the slices to the piano roll, and opens and saves a project's Fruity Slicer channels so the original still opens
   them. Slicex is not done: its channels (28 in 16 of the corpus projects, states of about 27 KB) need their own study
-- [x] **Filter effect (Fruity Filter, Fruity Love Philter).** Lemon Filter and Pulp Filter, each also playing the
+- [x] **Filter effect (Fruity Filter, Fruity Love Philter).** Eros Filter and Pulp Filter, each also playing the
   original's slots in opened projects
-- [x] **Flanger and phaser.** Lemon Flanger and Lemon Phaser recreate Fruity Flanger and Fruity Phaser
-- [x] **Visualizer (Wave Candy).** Lemon Drop shows projects' Wave Candy slots (oscilloscope, spectrum, meter,
+- [x] **Flanger and phaser.** Eros Flanger and Eros Phaser recreate Fruity Flanger and Fruity Phaser
+- [x] **Visualizer (Wave Candy).** Eros Drop shows projects' Wave Candy slots (oscilloscope, spectrum, meter,
   vectorscope) with their colours and saves them back unchanged
-- [x] **Vocoder (Vocodex).** Lemon Vocoder plays projects' Vocodex slots, with the carrier or the voice from another
+- [x] **Vocoder (Vocodex).** Eros Vocoder plays projects' Vocodex slots, with the carrier or the voice from another
   track through its sidechain input; the original's built-in synth carrier isn't played yet
-- [x] **Peak Controller.** Common for sidechain pumping in projects. Lemon Peak Controller plays projects' Fruity Peak
+- [x] **Peak Controller.** Common for sidechain pumping in projects. Eros Peak Controller plays projects' Fruity Peak
   Controller slots and the engine plays their controller links (mixer and plugin targets, formulas)
-- [x] **Formula Controller.** Lemon Formula Controller plays projects' Fruity Formula Controller slots, with the
+- [x] **Formula Controller.** Eros Formula Controller plays projects' Fruity Formula Controller slots, with the
   original's formula language, and their controller links drive linked controls as the Peak Controller's do
 - [x] **Patcher.** Slice 1 on 2026-10-30: the mixer slot menu's Patcherize and Patcherize all (Wrap in container,
   Wrap all in container) put the slot's effect, or all of the track's, into a container that plays them in series,
@@ -89,7 +89,7 @@ sixteen effects and the Tesla audio editor; these are the gaps a project made in
   editor comes after, under "After the alpha". Done 2026-11-02: an opened project's Patcher slots whose patch is one
   plain serial chain of effects open as containers, members in chain order; other patches (parallel paths, link
   levels, controllers, sidechains, instruments) and Patcher channels stay as they were and the hint names each with
-  its reason. The browser's Lemon Container entry dropped with Shift wraps a slot's effect or a channel's instrument
+  its reason. The browser's Eros Container entry dropped with Shift wraps a slot's effect or a channel's instrument
 - [x] **Transient Processor, Chorus and Stereo Shaper compared with FL Studio 2026's exports.** Six of the seven
   small effects match sample for sample in the tests (98 cases for these three: `os-engine/tests/integration/fx_null.rs`); the
   Chorus uses the true pi where the original's is a hair off, so 10 of its 21 cases match and the rest are at least
@@ -151,7 +151,7 @@ Greyed-out controls and partial features. These can land alongside the blockers.
   clipboard to browser, VIEW > Remote control, HELP > Tutorials ▸, Diagnostics, TOOLS > Set up for live performance,
   Switch auto-bypass for all plugins, Chord progression tool..., Set keyboard focus of all plugins to ▸ (its Enabled
   and Disabled not counted; greyed on Linux), Lock / Unlock all tracks to / from their clips (the last four as Lemon
-  Studio's design) and Set up for MIDI export (with the new ADD ▸ MIDI Out, Lemon MIDI Out) were enabled: TOOLS >
+  Studio's design) and Set up for MIDI export (with the new ADD ▸ MIDI Out, Eros MIDI Out) were enabled: TOOLS >
   Control builder (no control builder yet); VIEW > Script output (no scripting)
   ([menus.rs](../crates/os-app/src/views/menus.rs)). Both stay greyed for the alpha (decided 2026-11-02), listed
   under "After the alpha"
@@ -165,7 +165,7 @@ Greyed-out controls and partial features. These can land alongside the blockers.
   per-point curves), Paste mix (envelope) and Scratch (envelope), Convolution reverb, Equalize, Blur, Clean up
   (denoise with an acquired noise profile, the declipper with its modes and Safe mode, the declicker), auto-slicing /
   grid-slicing, Detect beats, Detect pitch regions, Set first downbeat, Convert to score and dump to piano roll and
-  the zero-cross check, Send to new Lemon Slicer channel, drum(loop) stretch and noise gating (Acquire noise
+  the zero-cross check, Send to new Eros Slicer channel, drum(loop) stretch and noise gating (Acquire noise
   threshold, Gate noise, Trim side noise, Trim all noise & slice up, the threshold mark) work (2026-10-30). Most of
   it is Eros Studio's design, with measurement requests open in the specs. Vocal denoise / isolator and Deverb have
   their own item below
@@ -215,7 +215,7 @@ the alpha; the larger gaps it found are on the roadmap.
 - [ ] **ADD ▸ Automation clip can't be linked.** Nothing in the app can give the new clip a target, so it drives nothing
 - [ ] **FL plugins with no Lemon version aren't reported.** Their channels play silent and their slots pass dry, but the
   missing-files box doesn't list them
-- [ ] **Export's Resampling choice doesn't reach Lemon Sampler channels.** Only the engine's own voices and the
+- [ ] **Export's Resampling choice doesn't reach Eros Sampler channels.** Only the engine's own voices and the
   converter after the mix use it
 
 ## After the alpha
@@ -233,7 +233,7 @@ Left out of the alpha on 2026-11-02; each stays open here until it is done.
   described), and Edit automation in piano roll on the swing knob, the mixer box and the LED (no piano roll lane for
   them; greyed in the original too)
 - [ ] **TOOLS > Control builder and VIEW > Script output.** Eros Studio has neither a control builder nor scripting
-- [ ] **Lemon Parametric EQ 2's greyed options.** Band solo on Shift's Adaptive and Bandpass listening (and Inherit
+- [ ] **Eros Parametric EQ 2's greyed options.** Band solo on Shift's Adaptive and Bandpass listening (and Inherit
   bandwidth), Minimum phase mod speed, and the heatmap's Enhanced frequency and High precision (Phase rotation draws the
   bands' phase since 2026-12-04). They
   show and keep their stored values, but nothing reads them yet; Shift+click solos the band alone (2026-11-05 audit)

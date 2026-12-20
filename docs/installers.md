@@ -107,7 +107,7 @@ its own would fall back to the defaults here, and so install the plugins the use
 An installed plugin belongs to the `.msi` that installed it, and uninstalling removes it. So the installer is careful
 about which plugins it takes on:
 
-- **Lemon plugins in the plugin folder already**, put there by something other than an installer (a `.zip`, or
+- **Eros plugins in the plugin folder already**, put there by something other than an installer (a `.zip`, or
   `bundle-plugins --install` from a build): the plugins box starts unticked, with a note that ticking it replaces those
   and removes them with Eros Studio. Left unticked, the installer doesn't touch them. It tells by looking for one of
   the release's CLAP plugins in the default CLAP folder, with no plugin record (below) saying an installer put it there.
@@ -187,7 +187,7 @@ Things about Windows Installer's and WiX's windows that cost time to find, so th
   Windows Installer's own progress text (`ActionText`) ignores the text's style and comes out black, so it isn't used.
   `REMOVE` isn't set yet when the last page shows after uninstalling, so the Remove button sets a property of its own.
   A check box is ticked when its property has any value, `0` included, so `0` is made blank before the window shows.
-- **Testing on a machine with Lemon plugins installed**: give the `.msi` scratch folders (`VST3FOLDER=...
+- **Testing on a machine with Eros plugins installed**: give the `.msi` scratch folders (`VST3FOLDER=...
   CLAPFOLDER=...`) on the first install. Every later run, uninstalling included, then uses them, and the real plugin
   folders are never touched. Testing without them once took over a developer's installed plugins and then removed
   them, which is what the rules above now prevent.
@@ -279,7 +279,7 @@ On Windows, with the stable and the nightly `.msi` both:
 4. Uninstall: the program, the shortcuts and the plugins are gone; the user folder is not.
 5. Install both channels with plugins, uninstall one: the plugins are still there.
 6. Install without the desktop shortcut and without plugins, then install a newer one over it: neither appears.
-7. With Lemon plugins copied into the plugin folder by hand, install: the plugins box starts unticked, with its note.
+7. With Eros plugins copied into the plugin folder by hand, install: the plugins box starts unticked, with its note.
    Leave it unticked, install, update and uninstall: the hand-copied plugins are unchanged.
 
 Steps 2 to 7 were checked on 2026-11-29, with the plugins going to scratch folders. Pins themselves weren't: step 2

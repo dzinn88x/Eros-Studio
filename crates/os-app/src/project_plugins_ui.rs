@@ -173,7 +173,7 @@ mod tests {
 
     /// A hosted plugin channel and a mixer slot plugin are saved as wrapped plugins holding their identity and state,
     /// and the reopened project hosts them again with that state; a second save keeps working on the saved file
-    /// (spec: flp/events/plugins.md). The built-in Lemon plugins stand in for third-party plugins.
+    /// (spec: flp/events/plugins.md). The built-in Eros plugins stand in for third-party plugins.
     #[test]
     #[cfg(any())]
     fn hosted_plugins_save_and_reopen() {
@@ -237,7 +237,7 @@ mod tests {
 
     /// Eros Studio's other effects are compiled in like the EQ but have no file plugin of their own to be saved as: a
     /// slot hosting one is saved wrapped with its state, and the reopened project hosts the built-in copy again with
-    /// that state (Tesla's is its sample: its parameters are only its transport; Lemon Drop's is its display state).
+    /// that state (Tesla's is its sample: its parameters are only its transport; Eros Drop's is its display state).
     #[test]
     #[cfg(any())]
     fn linked_effects_save_wrapped_and_reopen() {
@@ -257,7 +257,7 @@ mod tests {
             ..Default::default()
         });
         let tesla_frames_of = |st: Option<Vec<u8>>| st.and_then(|b| tesla::state::from_plugin_state(&b)).map(|s| s.sample.frames());
-        // Lemon Drop's settings are its saved state (its one parameter is the display's hold switch).
+        // Eros Drop's settings are its saved state (its one parameter is the display's hold switch).
         let drop_state = lemon_drop::plugin_state_from_fl(&lemon_drop::state::State { gain: 42, ..Default::default() }.to_bytes());
         let drop_gain_of = |st: Option<Vec<u8>>| st.and_then(|b| lemon_drop::fl_from_plugin_state(&b)).map(|f| lemon_drop::state_of(&f).gain);
         let mut set = Vec::new();
@@ -313,7 +313,7 @@ mod tests {
                 continue;
             }
             if *name == crate::plugins::LEMON_DROP {
-                assert_eq!(drop_gain_of(b.state.session.plugins.state(key(k))), Some(42), "Lemon Drop kept its state");
+                assert_eq!(drop_gain_of(b.state.session.plugins.state(key(k))), Some(42), "Eros Drop kept its state");
                 continue;
             }
             assert_eq!(b.state.session.plugins.param_value(key(k), set[k].0), Some(set[k].1), "{name} kept its setting");
@@ -606,7 +606,7 @@ mod tests {
     /// format's) and the hint bar says so, next to the plugins that are not found; one found in its own format gets the
     /// saved state. Until the user edits it, the copy leaves the file's wrapper byte for byte, also when something else
     /// (playback, an automation clip) changed its state; once edited, it is saved as what it is, and from then on as any
-    /// hosted plugin. The built-in Lemon Parametric EQ (a CLAP plugin) stands in.
+    /// hosted plugin. The built-in Eros Parametric EQ (a CLAP plugin) stands in.
     #[test]
     #[cfg(any())]
     fn copies_in_another_format_start_from_their_defaults() {

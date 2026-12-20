@@ -24,7 +24,7 @@ pub const PARAMS_BODY: &str = "params";
 /// What a preset was saved from (the header line after the magic).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Header {
-    /// Plugin name as the host shows it ("Lemon Sampler").
+    /// Plugin name as the host shows it ("Eros Sampler").
     pub plugin: String,
     /// The plugin's own id (CLAP id / VST3 class id), empty when unknown.
     pub id: String,
@@ -467,7 +467,7 @@ fn side(ses: &crate::session::Session, key: usize) -> Option<crate::control::com
     })
 }
 
-/// What an edit in a Lemon plugin's own window changed, as the window last knew the instance's state
+/// What an edit in a Eros plugin's own window changed, as the window last knew the instance's state
 /// (`EditorHost::take_known`).
 #[derive(Debug, PartialEq)]
 pub enum WindowEdit {
@@ -479,7 +479,7 @@ pub enum WindowEdit {
     Unknown,
 }
 
-/// The user changed the state of the instance under `key` in its own window (host link `Edited`: a Lemon plugin's
+/// The user changed the state of the instance under `key` in its own window (host link `Edited`: a Eros plugin's
 /// curve dragged, sample loaded, menu choice): the project counts as changed, and one step, "Plugin edit", puts back
 /// the state the window last knew, unless Undo knob tweaks is off (as for parameters moved in a plugin's window,
 /// `control::param_edit`). A state too big to keep (Tesla holding a long sample, which has its own undo) makes no
@@ -677,7 +677,7 @@ mod tests {
     #[test]
     fn parameter_list_presets() {
         let h =
-            Header { plugin: "Lemon Reverb".into(), id: "clap:x".into(), format: "clap".into(), body: String::new() };
+            Header { plugin: "Eros Reverb".into(), id: "clap:x".into(), format: "clap".into(), body: String::new() };
         let params = vec![("Decay time".to_string(), 25.0), ("Wet = level".to_string(), -0.5)];
         let b = encode_params(&h, &params);
         assert!(std::str::from_utf8(&b).unwrap().ends_with("body=params\nDecay time = 25\nWet = level = -0.5\n"));
@@ -689,7 +689,7 @@ mod tests {
         // Windows line ends, as a text editor (or a Git checkout) may leave them.
         let crlf = String::from_utf8(b.clone()).unwrap().replace('\n', "\r\n");
         let (h2, rest) = decode(crlf.as_bytes()).unwrap();
-        assert_eq!((h2.plugin.as_str(), h2.body.as_str()), ("Lemon Reverb", PARAMS_BODY));
+        assert_eq!((h2.plugin.as_str(), h2.body.as_str()), ("Eros Reverb", PARAMS_BODY));
         assert_eq!(parse_params(std::str::from_utf8(rest).unwrap()).unwrap(), params);
         assert!(parse_params("Mix: 1").is_err());
         assert!(parse_params("= 1").is_err());
@@ -724,19 +724,19 @@ mod tests {
     #[test]
     fn factory_presets_are_listed_and_read_by_path() {
         static FILES: &[(&str, &[u8])] = &[
-            ("Lemon Reverb/Room.ospreset", b"r"),
-            ("Lemon Reverb/Halls/Big.ospreset", b"b"),
-            ("Lemon Reverb/Halls/Air.ospreset", b"a"),
-            ("Lemon Trio/Bass.ospreset", b"t"),
-            ("Lemon Reverb/a/b/c.ospreset", b"deep"),
+            ("Eros Reverb/Room.ospreset", b"r"),
+            ("Eros Reverb/Halls/Big.ospreset", b"b"),
+            ("Eros Reverb/Halls/Air.ospreset", b"a"),
+            ("Eros Trio/Bass.ospreset", b"t"),
+            ("Eros Reverb/a/b/c.ospreset", b"deep"),
         ];
-        let l = factory_in(FILES, "Lemon Reverb");
+        let l = factory_in(FILES, "Eros Reverb");
         let names: Vec<&str> = l.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names, ["Room", "Halls/Air", "Halls/Big"], "deeper folders are left out");
         assert!(l.iter().all(|p| p.factory && is_factory(&p.path)));
         assert_eq!(factory_bytes_in(FILES, &l[2].path), Some(&b"b"[..]));
-        assert_eq!(factory_bytes_in(FILES, Path::new("<factory>/Lemon Trio/Lead.ospreset")), None);
-        assert!(!is_factory(Path::new("C:/Presets/Lemon Trio/Bass.ospreset")));
+        assert_eq!(factory_bytes_in(FILES, Path::new("<factory>/Eros Trio/Lead.ospreset")), None);
+        assert!(!is_factory(Path::new("C:/Presets/Eros Trio/Bass.ospreset")));
         // The compiled-in presets all read as presets of the plugin they are filed under.
         for (rel, bytes) in FACTORY {
             let (h, rest) = decode(bytes).unwrap_or_else(|| panic!("{rel} is not a preset"));
@@ -854,7 +854,7 @@ mod tests {
         save(&file_for(&root.join("Open 3x Osc"), "Bass"), &Header::default(), b"x").unwrap();
         save(&file_for(&root.join("Lemon 3x Osc"), "Lead"), &Header::default(), b"x").unwrap();
         let dir = dir_in(&root, crate::osc3::LEMON_TRIO);
-        assert_eq!(dir, root.join("Lemon Trio"));
+        assert_eq!(dir, root.join("Eros Trio"));
         assert_eq!(list_in(&dir)[0].name, "Lead");
         assert!(root.join("Open 3x Osc").exists());
         save(&file_for(&root.join("Open Sampler"), "Kick"), &Header::default(), b"x").unwrap();

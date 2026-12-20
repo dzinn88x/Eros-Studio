@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! AppKit parts of a Lemon plugin editor (macOS), with the API and model of `x11` so the plugins run their Linux editor
+//! AppKit parts of a Eros plugin editor (macOS), with the API and model of `x11` so the plugins run their Linux editor
 //! loop unchanged: the editor's view (a flipped `NSView`, a subview of the host's) is made on the main thread in
 //! `spawn`, as AppKit wants, and the editor runs on a GUI thread of its own; the view's event methods queue what
 //! happens for that thread (`Window::next`), and the frames it paints go back to the main thread as the view's layer

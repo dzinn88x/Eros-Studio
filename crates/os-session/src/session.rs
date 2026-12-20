@@ -23,7 +23,7 @@ pub struct Session {
     /// What playback reads outside the project changed since the playing engine last got it; `App::tick` sends it to
     /// the transport (a write to the project says so by itself: `crate::locked`).
     pub dirty: bool,
-    /// Samples to load into rows' Lemon Sampler instances on the next tick (browser send, drops on a rack row).
+    /// Samples to load into rows' Eros Sampler instances on the next tick (browser send, drops on a rack row).
     pub sample_loads: Vec<(usize, String)>,
     /// An undo or redo changed the timebase (`history::Timebase`): playback stops on the next tick.
     pub retimed: bool,

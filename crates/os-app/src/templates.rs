@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use crate::app::App;
 use crate::prefs;
 
-/// The built-in template: Eros Studio's own new project (one Lemon Sampler channel, 130 BPM).
+/// The built-in template: Eros Studio's own new project (one Eros Sampler channel, 130 BPM).
 pub const EMPTY: &str = "Empty";
 /// The settings file's keys: the picked template and the project file last opened or saved.
 const TEMPLATE_KEY: &str = "default_template";

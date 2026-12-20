@@ -4,7 +4,7 @@
 
 //! Colourful waveforms (General ▸ Display ▸ "Colorful waveforms"): the setting with the theme's Waves gradient, for
 //! Eros Studio's own views (playlist audio clips; each sample's tones are analysed once and kept next to its peaks,
-//! `PlaylistState::tones`), and shared with the plugin editors running in this process (Lemon Sampler's waveform and
+//! `PlaylistState::tones`), and shared with the plugin editors running in this process (Eros Sampler's waveform and
 //! overview strip), which read it through `os_theme::waves`. A change takes effect at once.
 //!
 // spec: ui/settings-choices.md "Display: Colorful waveforms (2026-10-16)"

@@ -695,7 +695,7 @@ impl App {
         }
         let own = generate(ch, &src, ppq);
         // A hosted instrument plays what the channel's own arpeggiator made, and what it puts out is what is burnt. One
-        // that declares no note output (Lemon Sampler on every sampler channel, most instruments) is not played: the
+        // that declares no note output (Eros Sampler on every sampler channel, most instruments) is not played: the
         // pass would only keep the channel silent for nothing.
         let hosted = self.state.session.plugins.hosted.get(&row).map(|h| Arc::clone(&h.plugin)).filter(|h| h.lock().is_ok_and(|p| p.puts_out_notes()));
         let from_plugin = hosted.map(|h| {
@@ -1026,7 +1026,7 @@ mod tests {
         assert_eq!(app.state.session.project.channels[0].misc.arp.direction, 0);
     }
 
-    /// A hosted instrument that declares no note output (Lemon Sampler, most instruments) is not played: the channel's
+    /// A hosted instrument that declares no note output (Eros Sampler, most instruments) is not played: the channel's
     /// own arpeggio is what is burnt, and the instrument is never reset.
     #[test]
     fn an_instrument_without_note_outputs_is_not_played() {

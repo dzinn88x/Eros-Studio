@@ -3,7 +3,7 @@
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! MIDI output: master sync (MIDI clock or MTC) to the output devices with Send master sync, all notes off, and what
-//! Lemon MIDI Out channels send to the devices with their port. One thread owns the open outputs; it watches the
+//! Eros MIDI Out channels send to the devices with their port. One thread owns the open outputs; it watches the
 //! playback (`transport::Watch`) and times the clock itself, from the playback's position and tempo at each start.
 //!
 // spec: ui/midi-settings.md §2, §7; plugins/midi-out.md §6
@@ -41,7 +41,7 @@ impl SyncKind {
 pub struct Config {
     /// Output devices that get the master sync (open), with their Send all notes off.
     pub sync: Vec<(String, bool)>,
-    /// Output devices with a port number (open): what Lemon MIDI Out sends to that port goes to them.
+    /// Output devices with a port number (open): what Eros MIDI Out sends to that port goes to them.
     pub ports: Vec<(String, u8)>,
     pub kind: SyncKind,
     /// Master sync offset, milliseconds.
@@ -208,7 +208,7 @@ fn run(rx: Receiver<Cmd>, watch: Watch) {
             Err(RecvTimeoutError::Disconnected) => return,
             Err(RecvTimeoutError::Timeout) => {}
         }
-        // Lemon MIDI Out's messages go out at once, to the devices with their port (none: they are dropped).
+        // Eros MIDI Out's messages go out at once, to the devices with their port (none: they are dropped).
         while let Some(m) = queue.pop() {
             for o in open.iter_mut().filter(|o| o.port == Some(m.port)) {
                 let _ = o.conn.send(m.data());

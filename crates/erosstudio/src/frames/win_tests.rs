@@ -139,7 +139,7 @@ fn plugin_window_shots() {
     capture(hwnd, &dir.join("win_nostrip.bmp"));
 }
 
-/// The built-in Lemon Parametric EQ in a mixer slot window: the frame without a strip, the editor inside it, and a
+/// The built-in Eros Parametric EQ in a mixer slot window: the frame without a strip, the editor inside it, and a
 /// click on a band's switch reaching the plugin state.
 /// `OS_SHOT_DIR=.. cargo test -p os-app --lib eq_window_shots -- --ignored`
 #[test]
@@ -168,7 +168,7 @@ fn eq_window_shots() {
     assert_eq!(mask(&pl), Some(0x7f & !4));
 }
 
-/// Lemon Trio in its window: a wheel turn on a knob changes the plugin's value AND the picture (spec:
+/// Eros Trio in its window: a wheel turn on a knob changes the plugin's value AND the picture (spec:
 /// plugins/lemon-3x-osc.md §5). `OS_SHOT_DIR=.. cargo test -p os-app --lib osc3_window_redraws -- --ignored`
 #[test]
 #[cfg(any())]
@@ -178,7 +178,7 @@ fn osc3_window_redraws() {
     let dir = std::path::PathBuf::from(dir);
     let mut pl = { let mut p = Plugins::default(); p.available = builtin(); p.scale = 1.0; p.set_rate(48000); p };
     let mut host = native_host();
-    let index = pl.index_of(os_app::osc3::LEMON_TRIO).expect("built-in Lemon Trio");
+    let index = pl.index_of(os_app::osc3::LEMON_TRIO).expect("built-in Eros Trio");
     pl.create_with(0, index, None).unwrap();
     let info = ChannelInfo { name: os_app::osc3::LEMON_TRIO.into(), target: "Bus 1".into(), enabled: true, volume: 0.78, pan: 0.0, pitch_cents: 0, range: 2, track: 1, max_track: 125, misc: None, icon: None };
     host.open_window(&mut pl, 0, info).unwrap();
@@ -783,7 +783,7 @@ fn fixture_mp3() -> String {
     p.canonicalize().unwrap().to_string_lossy().trim_start_matches(r"\\?\").to_string()
 }
 
-/// Main swing delays an off-beat step played by a hosted Lemon Sampler (spec: flp/events/project-info.md "Swing timing").
+/// Main swing delays an off-beat step played by a hosted Eros Sampler (spec: flp/events/project-info.md "Swing timing").
 #[test]
 fn swing_reaches_hosted_sampler() {
     let wav = std::env::temp_dir().join(format!("os-swing-click-{}.wav", std::process::id()));
@@ -834,7 +834,7 @@ fn swing_reaches_hosted_sampler() {
     assert!((shift - 2769).abs() < 20, "{shift}");
 }
 
-/// Lemon Sampler is compiled in: no `.clap` file is needed, and a sample loads into a running instance without
+/// Eros Sampler is compiled in: no `.clap` file is needed, and a sample loads into a running instance without
 /// touching its other settings.
 #[test]
 fn builtin_lemon_sampler_takes_a_sample() {
@@ -902,7 +902,7 @@ fn builtin_synths_follow_the_hosts_tuning() {
     }
 }
 
-/// A mono + portamento channel played by Lemon Trio (Phanty's leads): the engine's glide steps reach the synth, so
+/// A mono + portamento channel played by Eros Trio (Phanty's leads): the engine's glide steps reach the synth, so
 /// an overlapping note an octave up moves the sounding voice there over the slide time.
 // spec: audio/note-rules.md "Portamento", audio/channel-voices.md
 #[test]
@@ -942,8 +942,8 @@ fn lemon_trio_glides_on_a_mono_portamento_channel() {
     assert!(mid / before > 1.15 && mid / before < 1.85, "between the keys mid-glide: {before} -> {mid}");
 }
 
-/// Hosted instruments' voices (spec: audio/voices.md §2-§5): Lemon Sampler counts a voice until its sample ends (the
-/// plugin reports the end), Lemon Trio until its release is over; a reset (Stop) ends every voice at once. The
+/// Hosted instruments' voices (spec: audio/voices.md §2-§5): Eros Sampler counts a voice until its sample ends (the
+/// plugin reports the end), Eros Trio until its release is over; a reset (Stop) ends every voice at once. The
 /// counts reach `Plugins::voices` through the instances' meters, without locking them.
 #[test]
 fn hosted_instrument_voices_follow_the_plugins() {
@@ -996,7 +996,7 @@ fn hosted_instrument_voices_follow_the_plugins() {
     let _ = std::fs::remove_file(&wav);
 }
 
-/// A channel's stretch settings reach its Lemon Sampler (spec: audio/time-stretch.md "Fields"), which plays them:
+/// A channel's stretch settings reach its Eros Sampler (spec: audio/time-stretch.md "Fields"), which plays them:
 /// in Stretch, twice as long with the pitch moved by PITCH alone.
 #[test]
 fn builtin_lemon_sampler_takes_the_stretch_settings() {
@@ -1053,7 +1053,7 @@ fn builtin_lemon_sampler_takes_the_stretch_settings() {
     let _ = std::fs::remove_file(&wav);
 }
 
-/// A channel's sample settings reach its Lemon Sampler (spec: audio/precomputed-effects.md "Settings",
+/// A channel's sample settings reach its Eros Sampler (spec: audio/precomputed-effects.md "Settings",
 /// audio/channel-filter.md, audio/declick.md): the knobs stand where the file's values put them, the file's own
 /// values travel whole, and the sample is played as they build it.
 #[test]
@@ -1120,7 +1120,7 @@ fn builtin_lemon_sampler_takes_the_sample_settings() {
     let _ = std::fs::remove_file(&wav);
 }
 
-/// Lemon Sampler's root note page edits reach the channel as they happen (`misc_param`): the engine plays the main
+/// Eros Sampler's root note page edits reach the channel as they happen (`misc_param`): the engine plays the main
 /// pitch switch; the key zone's top key is FL's "no zone".
 #[test]
 fn lemon_sampler_root_page_edits_give_the_channel_settings() {
@@ -1135,7 +1135,7 @@ fn lemon_sampler_root_page_edits_give_the_channel_settings() {
     assert!(!misc_param("Pitch shift", 0.5, &mut m));
 }
 
-/// A Lemon Sampler state that names no sample (an undone load into an empty channel, `history`) leaves it with
+/// A Eros Sampler state that names no sample (an undone load into an empty channel, `history`) leaves it with
 /// none: a note plays nothing.
 #[test]
 fn lemon_sampler_state_without_a_sample_plays_nothing() {
@@ -1167,7 +1167,7 @@ fn lemon_sampler_state_without_a_sample_plays_nothing() {
     let _ = std::fs::remove_file(&wav);
 }
 
-/// Lemon Sampler's time-stretch parameters read back into the channel's stretch settings (`stretch_param`, the
+/// Eros Sampler's time-stretch parameters read back into the channel's stretch settings (`stretch_param`, the
 /// inverse of `stretch_params`): what the app does with the editor's edits (spec: ui/playlist.md §9c).
 #[test]
 fn lemon_sampler_stretch_parameters_give_the_channel_settings() {
@@ -1196,7 +1196,7 @@ fn lemon_sampler_stretch_parameters_give_the_channel_settings() {
     assert_eq!(read(&pl), ch.sound.stretch);
 }
 
-/// The built-in Lemon Parametric EQ starts from a project file's EQ state, plays it, and gives the state back
+/// The built-in Eros Parametric EQ starts from a project file's EQ state, plays it, and gives the state back
 /// (spec: plugins/lemon-parametric-eq-2.md §8).
 #[test]
 #[cfg(any())]
@@ -1235,7 +1235,7 @@ fn builtin_parametric_eq_takes_and_gives_the_file_state() {
     assert_eq!(new_slot(PRESS).name, MAXIMUS_FILE_NAME);
 }
 
-/// Playlist clips through Lemon Sampler (spec: plugins/lemon-sampler.md §7): a note can start partway into the sample
+/// Playlist clips through Eros Sampler (spec: plugins/lemon-sampler.md §7): a note can start partway into the sample
 /// (per-note modulation of the start offset) and a choke ends it at once.
 #[test]
 fn lemon_sampler_starts_late_and_chokes() {
@@ -1272,7 +1272,7 @@ fn lemon_sampler_starts_late_and_chokes() {
     assert!(after[3..].iter().all(|&p| p < 1e-4), "choked: {after:?}");
 }
 
-/// A file dropped on an open Lemon Sampler window (what a browser drag released over it does) reaches its editor
+/// A file dropped on an open Eros Sampler window (what a browser drag released over it does) reaches its editor
 /// the way an Explorer drop does: `OS_CLAP` not needed (`cargo test -p os-app drop_on -- --ignored`).
 #[test]
 #[ignore]
@@ -1332,7 +1332,7 @@ fn vst3_plugins_host_like_clap_ones() {
     assert!(d.uid().starts_with("vst3:") && d.uid().len() == 5 + 32);
     let wav = std::env::temp_dir().join(format!("os-app-vst3-{}.wav", std::process::id()));
     os_engine::wav::write_f32_stereo(&mut std::fs::File::create(&wav).unwrap(), 48000, &[0.5; 9600]).unwrap();
-    // A VST3 instance takes a bare component state too (here Lemon Sampler's JSON with the sample).
+    // A VST3 instance takes a bare component state too (here Eros Sampler's JSON with the sample).
     let json = format!("{{\"version\":\"0.0.1\",\"params\":{{}},\"fields\":{{\"sample-path\":{}}}}}", json_text(&json_text(&wav.to_string_lossy())));
     assert!(pl.set_state(0, json.as_bytes()), "the sample reaches the VST3 instance");
     let state = pl.state(0).unwrap();
@@ -1352,7 +1352,7 @@ fn vst3_plugins_host_like_clap_ones() {
 #[test]
 #[allow(deprecated)]
 fn vst3_plugins_save_and_reopen() {
-    let (Some(smp), Some(eq)) = (bundled("Eros Sampler.vst3"), bundled("Lemon Parametric EQ.vst3")) else { return };
+    let (Some(smp), Some(eq)) = (bundled("Eros Sampler.vst3"), bundled("Eros Parametric EQ.vst3")) else { return };
     let load = |p: &std::path::Path| {
         let lib = os_vst3::Module::load(p).map(|l| l as Arc<dyn Library>).unwrap();
         Available { desc: lib.plugins()[0].clone(), lib }
@@ -1371,7 +1371,7 @@ fn vst3_plugins_save_and_reopen() {
     a.state.session.hosted_rows.push(row);
     let json = format!("{{\"version\":\"0.0.1\",\"params\":{{}},\"fields\":{{\"sample-path\":{}}}}}", json_text(&json_text(&wav.to_string_lossy())));
     assert!(a.state.session.plugins.set_state(row, json.as_bytes()));
-    a.state.session.project.get_mut().mixer[3].slots[2] = Some(os_model::SlotPlugin { id: os_model::Id::NONE, name: "Lemon Parametric EQ".into(), state: Vec::new() });
+    a.state.session.project.get_mut().mixer[3].slots[2] = Some(os_model::SlotPlugin { id: os_model::Id::NONE, name: "Eros Parametric EQ".into(), state: Vec::new() });
     a.state.session.plugins.create_effect(3, 2, 0, None).unwrap();
     // An edit of the effect, through the hosting layer, flushed into its processor.
     {
@@ -1412,7 +1412,7 @@ fn vst3_plugins_save_and_reopen() {
     assert_eq!(b.state.session.plugins.descriptor(row).unwrap().format, os_host::Format::Vst3);
     assert_eq!(b.state.session.plugins.state(row).as_deref(), Some(&ch_state[..]));
     assert_eq!(b.state.session.plugins.state(fx_key(3, 2)).as_deref(), Some(&fx_state[..]));
-    assert_eq!(os_app::edit::mixer::slot_name(&b.state.session, 3, 2).as_deref(), Some("Lemon Parametric EQ"));
+    assert_eq!(os_app::edit::mixer::slot_name(&b.state.session, 3, 2).as_deref(), Some("Eros Parametric EQ"));
 }
 
 /// VST3 editors inside Eros Studio's plugin frame, moved off every screen and captured with PrintWindow:
@@ -1422,7 +1422,7 @@ fn vst3_plugins_save_and_reopen() {
 fn vst3_window_shots() {
     let Some(dir) = std::env::var_os("OS_SHOT_DIR") else { return };
     let dir = std::path::PathBuf::from(dir);
-    for (file, effect) in [("Eros Sampler.vst3", false), ("Lemon Parametric EQ.vst3", true)] {
+    for (file, effect) in [("Eros Sampler.vst3", false), ("Eros Parametric EQ.vst3", true)] {
         let Some(path) = bundled(file) else { continue };
         let lib = os_vst3::Module::load(&path).unwrap();
         let a = Available { desc: lib.plugins()[0].clone(), lib };
@@ -1577,7 +1577,7 @@ fn native_plugins_of_an_opened_project() {
     eprintln!("STEP {} native plugins listed", app.state.session.plugins.available.iter().chain(&app.state.session.plugins.effects).filter(|a| a.desc.format == os_host::Format::Native).count());
     app.open(flp);
     eprintln!("STEP opened: {:?}", app.state.message);
-    // The app's order: the built-in Lemon plugins take their channels and slots first.
+    // The app's order: the built-in Eros plugins take their channels and slots first.
     app.sync_effects();
     app.sync_osc3();
     for _ in 0..3 {
@@ -2029,7 +2029,7 @@ fn the_earliest_editor_closes_past_the_limit() {
 }
 
 /// The limit and the reopening place with real windows (spec: as above): a detached window moved, closed and
-/// reopened comes back where it was; of 26 Lemon Parametric EQ windows the first opened closes, its plugin still
+/// reopened comes back where it was; of 26 Eros Parametric EQ windows the first opened closes, its plugin still
 /// hosted; without the check there is no limit. Opens real windows:
 /// `cargo test -p os-app --lib editor_limit_and_reopen_place -- --ignored`
 #[test]

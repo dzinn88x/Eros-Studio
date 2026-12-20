@@ -2124,7 +2124,7 @@ impl App {
         self.tesla_for_recording(t);
     }
 
-    /// The audio editor (Tesla) is not in this build (this fork builds in Lemon Sampler only): says so, and false.
+    /// The audio editor (Tesla) is not in this build (this fork builds in Eros Sampler only): says so, and false.
     pub fn tesla_for_recording(&mut self, _t: u16) -> bool {
         self.state.message = Some("The audio editor is not in this build".into());
         self.invalidate();
@@ -3492,7 +3492,7 @@ mod tests {
         let help = slot_menu(&a, 0, 0.0, 0.0).items.iter().find(|i| i.label == "Help").map(|i| (i.enabled, i.cmd.clone())).unwrap();
         assert_eq!(help, (true, Cmd::Mixer(MCmd::SlotHelp(0))));
         assert_eq!(run(&mut a, MCmd::SlotHelp(0)).as_deref(), Some("Test FX has no help page"));
-        assert_eq!(run(&mut a, MCmd::SlotHelp(1)), Some(format!("Opening {}", crate::help_links::plugin_page("Lemon Balance"))));
+        assert_eq!(run(&mut a, MCmd::SlotHelp(1)), Some(format!("Opening {}", crate::help_links::plugin_page("Eros Balance"))));
         track_mut(&mut a.state.session, 2).unwrap().slots[1] = Some(os_model::SlotPlugin { id: os_model::Id::NONE, name: crate::container::CONTAINER.into(), state: crate::container::encode(&[]) });
         assert_eq!(run(&mut a, MCmd::SlotHelp(1)), Some(format!("Opening {}", crate::help_links::plugin_page(crate::container::CONTAINER))));
     }

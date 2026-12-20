@@ -102,7 +102,7 @@ impl App {
     }
 
     /// Copies every sample the project uses into `<data folder>/Samples` (spec: ui/data-folder.md §4): the channels use
-    /// the copies from now on (Lemon Sampler loads them), which counts as a change of the project. Returns the message.
+    /// the copies from now on (Eros Sampler loads them), which counts as a change of the project. Returns the message.
     pub fn copy_used_samples(&mut self) -> Option<String> {
         let dir = folder(&self.state)?;
         Some(self.copy_used_samples_to(&dir))
@@ -113,7 +113,7 @@ impl App {
     pub fn copy_used_samples_to(&mut self, dir: &Path) -> String {
         let (mut copied, mut failed) = (0, 0);
         for row in 0..self.state.session.project.channels.len() {
-            // A hosted Lemon Sampler's own sample is the one it plays; it loads the copy too.
+            // A hosted Eros Sampler's own sample is the one it plays; it loads the copy too.
             let hosted = self.state.session.plugins.sampler_path(row);
             let listed = self.state.session.project.channels[row].sample_path.as_deref().filter(|p| !p.is_empty()).map(|p| crate::plugins::resolve_sample(&self.state.session.settings, p));
             let Some(src) = hosted.clone().filter(|p| !p.is_empty()).or(listed) else { continue };

@@ -348,7 +348,7 @@ struct ChannelState {
     plugin: bool,
     /// The channel plugin's Auto-bypass when silent (`os_model::PluginCpu::smart_disable`; `instrument_job`).
     smart: bool,
-    /// A sampler channel: the instrument playing it (Lemon Sampler) applies the root note and fine tune itself, so its
+    /// A sampler channel: the instrument playing it (Eros Sampler) applies the root note and fine tune itself, so its
     /// notes' tuning leaves them out (spec: plugins/lemon-sampler.md §7), and takes the rest as tuning (its keys are
     /// never moved, `InstTuning::moves`).
     own_tuning: bool,
@@ -1912,7 +1912,7 @@ impl Engine {
     }
 
     /// Plays generator-plugin channel `channel` through `inst` (a shared instance that outlives this engine).
-    /// Plugin channels, and sampler channels played by a hosted sampler plugin (Eros Studio hosts Lemon Sampler for every
+    /// Plugin channels, and sampler channels played by a hosted sampler plugin (Eros Studio hosts Eros Sampler for every
     /// sampler channel): the channel's notes go to `inst` instead of the engine's own sample voices.
     pub fn set_instrument(&mut self, channel: usize, inst: SharedInstrument) {
         if let Some(ch) = self.channels.get_mut(channel) {
@@ -6275,7 +6275,7 @@ mod tests {
         assert_eq!(e.take_missed(), 0);
     }
 
-    /// A sampler channel played by a hosted sampler (Eros Studio's Lemon Sampler): its notes go to the instrument, the
+    /// A sampler channel played by a hosted sampler (Eros Studio's Eros Sampler): its notes go to the instrument, the
     /// engine's own voice for the channel (the empty sampler's tone) stays silent.
     #[test]
     fn sampler_channels_can_be_played_by_an_instrument() {
@@ -7784,7 +7784,7 @@ mod tests {
             assert_eq!(run(&p, tunes), (vec![(60, true), (60, false)], vec![]), "no pitch, no tuning");
         }
         p.channels[0].pitch_cents = -250;
-        // A sampler channel's instrument (Lemon Sampler) takes its tuning whatever it says.
+        // A sampler channel's instrument (Eros Sampler) takes its tuning whatever it says.
         let (keys, got) = run(&p, false);
         assert!(keys == [(60, true), (60, false)] && close(&got, 60, -2.5), "{keys:?} {got:?}");
         // It applies root note and fine tune itself: the tuning leaves them out. A plugin channel's tuning holds them.
@@ -7853,7 +7853,7 @@ mod tests {
     }
 
     // spec: audio/voice-levels.md "The main pitch": sounding voices follow a change, here a hosted sampler's note
-    // stretched by Lemon Sampler, while the song plays on.
+    // stretched by Eros Sampler, while the song plays on.
     #[test]
     fn main_pitch_moved_while_playing_retunes_hosted_notes() {
         use os_model::{Clip, ClipSource};
@@ -8369,7 +8369,7 @@ mod tests {
         let _ = std::fs::remove_file(&wav);
     }
 
-    /// A hosted sampler that takes voice gains as `Instrument::voice_gain` asks (Lemon Sampler's way): every voice
+    /// A hosted sampler that takes voice gains as `Instrument::voice_gain` asks (Eros Sampler's way): every voice
     /// plays 0.5 on both sides (a DC sample) at its own gain, the first it is given at once and each later one reached
     /// over `VOICE_GAIN_FRAMES` frames; a voice's choke ends that voice alone, a key's choke all of them.
     #[derive(Default)]
@@ -8464,7 +8464,7 @@ mod tests {
     }
 
     // spec: audio/audio-clips.md "What a clip plays", "The end of the song"
-    /// An instrument that ends a clip's voice at its trimmed end (Lemon Sampler's way) gets that end with the voice, as
+    /// An instrument that ends a clip's voice at its trimmed end (Eros Sampler's way) gets that end with the voice, as
     /// a fraction of the sample, and no choke at the clip's end tick: the voice ends by itself. One still sounding at
     /// the song's end is choked on that tick. An instrument that does not is choked at the clip's end tick.
     #[test]

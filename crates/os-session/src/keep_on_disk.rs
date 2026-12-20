@@ -3,7 +3,7 @@
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! General ▸ Advanced ▸ Auto keep long audio on disk (`prefs::AUTO_KEEP_ON_DISK`): a file of 30 seconds or more loaded
-//! into a sampler channel turns on the channel's Keep on disk switch (sampler flags 0x100, Lemon Sampler's
+//! into a sampler channel turns on the channel's Keep on disk switch (sampler flags 0x100, Eros Sampler's
 //! "keep_disk"), by its length in time (frames / rate), whatever its rate and channels. A load never turns it off.
 //! It comes with the paths that read the file into the channel (`rack::read_tags`: Load sample..., a drop on the rack
 //! or on a plugin window, the browser's send), inside their "Load channel sample(s)" history step; project loading and

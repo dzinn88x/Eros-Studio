@@ -1459,7 +1459,7 @@ pub fn next_snap(p: EditorSnap) -> EditorSnap {
 pub fn stretch_clip(s: &mut State, i: usize, orig: &Clip, pos: u32, len: u32) -> bool {
     let ClipSource::Channel(ch) = orig.source else { return false };
     let Some(&(_, base)) = s.playlist.stretch_base.iter().find(|b| b.0 == ch) else { return false };
-    // Up to Lemon Sampler's longest TIME.
+    // Up to Eros Sampler's longest TIME.
     let beats = (base * f64::from(len) / f64::from(orig.length.max(1))).clamp(1.0 / 192.0, 4096.0);
     crate::edit::playlist::set_stretch_time(&mut s.session, ch, beats);
     // The length that time allows (clamped), the window unchanged.
@@ -3401,7 +3401,7 @@ pub fn drag_end(app: &mut App, d: PlDrag, grid: Rect) {
             }
         }
         PlDrag::ResizeL { .. } | PlDrag::ResizeR { .. } if !s.playlist.stretch_base.is_empty() => {
-            // Stretched channels: their Lemon Sampler takes the new stretch settings (§9b).
+            // Stretched channels: their Eros Sampler takes the new stretch settings (§9b).
             for (ch, _) in std::mem::take(&mut s.playlist.stretch_base) {
                 let Some(row) = s.session.project.channels.iter().position(|c| c.index == ch) else { continue };
                 s.session.plugins.set_sampler_stretch(row, &s.session.project.channels[row].sound);

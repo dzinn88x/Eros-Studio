@@ -10,7 +10,7 @@ use os_model::{Channel, ChannelMisc};
 #[allow(unused_imports)]
 use crate::misc::*;
 
-/// A Misc tab edit of rack row `row`: the channel model, its hosted Lemon Sampler (root / fine), then playback.
+/// A Misc tab edit of rack row `row`: the channel model, its hosted Eros Sampler (root / fine), then playback.
 /// No undo step, as in FL (measured 2026-10-28).
 pub fn set(app: &mut crate::app::App, row: usize, m: M, v: f32) {
     let s = &mut app.state;
@@ -24,7 +24,7 @@ pub fn set(app: &mut crate::app::App, row: usize, m: M, v: f32) {
     app.invalidate();
 }
 
-/// Rack row `row`'s Lemon Sampler takes the Misc values it plays again (after an undo put them back).
+/// Rack row `row`'s Eros Sampler takes the Misc values it plays again (after an undo put them back).
 pub fn follow(app: &mut crate::app::App, row: usize) {
     app.host(|s| follow_in(s, row));
 }

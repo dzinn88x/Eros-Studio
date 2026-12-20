@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Widgets of the EQ look (Lemon Parametric EQ): arc knobs, rounded buttons, fader slots and handles, band tokens.
+//! Widgets of the EQ look (Eros Parametric EQ): arc knobs, rounded buttons, fader slots and handles, band tokens.
 //! Lemon design only (the plugins have no Classic look); band colours are the caller's.
 // spec: plugins/lemon-parametric-eq-2.md (§2 tokens, §3 faders and knobs, §4 buttons); ui/lemon-design.md §11.1
 

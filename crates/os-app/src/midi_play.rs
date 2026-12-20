@@ -222,7 +222,7 @@ impl App {
     }
 
     /// Master sync (spec §7): the outputs with Send master sync while Enable MIDI output and master sync are on; and
-    /// while Enable MIDI output is on, the outputs with a port, for Lemon MIDI Out (spec: plugins/midi-out.md §6.4).
+    /// while Enable MIDI output is on, the outputs with a port, for Eros MIDI Out (spec: plugins/midi-out.md §6.4).
     fn midi_out_tick(&mut self) {
         let send = Switch::Output.on(&self.state.session.settings) && Switch::MasterSync.on(&self.state.session.settings);
         let sync = if send {

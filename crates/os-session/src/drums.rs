@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Lemon Drum Sampler in Eros Studio: compiled in like Citrus, it plays every FPC channel of a project (started from
+//! Eros Drum Sampler in Eros Studio: compiled in like Citrus, it plays every FPC channel of a project (started from
 //! the state the file holds, its layers' samples opened from the stored paths) and every one added from the picker;
 //! saving writes the state it plays back into the channel byte for byte, so the file keeps its own plugin with its
 //! pads and samples.
@@ -15,7 +15,7 @@ use os_model::{Channel, ChannelKind, Project};
 use crate::plugins::{Plugins, FX_KEY};
 
 /// The built-in plugin's name (picker, window title).
-pub const LEMON_DRUMS: &str = "Lemon Drum Sampler";
+pub const LEMON_DRUMS: &str = "Eros Drum Sampler";
 /// The plugin id project files store for it (event 201).
 pub const FILE_NAME: &str = "FPC";
 
@@ -30,7 +30,7 @@ pub fn is_fpc(ch: &Channel) -> bool {
 }
 
 impl Plugins {
-    /// The FPC state the Lemon Drum Sampler on rack row `row` plays, `None` when the row hosts something else.
+    /// The FPC state the Eros Drum Sampler on rack row `row` plays, `None` when the row hosts something else.
     pub fn drums_file_state(&self, row: usize) -> Option<Vec<u8>> {
         #[cfg(any())]
         {
@@ -49,7 +49,7 @@ impl Plugins {
     }
 }
 
-/// Before a save: every hosted Lemon Drum Sampler writes the state it plays into its channel as the file's FPC (a
+/// Before a save: every hosted Eros Drum Sampler writes the state it plays into its channel as the file's FPC (a
 /// channel keeps its own spelling of the id).
 pub fn store(proj: &mut Project, plugins: &Plugins) {
     for row in plugins.hosted.range(..FX_KEY).map(|(&k, _)| k).collect::<Vec<_>>() {
@@ -81,7 +81,7 @@ pub fn plugin_state(st: &crate::settings_file::SettingsStore, fl: &[u8]) -> Vec<
     }
 }
 
-/// Hosts Lemon Drum Sampler on every FPC channel without an instance, started from the channel's saved state (a new
+/// Hosts Eros Drum Sampler on every FPC channel without an instance, started from the channel's saved state (a new
 /// instance's when it has none). A row waiting for the picker's own instance is left to it; a row whose instance
 /// failed is not tried again.
 pub fn sync_drums(s: &mut crate::session::Session) {
@@ -176,7 +176,7 @@ mod tests {
         l.iter().chain(&r).fold(0.0f32, |m, v| m.max(v.abs()))
     }
 
-    /// The built-in Lemon Drum Sampler starts from a channel's state, opens its pad's sample, plays it on the pad's key
+    /// The built-in Eros Drum Sampler starts from a channel's state, opens its pad's sample, plays it on the pad's key
     /// (and nothing on another key) and gives the same bytes back.
     #[test]
     fn builtin_drums_take_and_give_the_file_state() {
@@ -185,7 +185,7 @@ mod tests {
         let mut pl = Plugins::default();
         pl.available = crate::plugins::builtin();
         pl.set_rate(48000);
-        let index = pl.index_of(LEMON_DRUMS).expect("built-in Lemon Drum Sampler");
+        let index = pl.index_of(LEMON_DRUMS).expect("built-in Eros Drum Sampler");
         assert!(crate::project_plugins::is_builtin(&pl.available[index].desc));
         assert_eq!(crate::plugin_db::category(&pl.available[index].desc), "Sampler");
         let fl = state_for(&path);

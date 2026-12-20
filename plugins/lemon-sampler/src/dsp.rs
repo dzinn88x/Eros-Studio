@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Lemon Sampler voices: pitch, loop, declicking, the channel's envelopes and LFOs, the channel filter, the gains, and
+//! Eros Sampler voices: pitch, loop, declicking, the channel's envelopes and LFOs, the channel filter, the gains, and
 //! the realtime stretch methods. The played sample itself is built in `fx`.
 //!
 //! Everything that changes during a note changes at tick starts, as in FL: the envelopes and LFOs step, the ratio, the
@@ -633,7 +633,7 @@ impl Engine {
         Self::with_room(rate, MAX_VOICES)
     }
 
-    /// An engine with room made for `voices` voices (it still plays up to `MAX_VOICES`): Lemon Drum Sampler keeps one
+    /// An engine with room made for `voices` voices (it still plays up to `MAX_VOICES`): Eros Drum Sampler keeps one
     /// per layer, most of them quiet.
     pub fn with_room(rate: f32, voices: usize) -> Self {
         let voices = voices.clamp(1, MAX_VOICES);

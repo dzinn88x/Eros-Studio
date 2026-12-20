@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Controller links: a controller plugin in a mixer slot (Fruity Peak Controller, Lemon Peak Controller) drives targets
+//! Controller links: a controller plugin in a mixer slot (Fruity Peak Controller, Eros Peak Controller) drives targets
 //! through the project's links (event 227). At every tick's start each link reads its output as the controller's last
 //! tick left it, puts it through the link's smoothing and formula, and hands it to the target as an automation value
 //! would be: so a value the controller works out in one tick acts from the next.

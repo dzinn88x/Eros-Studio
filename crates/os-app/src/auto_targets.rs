@@ -427,7 +427,7 @@ mod tests {
         a.state.hide(Win::Plugin);
         a.state.session.pending_open = None;
         hit(&mut a, THit::Locate);
-        // A sampler's window is its hosted Lemon Sampler, opened once hosted; any other channel's opens at once.
+        // A sampler's window is its hosted Eros Sampler, opened once hosted; any other channel's opens at once.
         let opened = if a.state.session.project.channels[0].kind.is_sampler() {
             a.state.session.pending_open == Some(0)
         } else {

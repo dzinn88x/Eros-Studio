@@ -3,7 +3,7 @@
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Project loading: an opened project's samples are decoded on worker threads, then its sampler channels get their
-//! Lemon Sampler instances a few per frame (their played samples are built on build threads), then its plugin
+//! Eros Sampler instances a few per frame (their played samples are built on build threads), then its plugin
 //! channels and mixer effects start a few per frame, while a progress panel shows and the window takes no input.
 //! Opening a sampler afterwards never waits for a file.
 //!
@@ -47,7 +47,7 @@ impl Loading {
     /// Starts decoding the sample files of `project`'s sampler channels on worker threads.
     pub fn start(st: &crate::settings_file::SettingsStore, project: &os_model::Project) -> Loading {
         let samplers: Vec<&os_model::Channel> = project.channels.iter().filter(|c| c.kind.is_sampler()).collect();
-        // The paths Lemon Sampler opens (`plugins::sampler_state`), each once.
+        // The paths Eros Sampler opens (`plugins::sampler_state`), each once.
         let files: BTreeSet<String> = samplers
             .iter()
             .map(|c| crate::plugins::resolve_sample(st, c.sample_path.as_deref().unwrap_or("")))
@@ -181,8 +181,8 @@ pub fn tick(ses: &mut crate::session::Session, scanning: bool) -> Option<bool> {
     Some(false)
 }
 
-/// Every sampler channel is played and edited by Lemon Sampler (owner, 2026-10-10; spec: plugins/lemon-sampler.md §7):
-/// a channel without an instance gets one, started from the channel's sample and envelopes. Without Lemon Sampler
+/// Every sampler channel is played and edited by Eros Sampler (owner, 2026-10-10; spec: plugins/lemon-sampler.md §7):
+/// a channel without an instance gets one, started from the channel's sample and envelopes. Without Eros Sampler
 /// (plugin not found) sampler channels keep the engine's own sample playback.
 /// With a `deadline` it stops after the instance that passes it; returns whether every sampler row is done.
 pub fn sync_samplers(ses: &mut crate::session::Session, deadline: Option<std::time::Instant>) -> bool {
@@ -207,7 +207,7 @@ pub fn sync_samplers(ses: &mut crate::session::Session, deadline: Option<std::ti
             Ok(_) => {
                 ses.hosted_rows.push(row);
                 added = true;
-                // A channel just added (ADD ▸ Lemon Sampler): its window is about to open (spec:
+                // A channel just added (ADD ▸ Eros Sampler): its window is about to open (spec:
                 // ui/settings-choices.md "Miscellaneous: naming, detached plugins and startup").
                 if ses.pending_open == Some(row) {
                     ses.plugins.added(&ses.settings, row);

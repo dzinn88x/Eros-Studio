@@ -60,7 +60,7 @@ pub fn add_plugin_channel(p: &mut Project, name: &str) -> usize {
     let row = add_channel(p);
     let ch = &mut p.channels[row];
     ch.kind = ChannelKind::Plugin;
-    // The built-in Lemon Trio is stored as the file's own 3x Osc, Citrus as its Sytrus, Smith as its Ogun.
+    // The built-in Eros Trio is stored as the file's own 3x Osc, Citrus as its Sytrus, Smith as its Ogun.
     ch.plugin = Some(crate::osc3::file_name(name).to_string());
     ch.name = Some(name.to_string());
     row
@@ -76,7 +76,7 @@ pub fn add_channel(p: &mut Project) -> usize {
     p.channels.len() - 1
 }
 
-/// A new project (owner's choice, 2026-10-10): one empty sampler channel, played and edited by Lemon Sampler, on
+/// A new project (owner's choice, 2026-10-10): one empty sampler channel, played and edited by Eros Sampler, on
 /// insert 1, and pattern 1.
 /// `now` is the project as `saved` but for what FL does not count as an unsaved change though the file keeps it
 /// (`ui/undo-steps.md`): the channels' locks, the song mode, the filter groups and filter shown, and the patterns' loops.

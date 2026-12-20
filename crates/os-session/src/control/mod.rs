@@ -112,7 +112,7 @@ pub struct Control {
     pub host: Vec<HostReq>,
     /// Parameter values commands set, for the app to pass on: (owner, parameter, value).
     pub params: Vec<(u32, u32, f64)>,
-    /// Rack rows whose Misc values an undo put back, for their Lemon Sampler to follow (`misc::follow`).
+    /// Rack rows whose Misc values an undo put back, for their Eros Sampler to follow (`misc::follow`).
     pub misc: Vec<usize>,
     /// Plugin states an undo or redo put back, for the app to load: (owner, the side put back, the `PluginSide::fill`
     /// of its other side, which takes the state it replaces).

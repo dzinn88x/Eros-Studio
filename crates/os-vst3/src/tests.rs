@@ -36,7 +36,7 @@ fn sampler() -> Option<(Arc<Module>, os_host::SharedPlugin)> {
     Some((m, p))
 }
 
-/// Lemon Sampler's state with a sample (nih-plug's VST 3 state is its JSON; persisted fields are JSON strings).
+/// Eros Sampler's state with a sample (nih-plug's VST 3 state is its JSON; persisted fields are JSON strings).
 fn sampler_state(wav: &Path, params: &str) -> Vec<u8> {
     let inner = format!("\"{}\"", wav.to_string_lossy().replace('\\', "\\\\"));
     let path = format!("\"{}\"", inner.replace('\\', "\\\\").replace('"', "\\\""));
@@ -1090,7 +1090,7 @@ mod window {
     #[test]
     #[ignore = "shows an offscreen window"]
     fn editor_shots() {
-        for (name, setup) in [("Eros Sampler", true), ("Lemon Parametric EQ", false)] {
+        for (name, setup) in [("Eros Sampler", true), ("Eros Parametric EQ", false)] {
             let Some(m) = module(name) else { continue };
             let shared = m.clone().create(&m.plugins()[0].id).unwrap();
             let mut p = shared.lock().unwrap();

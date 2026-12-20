@@ -1695,11 +1695,11 @@ fn raise_feeder_priority() {
     raise_priority();
 }
 
-/// The sample library for engines whose sampler channels Lemon Sampler instances play. They stretch for themselves
+/// The sample library for engines whose sampler channels Eros Sampler instances play. They stretch for themselves
 /// (spec: audio/time-stretch.md), and of a sample one of them plays the engine keeps only the length and rate Lemon
 /// Sampler reads from the file's headers, for the files it can play from disk (spec: plugins/lemon-sampler.md "Keep on
 /// disk (Eros Studio)"); other files are decoded, a copy shared with the instance playing it. The note rules learn from
-/// Lemon Sampler which files it loops, so a looping voice gets its note's end.
+/// Eros Sampler which files it loops, so a looping voice gets its note's end.
 pub fn host_library(factory: Option<PathBuf>) -> SampleLibrary {
     let mut library = SampleLibrary::new(factory);
     library.resample_stretches = true;
@@ -1723,7 +1723,7 @@ fn engine(
     if plugins && std::env::var_os("OS_DEBUG").is_some() {
         eprintln!("[transport] attach {} instrument(s), {} effect(s)", list.len(), fx.len());
     }
-    // The engine hands its instruments one tick per call: Lemon Sampler's voices step on those calls.
+    // The engine hands its instruments one tick per call: Eros Sampler's voices step on those calls.
     lemon_sampler::set_host_ticks(project.ppq);
     let mut e = Engine::with_instruments(project, library, rate, mode, &list);
     crate::effect_ports::attach_effects(&mut e, project, fx);
@@ -4775,7 +4775,7 @@ mod tests {
     }
 
     /// The CPU panel's voices while a pattern plays and after Stop (spec: audio/voices.md §4-§5): the engine's own
-    /// voices (a sampler channel without a hosted instrument) and a hosted Lemon Trio's are counted; Stop leaves none.
+    /// voices (a sampler channel without a hosted instrument) and a hosted Eros Trio's are counted; Stop leaves none.
     #[test]
     #[ignore]
     fn stop_ends_every_voice() {

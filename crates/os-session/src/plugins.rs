@@ -7,8 +7,8 @@
 //! `plugin_db` / `plugin_scan`), one instance per plugin channel or mixer slot, their windows, and the instrument /
 //! effect lists the transport plays.
 //!
-// spec: plugins/plugin-formats.md (hosting, Lemon Sampler state), ui/plugin-manager.md §4 (scan results, loading for
-// use), ui/plugin-window.md, plugins/host-link.md (Lemon plugins join the window strip)
+// spec: plugins/plugin-formats.md (hosting, Eros Sampler state), ui/plugin-manager.md §4 (scan results, loading for
+// use), ui/plugin-window.md, plugins/host-link.md (Eros plugins join the window strip)
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -270,11 +270,11 @@ pub struct Plugins {
     pub containers: BTreeMap<usize, crate::container::Live>,
     /// The next container member's key, counted from `MEMBER_KEY`.
     pub next_member: usize,
-    /// The Lemon MIDI Out instruments, by rack row (`App::sync_midi_outs`; spec: plugins/midi-out.md §6).
+    /// The Eros MIDI Out instruments, by rack row (`App::sync_midi_outs`; spec: plugins/midi-out.md §6).
     pub midi_outs: BTreeMap<usize, std::sync::Arc<std::sync::Mutex<crate::lemon_midi_out::MidiOutInstrument>>>,
-    /// Sampler channel rows whose Lemon Sampler instance could not be created (not retried).
+    /// Sampler channel rows whose Eros Sampler instance could not be created (not retried).
     pub sampler_failed: Vec<usize>,
-    /// Mixer slots (`plugins::fx_key`) whose Lemon Parametric EQ could not start (not retried).
+    /// Mixer slots (`plugins::fx_key`) whose Eros Parametric EQ could not start (not retried).
     pub fx_failed: Vec<usize>,
     /// Wrapped plugin channels (rows) and slots (`fx_key`) whose plugin was not found or did not start (not retried).
     pub wrap_failed: Vec<usize>,
@@ -371,8 +371,8 @@ impl Plugins {
 /// How many gone instances `Plugins::stash` keeps.
 const STASH_MAX: usize = 64;
 
-/// Lemon Sampler compiled into Eros Studio and hosted through its own CLAP entry, so sampler channels never depend on
-/// finding a `.clap` file (spec: plugins/lemon-sampler.md §7); Lemon Trio, Citrus, Smith, Lemon Slicer and Lemon Drum
+/// Eros Sampler compiled into Eros Studio and hosted through its own CLAP entry, so sampler channels never depend on
+/// finding a `.clap` file (spec: plugins/lemon-sampler.md §7); Eros Trio, Citrus, Smith, Eros Slicer and Lemon Drum
 /// Sampler likewise (spec: plugins/lemon-3x-osc.md §6, plugins/citrus.md, plugins/smith.md, plugins/lemon-slicer.md §6,
 /// plugins/lemon-drum-sampler.md §4).
 pub fn builtin() -> Vec<Available> {
@@ -381,12 +381,12 @@ pub fn builtin() -> Vec<Available> {
     linked(&LIB, &lemon_sampler::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, LEMON_SAMPLER)
 }
 
-/// Lemon Parametric EQ, Pulp Filter and Press, compiled in the same way (`FILE_MAPPED`): offered for every mixer slot,
+/// Eros Parametric EQ, Pulp Filter and Press, compiled in the same way (`FILE_MAPPED`): offered for every mixer slot,
 /// and they play the slots a project saved with the original EQ, Love Philter and Maximus (spec:
 /// plugins/lemon-parametric-eq-2.md §8, plugins/lemon-pulp-filter.md §6, plugins/lemon-press.md §6). Then Eros Studio's other effects (`LINKED_EFFECTS`), compiled in too, so
 /// they need no plugin file either.
 pub fn builtin_effects() -> Vec<Available> {
-    // This fork builds in Lemon Sampler only; there are no built-in effects.
+    // This fork builds in Eros Sampler only; there are no built-in effects.
     Vec::new()
 }
 
@@ -644,8 +644,8 @@ impl Plugins {
         self.start(&mut *p, &a.desc.name, state)?;
         // Trimmed audio clips start their note further into the sample (spec: plugins/lemon-sampler.md §7).
         p.use_start_param(SAMPLE_START);
-        // A note's own pan and mod X / Y reach the built-in Lemon instruments only (spec: audio/voice-levels.md); audio
-        // clips' fades and gain reach Lemon Sampler's voices one by one, so overlapping clips of one sample crossfade
+        // A note's own pan and mod X / Y reach the built-in Eros instruments only (spec: audio/voice-levels.md); audio
+        // clips' fades and gain reach Eros Sampler's voices one by one, so overlapping clips of one sample crossfade
         // (spec: audio/audio-clips.md "Fades and clip gain"); the instruments work the channel's volume and pan into
         // their voices' final levels (spec: audio/voice-levels.md "Final levels").
         // A third-party plugin gets the channel's levels as FL's plugin wrapper gives them (spec: audio/voice-levels.md
@@ -962,7 +962,7 @@ impl Plugins {
         Some(missing)
     }
 
-    /// The project-file state of the Lemon Parametric EQ in mixer slot `key` (its plugin state converted back),
+    /// The project-file state of the Eros Parametric EQ in mixer slot `key` (its plugin state converted back),
     /// `None` when the slot hosts something else.
     pub fn eq_file_state(&self, key: usize) -> Option<Vec<u8>> {
         let h = self.hosted.get(&key)?;
@@ -1014,7 +1014,7 @@ impl Plugins {
         press::fl_from_plugin_state(&p.save_state()?).filter(|b| !b.is_empty())
     }
 
-    /// The FL state (the project file's form) of the Lemon effect hosted under `key`, when it is the one that plays
+    /// The FL state (the project file's form) of the Eros effect hosted under `key`, when it is the one that plays
     /// slots stored as `file` (`FL_RECREATIONS`); `None` for any other plugin.
     pub fn recreation_file_state(&self, key: usize, file: &str) -> Option<Vec<u8>> {
         let lemon = recreation_of(file)?;
@@ -1026,18 +1026,18 @@ impl Plugins {
         fl_from_recreation_state(lemon, &p.save_state()?)
     }
 
-    /// Row `row`'s Lemon Sampler takes the stretch settings `sound` holds (§9b), keeping its other settings.
+    /// Row `row`'s Eros Sampler takes the stretch settings `sound` holds (§9b), keeping its other settings.
     pub fn set_sampler_stretch(&mut self, row: usize, sound: &os_model::ChannelSound) -> bool {
         self.set_sampler(row, None, &stretch_params(sound))
     }
 
-    /// Loads sample `path` into row `row`'s Lemon Sampler: its current state with a new `sample-path`, so every other
+    /// Loads sample `path` into row `row`'s Eros Sampler: its current state with a new `sample-path`, so every other
     /// setting stays. False when the row hosts nothing or the plugin refused the state.
     pub fn load_sample(&mut self, row: usize, path: &str) -> bool {
         self.set_sampler(row, Some(path), &[])
     }
 
-    /// Row `row`'s Lemon Sampler takes parameters `set` and, with `path`, that sample, in one change of its state:
+    /// Row `row`'s Eros Sampler takes parameters `set` and, with `path`, that sample, in one change of its state:
     /// every other setting stays. False when the row hosts nothing or the plugin refused the state.
     pub fn set_sampler(&mut self, row: usize, path: Option<&str>, set: &[(&str, serde_json::Value)]) -> bool {
         let Some(h) = self.hosted.get(&row) else { return false };
@@ -1067,7 +1067,7 @@ impl Plugins {
         self.midi_outs.clear();
     }
 
-    /// The sample file a Lemon Sampler instance holds (its persisted `sample-path`), `Some("")` when it has none.
+    /// The sample file a Eros Sampler instance holds (its persisted `sample-path`), `Some("")` when it has none.
     pub fn sampler_path(&self, row: usize) -> Option<String> {
         let h = self.hosted.get(&row)?;
         let blob = h.lock_for_state()?.save_state()?;
@@ -1076,9 +1076,9 @@ impl Plugins {
 
     /// The instances for the transport.
     /// Switches every hosted instance to offline rendering (an export) or back to live playback: plugins that know
-    /// the difference use their best quality offline (Lemon Sampler: the resampler's exact weights).
+    /// the difference use their best quality offline (Eros Sampler: the resampler's exact weights).
     pub fn set_offline(&mut self, offline: bool) {
-        // Lemon MIDI Out sends nothing while a render or export runs.
+        // Eros MIDI Out sends nothing while a render or export runs.
         crate::lemon_midi_out::set_offline(offline);
         for h in self.hosted.values() {
             if let Ok(mut p) = h.plugin.lock() {
@@ -1213,25 +1213,25 @@ pub fn canonical_name(name: &str) -> &str {
     OLD_NAMES.iter().find(|(old, _)| *old == name).map_or(name, |(_, now)| now)
 }
 /// Name of Eros Studio's parametric EQ plugin.
-pub const LEMON_EQ: &str = "Lemon Parametric EQ";
+pub const LEMON_EQ: &str = "Eros Parametric EQ";
 /// Eros Studio's effects compiled in besides the EQ (`builtin_effects`, in this order). They have no file plugin of
 /// their own to be stored as, so a project stores them wrapped, as it stored their plugin files
 /// (`project_plugins::is_wrapped`).
 pub const LINKED_EFFECTS: [&str; 18] = [
-    "Lemon Limiter",
-    "Lemon Reverb",
-    "Lemon Delay",
-    "Lemon Soft Clipper",
-    "Lemon Fast Distortion",
-    "Lemon Balance",
-    "Lemon Stereo Enhancer",
-    "Lemon Transient Processor",
-    "Lemon Chorus",
-    "Lemon Stereo Shaper",
-    "Lemon Filter",
+    "Eros Limiter",
+    "Eros Reverb",
+    "Eros Delay",
+    "Eros Soft Clipper",
+    "Eros Fast Distortion",
+    "Eros Balance",
+    "Eros Stereo Enhancer",
+    "Eros Transient Processor",
+    "Eros Chorus",
+    "Eros Stereo Shaper",
+    "Eros Filter",
     TESLA,
-    "Lemon Flanger",
-    "Lemon Phaser",
+    "Eros Flanger",
+    "Eros Phaser",
     LEMON_PEAK_CONTROLLER,
     LEMON_FORMULA_CONTROLLER,
     LEMON_VOCODER,
@@ -1240,21 +1240,21 @@ pub const LINKED_EFFECTS: [&str; 18] = [
 /// Eros Studio's effects compiled in that a project stores under the FL plugin they recreate, with that plugin's
 /// state (`new_slot`, `store_builtin_states`), so they are never saved wrapped.
 pub const FILE_MAPPED: [&str; 3] = [LEMON_EQ, PULP_FILTER, PRESS];
-/// Name of Lemon Peak Controller, Eros Studio's peak follower and LFO controller: its outputs drive the project's links
+/// Name of Eros Peak Controller, Eros Studio's peak follower and LFO controller: its outputs drive the project's links
 /// (spec: plugins/lemon-peak-controller.md).
-pub const LEMON_PEAK_CONTROLLER: &str = "Lemon Peak Controller";
-/// Name of Lemon Formula Controller, Eros Studio's formula controller: its output drives the project's links (spec:
+pub const LEMON_PEAK_CONTROLLER: &str = "Eros Peak Controller";
+/// Name of Eros Formula Controller, Eros Studio's formula controller: its output drives the project's links (spec:
 /// plugins/lemon-formula-controller.md).
-pub const LEMON_FORMULA_CONTROLLER: &str = "Lemon Formula Controller";
-/// Name of Lemon Vocoder, Eros Studio's vocoder (spec: plugins/lemon-vocoder.md).
-pub const LEMON_VOCODER: &str = "Lemon Vocoder";
+pub const LEMON_FORMULA_CONTROLLER: &str = "Eros Formula Controller";
+/// Name of Eros Vocoder, Eros Studio's vocoder (spec: plugins/lemon-vocoder.md).
+pub const LEMON_VOCODER: &str = "Eros Vocoder";
 /// The plugin name a project file stores for Vocodex (file-format identifier, kept for interop): slots with it are
-/// played and edited by Lemon Vocoder (spec: plugins/lemon-vocoder.md §6).
+/// played and edited by Eros Vocoder (spec: plugins/lemon-vocoder.md §6).
 pub use crate::effect_ports::VOCODEX_FILE_NAME;
-/// Name of Lemon Drop, Eros Studio's audio visualizer (spec: plugins/lemon-drop.md).
-pub const LEMON_DROP: &str = "Lemon Drop";
+/// Name of Eros Drop, Eros Studio's audio visualizer (spec: plugins/lemon-drop.md).
+pub const LEMON_DROP: &str = "Eros Drop";
 /// The plugin name a project file stores for Wave Candy (file-format identifier, kept for interop): slots with it are
-/// shown by Lemon Drop (spec: plugins/lemon-drop.md "Projects").
+/// shown by Eros Drop (spec: plugins/lemon-drop.md "Projects").
 pub const WAVE_CANDY_FILE_NAME: &str = "Wave Candy";
 /// Name of Tesla, Eros Studio's audio editor and recorder (spec: plugins/tesla/README.md).
 pub const TESLA: &str = "Tesla";
@@ -1272,18 +1272,41 @@ pub const MAXIMUS_FILE_NAME: &str = "Maximus";
 /// played by Tesla (spec: plugins/tesla/README.md "Opening Edison slots").
 pub const EDISON_FILE_NAME: &str = "Edison";
 /// The plugin name a project file stores for the parametric EQ (file-format identifier, kept for interop): slots
-/// with it are played by Lemon Parametric EQ (spec: plugins/lemon-parametric-eq-2.md §8).
+/// with it are played by Eros Parametric EQ (spec: plugins/lemon-parametric-eq-2.md §8).
 pub const EQ_FILE_NAME: &str = "Fruity Parametric EQ 2";
 /// The built-in plugins' earlier names, newest first, with their names now: "Lemon Parametric EQ 2" and "Lemon 3x Osc"
-/// (2026-10-13 to 2026-10-14), "Lemon Sampler" (until the rename to Eros), and the "Open" names before the line was renamed "Lemon". Plugin files and preset
+/// (2026-10-13 to 2026-10-14), "Lemon Sampler" and the other "Lemon ..." names (until the rename to Eros), and the "Open" names before the line was renamed "Lemon". Plugin files and preset
 /// folders made earlier still carry them (spec: plugins/plugin-formats.md, identity).
-pub const OLD_NAMES: [(&str, &str); 6] = [
+pub const OLD_NAMES: [(&str, &str); 29] = [
     ("Lemon Sampler", LEMON_SAMPLER),
     ("Lemon Parametric EQ 2", LEMON_EQ),
     ("Lemon 3x Osc", crate::osc3::LEMON_TRIO),
     ("Open Sampler", LEMON_SAMPLER),
     ("Open Parametric EQ 2", LEMON_EQ),
     ("Open 3x Osc", crate::osc3::LEMON_TRIO),
+    ("Lemon Slicer", crate::slicer::LEMON_SLICER),
+    ("Lemon SoundFont Player", crate::soundfont::LEMON_SOUNDFONT),
+    ("Lemon Drum Sampler", crate::drums::LEMON_DRUMS),
+    ("Lemon Trio", crate::osc3::LEMON_TRIO),
+    ("Lemon Parametric EQ", LEMON_EQ),
+    ("Lemon Peak Controller", LEMON_PEAK_CONTROLLER),
+    ("Lemon Formula Controller", LEMON_FORMULA_CONTROLLER),
+    ("Lemon Vocoder", LEMON_VOCODER),
+    ("Lemon Drop", LEMON_DROP),
+    ("Lemon Container", crate::container::CONTAINER),
+    ("Lemon Limiter", "Eros Limiter"),
+    ("Lemon Reverb", "Eros Reverb"),
+    ("Lemon Delay", "Eros Delay"),
+    ("Lemon Soft Clipper", "Eros Soft Clipper"),
+    ("Lemon Fast Distortion", "Eros Fast Distortion"),
+    ("Lemon Balance", "Eros Balance"),
+    ("Lemon Stereo Enhancer", "Eros Stereo Enhancer"),
+    ("Lemon Transient Processor", "Eros Transient Processor"),
+    ("Lemon Chorus", "Eros Chorus"),
+    ("Lemon Stereo Shaper", "Eros Stereo Shaper"),
+    ("Lemon Filter", "Eros Filter"),
+    ("Lemon Flanger", "Eros Flanger"),
+    ("Lemon Phaser", "Eros Phaser"),
 ];
 
 /// Maps legacy `org.openstudio.*` CLAP ids and `OpenStudio*` VST3 class ids (bare or prefixed with `clap:` / `vst3:`)
@@ -1329,32 +1352,32 @@ pub fn same_uid(a: &str, b: &str) -> bool {
     a.eq_ignore_ascii_case(b) || canonical_uid(a).eq_ignore_ascii_case(&canonical_uid(b))
 }
 
-/// The Lemon effects compiled in (`LINKED_EFFECTS`) that recreate an FL mixer effect, by the plugin name a project file
+/// The Eros effects compiled in (`LINKED_EFFECTS`) that recreate an FL mixer effect, by the plugin name a project file
 /// stores for it (file-format identifiers, kept for interop): an opened project's slot holding one is played and edited
-/// by the Lemon effect, started from the slot's saved state, and saved back as the FL effect with that effect's state
+/// by the Eros effect, started from the slot's saved state, and saved back as the FL effect with that effect's state
 /// (`App::sync_effects`, `App::store_builtin_states`; spec: plugins/lemon-small-effects.md "Opened projects' slots").
-/// Not Lemon Stereo Shaper: the difference output is the mixer slot's alone (spec: plugins/lemon-stereo-shaper.md §5),
+/// Not Eros Stereo Shaper: the difference output is the mixer slot's alone (spec: plugins/lemon-stereo-shaper.md §5),
 /// so the engine's own Stereo Shaper keeps playing those slots.
 pub const FL_RECREATIONS: [(&str, &str); 16] = [
-    ("Fruity Limiter", "Lemon Limiter"),
-    ("Fruity Reeverb 2", "Lemon Reverb"),
-    ("Fruity Delay 3", "Lemon Delay"),
-    ("Fruity Soft Clipper", "Lemon Soft Clipper"),
-    ("Fruity Fast Dist", "Lemon Fast Distortion"),
-    ("Fruity Balance", "Lemon Balance"),
-    ("Fruity Stereo Enhancer", "Lemon Stereo Enhancer"),
-    ("Transient Processor", "Lemon Transient Processor"),
-    ("Fruity Chorus", "Lemon Chorus"),
-    ("Fruity Filter", "Lemon Filter"),
-    ("Fruity Flanger", "Lemon Flanger"),
-    ("Fruity Phaser", "Lemon Phaser"),
+    ("Fruity Limiter", "Eros Limiter"),
+    ("Fruity Reeverb 2", "Eros Reverb"),
+    ("Fruity Delay 3", "Eros Delay"),
+    ("Fruity Soft Clipper", "Eros Soft Clipper"),
+    ("Fruity Fast Dist", "Eros Fast Distortion"),
+    ("Fruity Balance", "Eros Balance"),
+    ("Fruity Stereo Enhancer", "Eros Stereo Enhancer"),
+    ("Transient Processor", "Eros Transient Processor"),
+    ("Fruity Chorus", "Eros Chorus"),
+    ("Fruity Filter", "Eros Filter"),
+    ("Fruity Flanger", "Eros Flanger"),
+    ("Fruity Phaser", "Eros Phaser"),
     ("Fruity Peak Controller", LEMON_PEAK_CONTROLLER),
     ("Fruity Formula Controller", LEMON_FORMULA_CONTROLLER),
     (VOCODEX_FILE_NAME, LEMON_VOCODER),
     (WAVE_CANDY_FILE_NAME, LEMON_DROP),
 ];
 
-/// Lemon Parametric EQ's plugin state for an EQ slot state; `None` when the EQ is not in this build.
+/// Eros Parametric EQ's plugin state for an EQ slot state; `None` when the EQ is not in this build.
 pub fn eq_state_from_fl(fl: &[u8]) -> Option<Vec<u8>> {
     #[cfg(any())]
     return Some(lemon_parametric_eq_2::params::plugin_state_from_fl(fl));
@@ -1389,18 +1412,18 @@ pub fn press_state_from_fl(fl: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
-/// The Lemon effect of `FL_RECREATIONS` that plays slots stored as `file` (any case: files may spell the id
+/// The Eros effect of `FL_RECREATIONS` that plays slots stored as `file` (any case: files may spell the id
 /// differently).
 pub fn recreation_of(file: &str) -> Option<&'static str> {
     FL_RECREATIONS.iter().find(|(f, _)| f.eq_ignore_ascii_case(file)).map(|&(_, lemon)| lemon)
 }
 
-/// Lemon effect `lemon`'s plugin state for an FL slot state of the effect it recreates (`FL_RECREATIONS`).
+/// Eros effect `lemon`'s plugin state for an FL slot state of the effect it recreates (`FL_RECREATIONS`).
 pub fn recreation_state_from_fl(_lemon: &str, _fl: &[u8]) -> Option<Vec<u8>> {
     None
 }
 
-/// The FL slot state (the project file's form) of Lemon effect `lemon`'s plugin state `blob`; `None` for another
+/// The FL slot state (the project file's form) of Eros effect `lemon`'s plugin state `blob`; `None` for another
 /// plugin or a blob that is not its state.
 pub fn fl_from_recreation_state(_lemon: &str, _blob: &[u8]) -> Option<Vec<u8>> {
     None
@@ -1417,7 +1440,7 @@ pub fn slot_label(name: &str) -> &str {
     }
 }
 
-/// A new slot for effect `name`: what the project stores (Lemon Parametric EQ as the file's EQ with its default
+/// A new slot for effect `name`: what the project stores (Eros Parametric EQ as the file's EQ with its default
 /// state, Pulp Filter as the file's Love Philter and Press as the file's Maximus with their starting states, so the file
 /// opens elsewhere; other effects by name).
 pub fn new_slot(name: &str) -> os_model::SlotPlugin {
@@ -1448,12 +1471,12 @@ pub fn new_slot(name: &str) -> os_model::SlotPlugin {
 /// File (in the user folder) remembering which native plugins passed the child-process check.
 #[cfg(feature = "fl-native")]
 const NATIVE_CHECKS: &str = "native-checks.txt";
-/// The sampler parameter a note's sample start modulates per note (Lemon Sampler's START OFFSET).
+/// The sampler parameter a note's sample start modulates per note (Eros Sampler's START OFFSET).
 const SAMPLE_START: &str = "Sample start offset";
-/// Lemon Sampler's hidden parameter an audio clip voice's end modulates per note.
+/// Eros Sampler's hidden parameter an audio clip voice's end modulates per note.
 const CLIP_END: &str = "Clip end";
 
-/// Lemon Sampler's starting state for a sampler channel of the project: its sample, its five envelope records, its
+/// Eros Sampler's starting state for a sampler channel of the project: its sample, its five envelope records, its
 /// stretch settings, the sample's start, length, loop points, loop options and precomputed effects, the channel
 /// filter, declick mode and sampler flags, and the root note page (nih-plug JSON state with the u64 length prefix of
 /// its CLAP state; spec: plugins/lemon-sampler.md §6, §7).
@@ -1488,7 +1511,7 @@ pub fn sampler_state(st: &crate::settings_file::SettingsStore, ch: &os_model::Ch
             params.push(format!("\"{pre}_{id}\":{{\"bool\":{}}}", e.flags & bit != 0));
         }
     }
-    // Stretch settings (spec: audio/time-stretch.md "Fields"; Lemon Sampler stretches for the channel).
+    // Stretch settings (spec: audio/time-stretch.md "Fields"; Eros Sampler stretches for the channel).
     if ch.sound.stretch != [0; 4] {
         for (id, v) in stretch_params(&ch.sound) {
             params.push(format!("\"{id}\":{v}"));
@@ -1503,7 +1526,7 @@ pub fn sampler_state(st: &crate::settings_file::SettingsStore, ch: &os_model::Ch
     for (id, v) in channel_params(ch, || sample_frames(st, path)) {
         params.push(format!("\"{id}\":{v}"));
     }
-    // The persisted fields are JSON strings holding JSON. The file's own precomputed values travel whole: Lemon Sampler
+    // The persisted fields are JSON strings holding JSON. The file's own precomputed values travel whole: Eros Sampler
     // plays them while its knobs stand where they put them (values beyond a knob's range, start and length doubles).
     let inner = json_string(path);
     let settings = json_string(&lemon_sampler::params::fx_text(&ch.sound.fx));
@@ -1518,7 +1541,7 @@ pub fn sampler_state(st: &crate::settings_file::SettingsStore, ch: &os_model::Ch
     blob
 }
 
-/// Writes Lemon Sampler's settings from its saved `state` into its channel, the inverse of [`sampler_state`]: the five
+/// Writes Eros Sampler's settings from its saved `state` into its channel, the inverse of [`sampler_state`]: the five
 /// envelope records with their LFOs, the channel filter, the declick mode, the sampler flags, the sample's start,
 /// length, loop points, start offset, loop options and precomputed effects, and the root note page (spec:
 /// plugins/lemon-sampler.md §7). A value whose knob still stands where the channel's value puts it keeps the channel's
@@ -1663,7 +1686,7 @@ pub fn store_sampler(st: &crate::settings_file::SettingsStore, ch: &mut os_model
     }
 }
 
-/// The five envelope records' parameter prefixes in Lemon Sampler, in the model's order.
+/// The five envelope records' parameter prefixes in Eros Sampler, in the model's order.
 const ENV_PREFIXES: [&str; 5] = ["envpan", "envvol", "envmodx", "envmody", "envpitch"];
 /// Envelope record flags and their switches: 1 = envelope times follow the tempo, 2 = LFO times follow the tempo,
 /// 0x20 = global LFO (spec: audio/envelopes-and-lfos.md).
@@ -1683,7 +1706,7 @@ fn amount_scale(k: usize) -> i32 {
     if k == os_model::Envelope::PITCH { 2400 } else { 128 }
 }
 
-/// The stored key zone end for Lemon Sampler's key: its highest key is FL's "no zone" 256.
+/// The stored key zone end for Eros Sampler's key: its highest key is FL's "no zone" 256.
 fn zone_units(key: i32) -> i32 {
     if key >= lemon_sampler::params::KEY_MAX { 256 } else { key.max(0) }
 }
@@ -1698,7 +1721,7 @@ fn sample_frames(st: &crate::settings_file::SettingsStore, path: &str) -> Option
     Some(s.frames() as u64).filter(|&n| n > 0)
 }
 
-/// Lemon Sampler's loop start / end knobs for stored loop points (frames) of a sample of `n` frames: fractions of its
+/// Eros Sampler's loop start / end knobs for stored loop points (frames) of a sample of `n` frames: fractions of its
 /// last frame's index, where FL's END knob stops; -1, `i64::MAX` and points past it are the sample's ends.
 fn loop_knobs(points: Option<[i64; 2]>, n: u64) -> (f32, f32) {
     let last = n.saturating_sub(1);
@@ -1712,7 +1735,7 @@ fn loop_frame(k: f32, n: u64) -> i64 {
     (f64::from(k.clamp(0.0, 1.0)) * n.saturating_sub(1) as f64).round() as i64
 }
 
-/// Lemon Sampler's parameters for what a channel stores outside its sound settings: the root note page (root note,
+/// Eros Sampler's parameters for what a channel stores outside its sound settings: the root note page (root note,
 /// fine tune, main pitch, add to key, key zone), the start offset, the sampler flags' switches and the loop points
 /// (`frames` gives the sample's length; it is read only for loop points).
 fn channel_params(
@@ -1749,7 +1772,7 @@ fn channel_params(
     out
 }
 
-/// Lemon Sampler's parameters for what loading a sample may read into its channel (`rack::read_tags`): the root note,
+/// Eros Sampler's parameters for what loading a sample may read into its channel (`rack::read_tags`): the root note,
 /// the stretch settings and Keep on disk (`keep_on_disk::keep_long`).
 pub fn tag_params(ch: &os_model::Channel) -> Vec<(&'static str, serde_json::Value)> {
     let root = i32::from(ch.misc.root).clamp(0, lemon_sampler::params::KEY_MAX);
@@ -1760,7 +1783,7 @@ pub fn tag_params(ch: &os_model::Channel) -> Vec<(&'static str, serde_json::Valu
     set
 }
 
-/// Writes an edit of one of Lemon Sampler's root note page parameters (`name`, at normalized value `norm`) into the
+/// Writes an edit of one of Eros Sampler's root note page parameters (`name`, at normalized value `norm`) into the
 /// channel's settings, so playback follows it (the engine applies the main pitch). False for other parameters.
 pub fn misc_param(name: &str, norm: f64, misc: &mut os_model::ChannelMisc) -> bool {
     use lemon_sampler::params::KEY_MAX;
@@ -1802,13 +1825,13 @@ fn json_string(s: &str) -> String {
     o
 }
 
-/// `blob` (a Lemon Sampler state) with its `sample-path` field replaced by `path`.
-/// Lemon Sampler's MUL knob position of a stretch multiplier (25 %..400 %, doubling every quarter).
+/// `blob` (a Eros Sampler state) with its `sample-path` field replaced by `path`.
+/// Eros Sampler's MUL knob position of a stretch multiplier (25 %..400 %, doubling every quarter).
 fn stretch_mul_norm(m: f64) -> f32 {
     ((m.log2() + 2.0) / 4.0).clamp(0.0, 1.0) as f32
 }
 
-/// Lemon Sampler's time-stretch parameters for a channel's stretch settings: method, MUL, PITCH and TIME (spec:
+/// Eros Sampler's time-stretch parameters for a channel's stretch settings: method, MUL, PITCH and TIME (spec:
 /// audio/time-stretch.md "Fields", plugins/lemon-sampler.md §5.6).
 fn stretch_params(sound: &os_model::ChannelSound) -> [(&'static str, serde_json::Value); 4] {
     use lemon_sampler::params as sp;
@@ -1821,7 +1844,7 @@ fn stretch_params(sound: &os_model::ChannelSound) -> [(&'static str, serde_json:
     ]
 }
 
-/// Lemon Sampler's parameters for a channel's sample settings: start and length, the precomputed effects and the loop
+/// Eros Sampler's parameters for a channel's sample settings: start and length, the precomputed effects and the loop
 /// options (spec: audio/precomputed-effects.md "Settings"), the channel filter (audio/channel-filter.md: knob
 /// positions = stored / 256) and the declick mode (audio/declick.md). "Use loop points" only when the file has the
 /// sampler flags (value 8), or off on an audio clip channel (`clip`) without them: FL's clips never loop.
@@ -1863,7 +1886,7 @@ fn sample_params(sound: &os_model::ChannelSound, clip: bool) -> Vec<(&'static st
         ("f_cut", f(sound.cutoff.clamp(0, 256) as f32 / 256.0)),
         ("f_res", f(sound.resonance.clamp(0, 256) as f32 / 256.0)),
         ("f_type", json!({ "i32": sound.filter_type.clamp(0, 7) })),
-        // Lemon Sampler's list holds modes 0 to 5: mode 6 (valid only as stored data) plays as mode 0 (Eros Studio).
+        // Eros Sampler's list holds modes 0 to 5: mode 6 (valid only as stored data) plays as mode 0 (Eros Studio).
         ("declick", json!({ "i32": if sound.declick <= 5 { i32::from(sound.declick) } else { 0 } })),
     ];
     match sound.sampler_flags {
@@ -1874,7 +1897,7 @@ fn sample_params(sound: &os_model::ChannelSound, clip: bool) -> Vec<(&'static st
     out
 }
 
-/// Writes an edit of one of Lemon Sampler's time-stretch parameters (`name`, at normalized value `norm`) into a
+/// Writes an edit of one of Eros Sampler's time-stretch parameters (`name`, at normalized value `norm`) into a
 /// channel's stretch settings (event 215 ints 24..27, the inverse of `stretch_params`). False for other parameters.
 pub fn stretch_param(name: &str, norm: f64, stretch: &mut [u32; 4]) -> bool {
     use lemon_sampler::params as sp;
@@ -1896,7 +1919,7 @@ pub fn stretch_param(name: &str, norm: f64, stretch: &mut [u32; 4]) -> bool {
     true
 }
 
-/// `blob` (a Lemon Sampler state) with parameters set to the given JSON values.
+/// `blob` (a Eros Sampler state) with parameters set to the given JSON values.
 pub fn with_params(blob: &[u8], set: &[(&str, serde_json::Value)]) -> Option<Vec<u8>> {
     let (prefixed, json) = state_json(blob);
     let mut v: serde_json::Value = serde_json::from_slice(json).ok()?;
@@ -1921,7 +1944,7 @@ pub fn with_sample_path(blob: &[u8], path: &str) -> Option<Vec<u8>> {
     Some(b)
 }
 
-/// The `sample-path` field of a Lemon Sampler (or Lemon Trio) state blob.
+/// The `sample-path` field of a Eros Sampler (or Eros Trio) state blob.
 pub use os_hostlink::state::json as state_json;
 
 pub fn sample_path_of(blob: &[u8]) -> Option<String> {
@@ -1930,8 +1953,8 @@ pub fn sample_path_of(blob: &[u8]) -> Option<String> {
     serde_json::from_str::<String>(field).ok()
 }
 
-// Opens the bundled Lemon Sampler in a real plugin window, clicks through the strip and captures the window
-// (`OS_SHOT_DIR=<dir> OS_CLAP=<Lemon Sampler.clap> cargo test -p os-session plugin_window_shots -- --ignored`).
+// Opens the bundled Eros Sampler in a real plugin window, clicks through the strip and captures the window
+// (`OS_SHOT_DIR=<dir> OS_CLAP=<Eros Sampler.clap> cargo test -p os-session plugin_window_shots -- --ignored`).
 
 #[cfg(test)]
 mod slot_tests {

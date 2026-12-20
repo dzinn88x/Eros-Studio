@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! A project's Fruity Peak Controller slots, played by Lemon Peak Controller's processing: a peak follower and an LFO
+//! A project's Fruity Peak Controller slots, played by Eros Peak Controller's processing: a peak follower and an LFO
 //! that work once per tick and put out three controller values (Peak + LFO, Peak, LFO) for the links that read them
 //! (`engine/controllers.rs`). The sound passes through, or is muted.
 //!

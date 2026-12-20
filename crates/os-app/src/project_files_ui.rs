@@ -160,7 +160,7 @@ impl App {
         crate::data_folder_ui::reread(&self.state);
     }
 
-    /// The files the project refers to: its channels' samples (Lemon Sampler's own when hosted).
+    /// The files the project refers to: its channels' samples (Eros Sampler's own when hosted).
     fn used_files(&self) -> Vec<PathBuf> {
         let mut used = Vec::new();
         for (row, ch) in self.state.session.project.channels.iter().enumerate() {

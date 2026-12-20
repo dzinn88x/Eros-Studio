@@ -24,9 +24,9 @@ os-hostlink.workspace = true
 x11rb = "0.13"
 os-model.workspace = true
 # The built-in EQ, linked (no exported entry points), for the parameter tests.
-# The built-in Lemon Sampler, linked, for the portamento test.
+# The built-in Eros Sampler, linked, for the portamento test.
 lemon-sampler = { path = "../../plugins/lemon-sampler", features = ["linked"] }
-# The built-in Lemon Trio and Citrus, linked, for the note mods test.
-# The built-in Lemon Limiter, linked: a plugin with a sidechain input port.
-# The built-in Lemon Peak Controller, linked: controller outputs as MIDI.
-# The built-in Lemon Formula Controller, linked: a controller output worked out from the song position.
+# The built-in Eros Trio and Citrus, linked, for the note mods test.
+# The built-in Eros Limiter, linked: a plugin with a sidechain input port.
+# The built-in Eros Peak Controller, linked: controller outputs as MIDI.
+# The built-in Eros Formula Controller, linked: a controller output worked out from the song position.

@@ -1126,9 +1126,9 @@ pub enum RowCmd {
     Activate,
     /// The row's pattern made current, then this PATTERNS command.
     Pattern(crate::patterns::Cmd),
-    /// The channel's window (its plugin's, Lemon Sampler's, or the channel settings).
+    /// The channel's window (its plugin's, Eros Sampler's, or the channel settings).
     ChannelWindow,
-    /// A sample played (§7), loaded into the selected channel, or into a new Lemon Sampler channel.
+    /// A sample played (§7), loaded into the selected channel, or into a new Eros Sampler channel.
     Preview,
     Send,
     NewChannel,
@@ -1515,7 +1515,7 @@ mod tests {
         assert_eq!(app.state.browser_favs, [Fav { path: kick.clone(), label: "Kick 01".into() }]);
         assert_eq!(fav(&right(&mut app, &mut c, |r| r.label == "Kick 01")), Some(Mark::Check(true)));
         assert_eq!(fav(&right(&mut app, &mut c, |r| r.key == view::disk_key(&dir))), None, "a folder is no favorite");
-        // Lemon Sampler in the Plugin database: its star.
+        // Eros Sampler in the Plugin database: its star.
         app.state.browser_tab = view::PLUGIN_TAB;
         app.state.browser_open.extend(["2:Plugin library/Generators".into(), "2:Plugin library/Generators/Sampler".into()]);
         assert_eq!(fav(&right(&mut app, &mut c, |r| r.item == Item::Generator(0))), Some(Mark::Check(false)));

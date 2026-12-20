@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Lemon Sampler: Eros Studio's sampler instrument as a VST3 / CLAP plugin (nice-plug).
+//! Eros Sampler: Eros Studio's sampler instrument as a VST3 / CLAP plugin (nice-plug).
 //!
 // spec: plugins/lemon-sampler.md, plugins/plugin-formats.md
 
@@ -920,7 +920,7 @@ impl Vst3Plugin for LemonSampler {
 }
 
 // Built as a plugin module: the C entry points hosts look for. Linked into Eros Studio (`linked` feature): only the
-// symbol-free table, so several Lemon plugins fit in one program (spec: plugins/plugin-formats.md).
+// symbol-free table, so several Eros plugins fit in one program (spec: plugins/plugin-formats.md).
 #[cfg(not(feature = "linked"))]
 nice_export_clap!(LemonSampler);
 #[cfg(not(feature = "linked"))]

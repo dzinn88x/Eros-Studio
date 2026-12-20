@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Audio clips' own pitch, pan and reverse (Clip Properties, spec: ui/playlist-clip-properties.md). The Lemon Sampler
+//! Audio clips' own pitch, pan and reverse (Clip Properties, spec: ui/playlist-clip-properties.md). The Eros Sampler
 //! of a channel with a reversed clip keeps a reversed copy of its sample, so the clip's voice can play backwards
 //! (Eros Studio's design; spec: ui/audio-clip-pitch-reverse.md "How it plays"). A `.lemon` file keeps the settings
 //! in its own event ([`os_flp::lemon::CLIP_PROPS`]): where FL's clip record keeps them is not measured.
@@ -85,7 +85,7 @@ pub fn rows_with_reversed(project: &Project) -> Vec<usize> {
         .collect()
 }
 
-/// Turns on "Keep a reversed copy" (a hidden parameter) in the Lemon Sampler of every channel with a reversed clip,
+/// Turns on "Keep a reversed copy" (a hidden parameter) in the Eros Sampler of every channel with a reversed clip,
 /// and off again in those without one while the song is stopped (a voice still playing the copy is not cut; the copy
 /// costs memory). A new instance starts without it.
 pub fn sync(ses: &crate::session::Session) {

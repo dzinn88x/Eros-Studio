@@ -124,7 +124,7 @@ pub fn tick(app: &mut App) {
 }
 
 /// The channels of `before` (missing samples) whose sample is found now take the file found: its path goes into the
-/// project (a change to save), and a hosted Lemon Sampler loads it. Returns how many were found.
+/// project (a change to save), and a hosted Eros Sampler loads it. Returns how many were found.
 fn relink(app: &mut App, before: &[(usize, String)]) -> usize {
     let mut found = 0;
     for (row, old) in before {

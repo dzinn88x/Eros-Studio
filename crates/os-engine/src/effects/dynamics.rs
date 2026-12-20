@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! The limiter's whole processing (Lemon Limiter): gain, an RMS compressor with knee keyed from its own input or a
+//! The limiter's whole processing (Eros Limiter): gain, an RMS compressor with knee keyed from its own input or a
 //! sidechain, a look-ahead peak limiter, a noise gate and a ceiling with optional soft saturation, all acting on one
 //! smoothed gain applied to the delayed audio. Configured from the 18 parameters of the project file's limiter state.
 //!

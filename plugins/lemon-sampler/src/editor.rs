@@ -293,7 +293,7 @@ impl Model for Vals {
     }
 }
 
-/// Default values of a fresh Lemon Sampler (offscreen renders, tests).
+/// Default values of a fresh Eros Sampler (offscreen renders, tests).
 pub struct Defaults(pub Vals);
 
 impl Defaults {

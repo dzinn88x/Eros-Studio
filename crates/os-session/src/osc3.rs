@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Lemon Trio in Eros Studio: compiled in like Lemon Sampler, it plays every 3x Osc channel of a project (started from
+//! Eros Trio in Eros Studio: compiled in like Eros Sampler, it plays every 3x Osc channel of a project (started from
 //! the state the file holds) and every one added from the picker, the browser or the channel rack; saving writes its
 //! settings back as the file's 3x Osc state, so the file keeps its own plugin. The channel's sample is the custom
 //! shape's: the plugin starts with it, and one the plugin loads becomes the channel's.
@@ -17,7 +17,7 @@ use os_model::{Channel, ChannelKind, Project};
 use crate::plugins::{Plugins, FX_KEY};
 
 /// The built-in plugin's name (picker, window title).
-pub const LEMON_TRIO: &str = "Lemon Trio";
+pub const LEMON_TRIO: &str = "Eros Trio";
 /// The plugin id project files store for it (event 201).
 pub const FILE_NAME: &str = "3x Osc";
 
@@ -26,7 +26,7 @@ pub fn is_osc3(ch: &Channel) -> bool {
     ch.kind == ChannelKind::Plugin && ch.plugin.as_deref() == Some(FILE_NAME)
 }
 
-/// The state Lemon Trio starts from for channel `ch` holding 3x Osc state `fl`: an older version's state, without
+/// The state Eros Trio starts from for channel `ch` holding 3x Osc state `fl`: an older version's state, without
 /// envelope records or filter of its own, takes the channel's (spec: plugins/lemon-3x-osc.md §6.1). A volume record
 /// exactly as the model fills a record the file does not have keeps the plugin's default one, as `ChannelVoicing::of`
 /// does for the channel.
@@ -69,13 +69,13 @@ pub fn label(name: &str) -> &str {
         n if crate::slicer::is_file_name(n) => crate::slicer::LEMON_SLICER,
         crate::drums::FILE_NAME => crate::drums::LEMON_DRUMS,
         n if crate::soundfont::is_file_name(n) => crate::soundfont::LEMON_SOUNDFONT,
-        n if n.eq_ignore_ascii_case(crate::lemon_midi_out::FILE_NAME) => "Lemon MIDI Out",
+        n if n.eq_ignore_ascii_case(crate::lemon_midi_out::FILE_NAME) => "Eros MIDI Out",
         _ => name,
     }
 }
 
 impl Plugins {
-    /// The project-file state of the Lemon Trio on rack row `row` (its plugin state converted back), `None` when the
+    /// The project-file state of the Eros Trio on rack row `row` (its plugin state converted back), `None` when the
     /// row hosts something else.
     pub fn osc3_file_state(&self, row: usize) -> Option<Vec<u8>> {
         #[cfg(any())]
@@ -94,7 +94,7 @@ impl Plugins {
         }
     }
 
-    /// The custom shape's sample file of the Lemon Trio on rack row `row` ("" = none); `None` when the row hosts
+    /// The custom shape's sample file of the Eros Trio on rack row `row` ("" = none); `None` when the row hosts
     /// something else, or the instance is busy and `wait` is false.
     pub fn osc3_sample(&self, row: usize, wait: bool) -> Option<String> {
         let h = self.hosted.get(&row)?;
@@ -106,7 +106,7 @@ impl Plugins {
     }
 }
 
-/// Before a save: every hosted Lemon Trio writes its settings into its channel as the file's 3x Osc, and its custom
+/// Before a save: every hosted Eros Trio writes its settings into its channel as the file's 3x Osc, and its custom
 /// shape's sample as the channel's.
 pub fn store(settings: &crate::settings_file::SettingsStore, proj: &mut Project, plugins: &Plugins) {
     for row in plugins.hosted.range(..FX_KEY).map(|(&k, _)| k).collect::<Vec<_>>() {
@@ -119,10 +119,10 @@ pub fn store(settings: &crate::settings_file::SettingsStore, proj: &mut Project,
     }
 }
 
-/// How often the app looks for a sample a Lemon Trio loaded by itself.
+/// How often the app looks for a sample a Eros Trio loaded by itself.
 pub const LOOK_EVERY: Duration = Duration::from_millis(500);
 
-/// The custom shape's sample of the Lemon Trio on 3x Osc channel `row` becomes the channel's sample (event 196) and,
+/// The custom shape's sample of the Eros Trio on 3x Osc channel `row` becomes the channel's sample (event 196) and,
 /// while Auto name channels is on, its name, unless the channel names that file already (spec: plugins/3x-osc.md §1).
 /// Whether the channel changed. `wait`: lock an instance the audio thread is rendering (a save) or leave it.
 /// `follow_sample` on the session's project (written only when the sample changed).
@@ -152,7 +152,7 @@ pub fn follow_sample(
     true
 }
 
-/// Hosts Lemon Trio on every 3x Osc channel without an instance, started from the channel's saved state (a new
+/// Hosts Eros Trio on every 3x Osc channel without an instance, started from the channel's saved state (a new
 /// instance's state when the channel has none). A row waiting for the picker's own instance is left to it; a row
 /// whose instance failed is not tried again.
 pub fn sync_osc3(s: &mut crate::session::Session) {
@@ -220,14 +220,14 @@ mod tests {
         pl.hosted[&row].plugin.clone() as SharedInstrument
     }
 
-    /// The built-in Lemon Trio starts from a project file's 3x Osc state, plays it, and gives the same bytes back
+    /// The built-in Eros Trio starts from a project file's 3x Osc state, plays it, and gives the same bytes back
     /// (spec: plugins/lemon-3x-osc.md §6).
     #[test]
     fn builtin_lemon_3x_osc_takes_and_gives_the_file_state() {
         let mut pl = Plugins::default();
         pl.available = crate::plugins::builtin();
         pl.set_rate(48000);
-        let index = pl.index_of(LEMON_TRIO).expect("built-in Lemon Trio");
+        let index = pl.index_of(LEMON_TRIO).expect("built-in Eros Trio");
         assert!(crate::project_plugins::is_builtin(&pl.available[index].desc));
         let mut fl = default_state();
         set_field(&mut fl, op::osc(0) + op::SHAPE + 1, 3); // osc 1: saw

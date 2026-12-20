@@ -79,7 +79,7 @@ pub enum Command {
     },
 
     // ----- Channels
-    /// A new channel at the bottom of the rack: a Lemon Sampler channel (with `sample` loaded, when given), or one
+    /// A new channel at the bottom of the rack: a Eros Sampler channel (with `sample` loaded, when given), or one
     /// played by generator `plugin` (a plugin's name as the plugin menu lists it). On mixer track `track` when given,
     /// else on the next free insert as the rack's Add button does. The result names its id.
     AddChannel {
@@ -140,7 +140,7 @@ pub enum Command {
         channel: u32,
         row: usize,
     },
-    /// The channel's instrument replaced by generator `plugin` (none: Lemon Sampler), as the rack's Replace does: the
+    /// The channel's instrument replaced by generator `plugin` (none: Eros Sampler), as the rack's Replace does: the
     /// channel keeps its row, notes, mixer track, levels and Misc settings, takes the plugin's name and a new instance
     /// from its defaults, and a new id (the result names it), so an undo brings the old instrument back by the old one.
     ReplaceInstrument {
@@ -1440,7 +1440,7 @@ pub const PLUGIN_PARAMETER: &str = "Plugin parameter";
 pub const PLUGIN_STATE: &str = "Plugin state";
 /// A preset loaded into a plugin from its window or dropped on it (`control::state_edit`).
 pub const PLUGIN_PRESET: &str = "Plugin preset";
-/// A Lemon plugin's state changed in its own window, with no parameter the host sees (`presets::window_edit_in`).
+/// A Eros plugin's state changed in its own window, with no parameter the host sees (`presets::window_edit_in`).
 pub const PLUGIN_EDIT: &str = "Plugin edit";
 
 /// A command that can't be applied: an id that names nothing, a value out of range.
@@ -2471,7 +2471,7 @@ impl Command {
                 } else {
                     ch.kind = os_model::ChannelKind::Plugin;
                     ch.plugin = Some(crate::osc3::file_name(&name).to_string());
-                    // A Lemon Trio channel's sample is its custom shape's (spec: plugins/lemon-3x-osc.md §6): the new
+                    // A Eros Trio channel's sample is its custom shape's (spec: plugins/lemon-3x-osc.md §6): the new
                     // instance has none, so neither does the channel.
                     if crate::osc3::is_osc3(ch) {
                         ch.sample_path = None;
@@ -3841,7 +3841,7 @@ fn put(s: &mut crate::session::Session, t: Taken) {
         Taken::Channel(c) => {
             if let Ok(row) = channel_row(&s.project, c.id.0) {
                 let ch = &mut s.project.get_mut().channels[row];
-                // A sampler's sample: its Lemon Sampler follows.
+                // A sampler's sample: its Eros Sampler follows.
                 if ch.sample_path != c.sample_path && c.kind.is_sampler() {
                     s.sample_loads.push((row, c.sample_path.clone().unwrap_or_default()));
                 }

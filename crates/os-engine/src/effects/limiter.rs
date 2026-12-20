@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! A project's Fruity Limiter slots, played by Lemon Limiter's whole processing (`dynamics`): gain, the compressor
+//! A project's Fruity Limiter slots, played by Eros Limiter's whole processing (`dynamics`): gain, the compressor
 //! keyed from the slot's own input or its sidechain input, the look-ahead limiter (reported as the slot's delay), the
 //! noise gate and the ceiling.
 //!

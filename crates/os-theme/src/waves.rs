@@ -11,7 +11,7 @@
 //! - Off: no colour; a waveform keeps its plain colour.
 //!
 //! The app also keeps the setting here, process-wide ([`set`], [`current`]), for the waveforms painted by plugin
-//! editors running in its process (Lemon Sampler), as it does the palette (`crate::current`).
+//! editors running in its process (Eros Sampler), as it does the palette (`crate::current`).
 //!
 // spec: ui/settings-choices.md "Display: Colorful waveforms (2026-10-16)", ui/flstheme.md §3 (WaveClr / WaveSpc)
 

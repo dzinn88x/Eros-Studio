@@ -8,7 +8,7 @@
 //!
 //! A third-party plugin is stored the way the project format stores every such plugin: as the wrapper plugin, whose
 //! state names the plugin (format, class id, name, vendor, file) and holds the plugin's own saved state. Plugins
-//! compiled into Eros Studio keep their own mapping (Lemon Sampler = sampler channels, Lemon Parametric EQ = the
+//! compiled into Eros Studio keep their own mapping (Eros Sampler = sampler channels, Eros Parametric EQ = the
 //! file's parametric EQ). Native plugins keep their own state format: a hosted native instance writes its state into
 //! its channel or slot as it is, and native plugins that are not hosted keep the bytes the file had.
 //!
@@ -28,13 +28,13 @@ pub fn is_builtin(d: &Descriptor) -> bool {
 
 #[cfg(any(test, feature = "test-util"))]
 thread_local! {
-    /// Tests: the built-in Lemon plugins stand in for third-party plugins.
+    /// Tests: the built-in Eros plugins stand in for third-party plugins.
     pub static WRAP_BUILTINS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[cfg(any(test, feature = "test-util"))]
 thread_local! {
-    /// Tests: the "real native plugins instead of Lemon recreations" preference for this thread, without touching the
+    /// Tests: the "real native plugins instead of Eros recreations" preference for this thread, without touching the
     /// process environment other tests read.
     pub static NATIVE_FIRST: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
@@ -49,7 +49,7 @@ pub fn native_first() -> bool {
     crate::native::prefer_native()
 }
 
-/// Whether a channel or slot holding file id `id` is one a built-in Lemon recreation plays (3x Osc, Sytrus, Ogun, Fruity Slicer, the
+/// Whether a channel or slot holding file id `id` is one a built-in Eros recreation plays (3x Osc, Sytrus, Ogun, Fruity Slicer, the
 /// parametric EQ, Edison, Love Philter, Maximus, FPC, and the effects of `plugins::FL_RECREATIONS`).
 pub fn has_recreation(id: &str) -> bool {
     [
@@ -360,7 +360,7 @@ pub fn host_native(ses: &mut crate::session::Session, scanning: bool) {
         })
         .filter_map(|r| {
             let ch = &ses.project.channels[r];
-            // Lemon MIDI Out plays MIDI Out channels (`lemon_midi_out`), a container's chain a container's
+            // Eros MIDI Out plays MIDI Out channels (`lemon_midi_out`), a container's chain a container's
             // (`container`).
             if crate::lemon_midi_out::is_midi_out(ch) || crate::container::is_container_channel(ch) {
                 return None;
@@ -579,12 +579,12 @@ pub fn sync_wrapped(ses: &mut crate::session::Session) {
     }
 }
 
-/// Mixer slots that hold the project file's parametric EQ are played and edited by Lemon Parametric EQ, started
+/// Mixer slots that hold the project file's parametric EQ are played and edited by Eros Parametric EQ, started
 /// from the slot's saved state (spec: plugins/lemon-parametric-eq-2.md §8). Without the plugin the engine's own EQ
 /// plays them. Edison's slots are opened as Tesla the same way, with their sample, loop, markers and recording
 /// settings (spec: plugins/tesla/README.md "Opening Edison slots"), Love Philter's as Pulp Filter and Maximus's as
 /// Press with their state (spec: plugins/lemon-pulp-filter.md §6, plugins/lemon-press.md §6), and the FL effects
-/// another Lemon effect recreates (`plugins::FL_RECREATIONS`: Reeverb 2, Balance, Chorus, ...) by that effect.
+/// another Eros effect recreates (`plugins::FL_RECREATIONS`: Reeverb 2, Balance, Chorus, ...) by that effect.
 pub fn sync_effects(ses: &mut crate::session::Session) {
     use crate::plugins::{
         fx_key, EDISON_FILE_NAME, EQ_FILE_NAME, LEMON_EQ, LOVE_PHILTER_FILE_NAME, MAXIMUS_FILE_NAME, PRESS,

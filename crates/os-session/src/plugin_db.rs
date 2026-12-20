@@ -427,7 +427,7 @@ const MAX_DEPTH: u32 = 8;
 
 /// The plugin files in the switched-on folders (§4): `.clap` files (and bundles on macOS), `.vst3` bundles or files and
 /// VST 2 plugins (`.vst` bundles on macOS; elsewhere libraries that export a VST 2 entry point: `os_vst2::is_plugin`); a
-/// bundle is not searched inside. Then the `native` files; each file once, files of the built-in Lemon plugins left out.
+/// bundle is not searched inside. Then the `native` files; each file once, files of the built-in Eros plugins left out.
 pub fn discover(dirs: &[SearchDir], native: Vec<PathBuf>) -> Vec<Found> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
@@ -500,7 +500,7 @@ fn walk(
     }
 }
 
-/// A file named like a built-in Lemon plugin, or like one by an earlier name (same plugin id): the built-in copy
+/// A file named like a built-in Eros plugin, or like one by an earlier name (same plugin id): the built-in copy
 /// is used (a second copy in the process would share the built-in one's editor window class).
 fn builtin_file(p: &Path) -> bool {
     let builtin = [
@@ -1208,14 +1208,14 @@ mod tests {
         assert!(!vendors_match("Xfer Records", "Vital Audio"));
     }
 
-    /// Installed bundles of the built-in Lemon plugins are not scanned: the built-in copy is used.
+    /// Installed bundles of the built-in Eros plugins are not scanned: the built-in copy is used.
     #[test]
     fn installed_copies_of_built_in_plugins_are_skipped() {
         for name in [
             "Eros Sampler.clap",
-            "Lemon Parametric EQ.vst3",
-            "Lemon Limiter.clap",
-            "Lemon Chorus.vst3",
+            "Eros Parametric EQ.vst3",
+            "Eros Limiter.clap",
+            "Eros Chorus.vst3",
             "lemon stereo shaper.clap",
         ] {
             assert!(builtin_file(Path::new(&format!("/Library/Audio/Plug-Ins/{name}"))), "{name}");
@@ -1302,7 +1302,7 @@ mod tests {
     }
 
     /// Discovery (§4): .clap files (bundles on macOS) and .vst3 bundles, recursively, not inside bundles; standard folders only for their
-    /// format; switched-off folders and built-in Lemon plugin files (also by their earlier "Open" names) are skipped.
+    /// format; switched-off folders and built-in Eros plugin files (also by their earlier "Open" names) are skipped.
     #[test]
     fn discovery_finds_plugin_files() {
         let d = temp("discover");

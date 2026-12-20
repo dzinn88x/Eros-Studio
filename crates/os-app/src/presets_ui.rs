@@ -368,7 +368,7 @@ mod tests {
         d
     }
 
-    /// A hosted Lemon Sampler on rack row 0, presets in a temp folder (`OPENSTUDIO_PRESETS`, kept while the guard is).
+    /// A hosted Eros Sampler on rack row 0, presets in a temp folder (`OPENSTUDIO_PRESETS`, kept while the guard is).
     fn hosted_sampler(name: &str) -> (App, PathBuf, std::sync::MutexGuard<'static, ()>) {
         let guard = PRESETS_ENV.lock().unwrap_or_else(|e| e.into_inner());
         let dir = tmp(name);
@@ -383,7 +383,7 @@ mod tests {
         (app, dir, guard)
     }
 
-    /// Save, list, step and load through a hosted Lemon Sampler: the state goes through the hosting layer and back.
+    /// Save, list, step and load through a hosted Eros Sampler: the state goes through the hosting layer and back.
     #[test]
     fn presets_of_a_hosted_plugin() {
         let (mut app, dir, _env) = hosted_sampler("hosted");
@@ -586,8 +586,8 @@ mod tests {
         assert_eq!(channel(&app), "808 HiHat", "off: the channel keeps its name");
         // Effect slots: off by default.
         run(&mut app, PCmd::Load(fx, bandpass.clone()));
-        // The slot shows the Lemon effect that plays Delay 3 (`plugins::FL_RECREATIONS`).
-        assert_eq!(slot(&app), "Lemon Delay", "off: the slot keeps its name");
+        // The slot shows the Eros effect that plays Delay 3 (`plugins::FL_RECREATIONS`).
+        assert_eq!(slot(&app), "Eros Delay", "off: the slot keeps its name");
         prefs::set_check(&AUTO_NAME_EFFECT_SLOTS, true);
         run(&mut app, PCmd::Load(fx, chorus));
         assert_eq!(slot(&app), "Chorus");

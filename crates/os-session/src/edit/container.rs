@@ -71,7 +71,7 @@ pub fn place_name(s: &crate::session::Session, t: u16, k: u8) -> String {
     ch.and_then(|c| c.name.clone()).unwrap_or_else(|| format!("Channel {}", usize::from(t) + 1))
 }
 
-/// The container's title, "Container (Bus 2)": its slot's label, or for a channel's "Container (Lemon Trio)".
+/// The container's title, "Container (Bus 2)": its slot's label, or for a channel's "Container (Eros Trio)".
 pub fn title(s: &crate::session::Session, t: u16, k: u8) -> Option<String> {
     if k != CHANNEL {
         return crate::params::effect_label(s, t, k);
@@ -114,7 +114,7 @@ pub fn level(s: &crate::session::Session, t: u16, k: u8, id: u32, wet: bool) -> 
     members(s, t, k)?.into_iter().find(|m| m.id == id).map(|m| if wet { m.wet } else { m.dry })
 }
 
-/// The type-in box's caption: "Bus 2 - Lemon Limiter wet" (a channel's container: the channel's name first).
+/// The type-in box's caption: "Bus 2 - Eros Limiter wet" (a channel's container: the channel's name first).
 pub fn level_name(s: &crate::session::Session, t: u16, k: u8, id: u32, wet: bool) -> String {
     let name = members(s, t, k)
         .and_then(|l| l.into_iter().find(|m| m.id == id))
@@ -157,7 +157,7 @@ pub fn level_of(s: &crate::session::Session, tg: Auto) -> Option<(u16, u8, u32, 
     (item >= MEMBER_WET && members(s, m, k)?.iter().any(|x| x.id == id)).then_some((m, k, id, item == MEMBER_WET))
 }
 
-/// "Create automation clip" on a member's level: target, clip name ("Bus 2 - Lemon Limiter wet"), current value.
+/// "Create automation clip" on a member's level: target, clip name ("Bus 2 - Eros Limiter wet"), current value.
 pub fn level_automation(s: &crate::session::Session, t: u16, k: u8, id: u32, wet: bool) -> Option<(u32, String, f64)> {
     Some((level_target(s, t, k, id, wet)?, level_name(s, t, k, id, wet), f64::from(level(s, t, k, id, wet)?)))
 }
@@ -169,7 +169,7 @@ pub fn member_key(s: &crate::session::Session, place: usize, id: u32) -> Option<
     s.plugin_members.iter().find(|(_, m)| **m == (t, k, id)).map(|(&key, _)| key)
 }
 
-/// The name of the member hosted under `key` and its container's title, "Lemon Limiter in Container (Bus 2)".
+/// The name of the member hosted under `key` and its container's title, "Eros Limiter in Container (Bus 2)".
 pub fn member_label(s: &crate::session::Session, key: usize) -> Option<String> {
     let &(t, k, id) = s.plugin_members.get(&key)?;
     let name = member(s, t, k, id)?.shown().to_string();

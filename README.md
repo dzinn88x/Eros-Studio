@@ -76,15 +76,15 @@ loads your CLAP, VST3 and VST2 plugins.
 
 ### Built-in plugins
 
-Eros Studio has 30 plugins built in. All but Lemon MIDI Out and Lemon Container also work as free VST3 and CLAP plugins
+Eros Studio has 30 plugins built in. All but Eros MIDI Out and Eros Container also work as free VST3 and CLAP plugins
 in other DAWs. The [catalogue](https://getlemonstudio.app/instruments-and-effects/) says what each one does.
 
 | Kind | Plugins |
 |---|---|
-| Instruments | Lemon Sampler, Lemon Trio, Citrus, Smith, Lemon Slicer, Lemon Drum Sampler, Lemon SoundFont Player |
-| Effects | Lemon Parametric EQ, Lemon Limiter, Lemon Reverb, Lemon Delay, Lemon Chorus, Lemon Flanger, Lemon Phaser, Lemon Filter, Lemon Vocoder, Lemon Soft Clipper, Lemon Fast Distortion, Lemon Transient Processor, Lemon Balance, Lemon Stereo Enhancer, Lemon Stereo Shaper, Pulp Filter, Press, Lemon Drop |
-| Controllers | Lemon Peak Controller, Lemon Formula Controller |
-| Tools | Tesla, Lemon MIDI Out, Lemon Container |
+| Instruments | Eros Sampler, Eros Trio, Citrus, Smith, Eros Slicer, Eros Drum Sampler, Eros SoundFont Player |
+| Effects | Eros Parametric EQ, Eros Limiter, Eros Reverb, Eros Delay, Eros Chorus, Eros Flanger, Eros Phaser, Eros Filter, Eros Vocoder, Eros Soft Clipper, Eros Fast Distortion, Eros Transient Processor, Eros Balance, Eros Stereo Enhancer, Eros Stereo Shaper, Pulp Filter, Press, Eros Drop |
+| Controllers | Eros Peak Controller, Eros Formula Controller |
+| Tools | Tesla, Eros MIDI Out, Eros Container |
 
 ### Project files
 
@@ -188,7 +188,7 @@ Nightly builds come first. Tagged releases follow once the [alpha checklist](doc
 
 - The arpeggiator, echo delay, gate, time shift and tracking.
 - Glides for plugin instruments, and more automation targets.
-- Free routing between the plugins inside a Lemon Container.
+- Free routing between the plugins inside a Eros Container.
 
 The item-by-item roadmap is on the [Discord server](https://discord.gg/yC2uCuGs3M).
 

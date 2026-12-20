@@ -262,7 +262,7 @@ impl State {
                 format!("Channel volume: {:.0}%  {db}  {g:.2}", n * 100.0)
             }
             KnobId::Swing => format!("Main swing: {:.0}%", n * 100.0),
-            // "Lemon Limiter wet: 60%".
+            // "Eros Limiter wet: 60%".
             KnobId::Member(t, k, id, wet) => {
                 let name = crate::edit::container::members(&self.session, t, k).and_then(|l| l.into_iter().find(|m| m.id == id)).map_or_else(|| "Effect".into(), |m| m.shown().to_string());
                 crate::container::level_text(&name, wet, n)

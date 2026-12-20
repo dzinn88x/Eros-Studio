@@ -4,7 +4,7 @@
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Renders a project file without a window, the way FILE > Export audio does: the project opens as in the app
-//! (Lemon Sampler on sampler channels, the built-in effects and the plugins of the last plugin scan), the hosted
+//! (Eros Sampler on sampler channels, the built-in effects and the plugins of the last plugin scan), the hosted
 //! plugins run offline at the render rate, and the song is written as a 32-bit float WAV. It also prints what plays
 //! each channel and mixer slot. No audio device is opened.
 //!
@@ -270,7 +270,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// A Lemon Sampler channel on a short sample with a sustain loop (a single-cycle wave, as MicrO_5.wav) and no
+    /// A Eros Sampler channel on a short sample with a sustain loop (a single-cycle wave, as MicrO_5.wav) and no
     /// volume envelope plays the loop for the note's length and goes quiet once the note ends.
     // spec: audio/sampler.md "The end of a voice"
     #[test]
@@ -317,7 +317,7 @@ mod tests {
         let file = os_flp::project::create(&p).expect("create");
         std::fs::write(&flp, file.to_bytes().expect("bytes")).unwrap();
         render(&Opts { hosted: Hosted::Builtin, seconds: Some(1.5), ..Opts::new(flp, out.clone()) }).expect("render");
-        // Its Lemon Sampler is destroyed before the render returns, not left for the process's exit (where a plugin
+        // Its Eros Sampler is destroyed before the render returns, not left for the process's exit (where a plugin
         // that joins its own thread aborted a finished command-line render).
         assert_eq!(crate::plugins::retired_count(), 0, "a render destroys the instances it hosted");
 

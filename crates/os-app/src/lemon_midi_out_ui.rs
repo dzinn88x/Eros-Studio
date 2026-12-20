@@ -36,7 +36,7 @@ impl crate::app::App {
         s.rack.select_only(row);
         crate::rack::autosize(s);
         self.open_channel_window(row);
-        Some("Added a MIDI Out channel (Lemon MIDI Out)".into())
+        Some("Added a MIDI Out channel (Eros MIDI Out)".into())
     }
 
     /// TOOLS ▸ Set up for MIDI export: the question first (spec: ui/menus.md "Prepare for MIDI export").
@@ -82,7 +82,7 @@ impl crate::app::App {
         self.sync_midi_outs();
         self.open_channel_window(rows[0]);
         let n = rows.len();
-        format!("Set up for MIDI export: {n} channel{} now play{} Lemon MIDI Out", if n == 1 { "" } else { "s" }, if n == 1 { "s" } else { "" })
+        format!("Set up for MIDI export: {n} channel{} now play{} Eros MIDI Out", if n == 1 { "" } else { "s" }, if n == 1 { "s" } else { "" })
     }
 }
 
@@ -115,7 +115,7 @@ mod tests {
         assert!(is_midi_out(ch));
         assert_eq!((ch.name.as_deref(), ch.plugin.as_deref(), ch.mixer_track, ch.color), (Some(LEMON_MIDI_OUT), Some(FILE_NAME), 0, Some(COLOR)));
         assert_eq!(ch.plugin_state.as_deref(), Some(default_state().as_slice()));
-        assert_eq!(crate::project_plugins::plugin_title(ch).as_deref(), Some("Lemon MIDI Out"));
+        assert_eq!(crate::project_plugins::plugin_title(ch).as_deref(), Some("Eros MIDI Out"));
         assert!(a.state.shown(crate::app::Win::Plugin) && a.state.plugin_channel == row, "its window opens");
         // The window's values.
         a.state.set_knob(KnobId::MidiOut(row, MoKnob::Channel), 9.0 / 15.0);

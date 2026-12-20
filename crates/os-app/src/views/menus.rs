@@ -47,7 +47,7 @@ pub enum MenuCmd {
     Redo,
     MorePlugins,
     Sampler,
-    /// ADD ▸ MIDI Out: a Lemon MIDI Out channel (spec: plugins/midi-out.md §6.2).
+    /// ADD ▸ MIDI Out: a Eros MIDI Out channel (spec: plugins/midi-out.md §6.2).
     MidiOut,
     AudioClip,
     AutomationClip,

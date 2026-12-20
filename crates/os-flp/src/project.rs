@@ -2534,7 +2534,7 @@ fn sample_settings_fields(ch: &Channel) -> [(usize, Vec<u8>); 10] {
     ]
 }
 
-/// The settings of a sampler channel that Lemon Sampler edits (spec: plugins/lemon-sampler.md §7): the five envelope
+/// The settings of a sampler channel that Eros Sampler edits (spec: plugins/lemon-sampler.md §7): the five envelope
 /// records (218), the filter (219 ints 3..5), the sampler flags (143), the loop points (251), the event 215 fields of
 /// `sample_settings_fields`, and the precomputed effects' own events (audio/precomputed-effects.md "Settings"). Events
 /// the block holds are patched; a value the block lacks is added before its end event when it differs from what reading
@@ -3045,7 +3045,7 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
                 None => inserts.push((loc.end, Event::new(id::CH_GROUP, Value::U32(group)))),
             }
         }
-        // A sampler's sample (Lemon Sampler loads one): event 196 replaced, or added right after event 20 where FL
+        // A sampler's sample (Eros Sampler loads one): event 196 replaced, or added right after event 20 where FL
         // writes it; a sample taken out takes its event with it (spec: flp/events/channels.md, block layout and "Loop
         // points (event 251)").
         if ch.sample_path != old.sample_path {
@@ -4509,7 +4509,7 @@ mod tests {
         assert_eq!(again.patterns[0].notes.len(), 2);
     }
 
-    /// A sampler channel's settings that Lemon Sampler edits are saved (spec: plugins/lemon-sampler.md §7): a block
+    /// A sampler channel's settings that Eros Sampler edits are saved (spec: plugins/lemon-sampler.md §7): a block
     /// made by `create` holds none of their events, so they are added; saving again patches them in place; another
     /// channel's events are left alone.
     #[test]
@@ -7157,7 +7157,7 @@ mod tests {
     fn container_member_targets_round_trip() {
         use os_model::target::{decode, member_item, slot_param, Target, MEMBER_DRY, MEMBER_WET};
         let mut p = new_project();
-        for (i, name) in [(2u16, "Lemon Limiter in Container - Bus 1 - Ceiling"), (3, "Bus 1 - Lemon Delay dry")] {
+        for (i, name) in [(2u16, "Eros Limiter in Container - Bus 1 - Ceiling"), (3, "Bus 1 - Eros Delay dry")] {
             p.channels.push(Channel { kind: ChannelKind::Automation, ..sampler(i, name, 0) });
         }
         let (param, dry) = (slot_param(1, 2, member_item(1, 4).unwrap()), slot_param(1, 2, member_item(15, MEMBER_DRY).unwrap()));

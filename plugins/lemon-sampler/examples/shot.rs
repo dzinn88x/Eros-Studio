@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Renders the Lemon Sampler editor offscreen:
+//! Renders the Eros Sampler editor offscreen:
 //! `cargo run -p lemon-sampler --example shot -- out.png [tab] [sample.wav|""] [full|hosted|-] [sub] [fx-page] [x,y] [spectrum]`.
 //! `tab` 0 = sample page, 1 = envelope page; `sub` = envelope target (0 Panning .. 4 Pitch); `fx-page` 0 tools / 1 effects;
 //! `x,y` = mouse position (hover looks, painted-frame coordinates).
