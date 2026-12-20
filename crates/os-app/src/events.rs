@@ -77,6 +77,12 @@ pub enum EvCmd {
     ScaleLevels,
     Lfo,
     TurnIntoClip,
+    /// Edit ▸ Trim selection: the control's events outside the selection go, the selection moves to the pattern's start.
+    Trim,
+    /// Edit ▸ Deselect.
+    Deselect,
+    /// Zoom ▸ Zoom on all events: the view fits the first event to the last.
+    ZoomEvents,
 }
 
 /// The editor's state: which control, the view, the tool and the selection.
@@ -318,6 +324,33 @@ pub fn select_step(s: &mut State, next: bool) -> bool {
     true
 }
 
+/// Edit ▸ Trim selection: only the selection's events stay, moved so the selection starts at the pattern's start, which
+/// the selection then does too. Returns whether it trimmed.
+pub fn trim(s: &mut State) -> bool {
+    let Some((a, b)) = s.events.sel.filter(|(a, b)| b > a) else { return false };
+    let kept: Vec<(u32, i32)> = points(s).into_iter().filter(|p| (a..b).contains(&p.0)).collect();
+    erase(s, 0, u32::MAX);
+    for (t, v) in kept {
+        set_value(s, t - a, v);
+    }
+    s.events.sel = Some((0, b - a));
+    s.events.scroll = 0.0;
+    s.session.dirty = true;
+    true
+}
+
+/// Zoom ▸ Zoom on all events: the view runs from the first event to the last (a beat of room at the end).
+pub fn zoom_events(s: &mut State) -> bool {
+    let pts = points(s);
+    let (Some(first), Some(last)) = (pts.iter().map(|p| p.0).min(), pts.iter().map(|p| p.0).max()) else { return false };
+    let ppq = u32::from(s.session.project.ppq.max(4));
+    let (a, b) = (first, last + ppq);
+    let w = crate::views::events::graph(s).w;
+    s.events.px_per_beat = (w * ppq as f32 / (b - a) as f32).clamp(ZOOM.0, ZOOM.1);
+    s.events.scroll = f64::from(a);
+    true
+}
+
 /// Zoom in or out (`factor` times the pixels a beat) about the graph's middle.
 pub fn zoom(s: &mut State, factor: f32) {
     let g = crate::views::events::graph(s);
@@ -514,11 +547,13 @@ pub fn menu(s: &State, x: f32, y: f32) -> Popup {
         PItem::new("Select all", Cmd::Events(EvCmd::SelectAll)).key("Ctrl+A"),
         on_sel(PItem::new("Select previous", Cmd::Events(EvCmd::SelectPrev)).key("Ctrl+Left")),
         on_sel(PItem::new("Select next", Cmd::Events(EvCmd::SelectNext)).key("Ctrl+Right")),
+        on_sel(PItem::new("Deselect", Cmd::Events(EvCmd::Deselect))),
         PItem::new("Delete", Cmd::Events(EvCmd::Delete)).key("Del"),
         PItem::new("Duplicate", Cmd::Events(EvCmd::Duplicate)).key("Ctrl+B"),
         PItem::sep(),
         on_sel(PItem::new("Insert space", Cmd::Events(EvCmd::InsertSpace)).key("Ctrl+Ins")),
         on_sel(PItem::new("Delete space", Cmd::Events(EvCmd::DeleteSpace)).key("Ctrl+Del")),
+        on_sel(PItem::new("Trim selection", Cmd::Events(EvCmd::Trim))),
         PItem::sep(),
         PItem::new("Insert current controller value", Cmd::Events(EvCmd::InsertValue)).key("Ctrl+I"),
         PItem::sep(),
@@ -532,6 +567,10 @@ pub fn menu(s: &State, x: f32, y: f32) -> Popup {
         PItem::head("Zoom"),
         PItem::new("Zoom in", Cmd::Events(EvCmd::ZoomIn)).key("PgUp"),
         PItem::new("Zoom out", Cmd::Events(EvCmd::ZoomOut)).key("PgDn"),
+        {
+            let p = PItem::new("Zoom on all events", Cmd::Events(EvCmd::ZoomEvents));
+            if any { p } else { p.off() }
+        },
         on_sel(PItem::new("Zoom on selection", Cmd::Events(EvCmd::ZoomSelection)).key("Shift+5")),
         PItem::sep(),
         PItem::new("Relocate events", Cmd::Events(EvCmd::Relocate)).mark(crate::playlist::Mark::Check(s.events.relocate)),
@@ -798,6 +837,21 @@ impl App {
                 None
             }
             EvCmd::TurnIntoClip => turn_into_clip(s),
+            EvCmd::Deselect => {
+                s.events.sel = None;
+                None
+            }
+            EvCmd::Trim => {
+                if s.events.sel.is_some_and(|(a, b)| b > a) {
+                    piano::snapshot_as(&mut s.session, EDIT);
+                    trim(s);
+                }
+                None
+            }
+            EvCmd::ZoomEvents => {
+                zoom_events(s);
+                None
+            }
         };
         self.invalidate();
         m
@@ -1113,6 +1167,42 @@ mod tests {
         assert!(app.events_key(&crate::keys::Key::Named(crate::keys::NamedKey::ArrowRight), true, false));
         assert_eq!(app.state.events.sel, Some((48, 96)));
         assert_eq!(app.events_cmd(EvCmd::Relocate).as_deref(), Some("Relocate events off"));
+    }
+
+    /// Trim selection, Deselect and Zoom on all events (§4): the trim keeps only the selection's events, moved to the
+    /// start, as one undo step; the menu greys the first two without a selection.
+    #[test]
+    fn trim_deselect_and_zoom_on_events() {
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(test_project());
+        let s = &mut app.state;
+        assert!(open(s, os_model::target::channel(0, 0), "Kick - Volume", 0.5, None));
+        for (t, l) in [(0, 0.1), (48, 0.2), (96, 0.3), (144, 0.4), (192, 0.5)] {
+            set(s, t, l);
+        }
+        let all = points(s);
+        let enabled = |s: &State, label: &str| menu(s, 0.0, 0.0).items.iter().find(|i| i.label == label).map(|i| i.enabled);
+        assert_eq!((enabled(s, "Trim selection"), enabled(s, "Deselect"), enabled(s, "Zoom on all events")), (Some(false), Some(false), Some(true)));
+        assert!(!trim(s), "needs a selection");
+        s.events.sel = Some((96, 150));
+        assert_eq!(enabled(s, "Trim selection"), Some(true));
+        let steps = s.session.history.done();
+        app.events_cmd(EvCmd::Trim);
+        let s = &mut app.state;
+        assert_eq!(points(s), vec![(0, all[2].1), (48, all[3].1)]);
+        assert_eq!(s.events.sel, Some((0, 54)));
+        assert_eq!(s.session.history.done(), steps + 1);
+        crate::history_ui::undo(s);
+        assert_eq!(points(s), all, "one undo step");
+        app.events_cmd(EvCmd::Deselect);
+        assert_eq!(app.state.events.sel, None);
+
+        let s = &mut app.state;
+        assert!(zoom_events(s));
+        assert_eq!(s.events.scroll, 0.0);
+        let g = crate::views::events::graph(s);
+        let end = 192 + u32::from(s.session.project.ppq);
+        assert!((crate::views::events::x_of(s, f64::from(end)) - (g.x + g.w)).abs() < 0.01 || s.events.px_per_beat == ZOOM.1 || s.events.px_per_beat == ZOOM.0);
     }
 
     /// The clip follows the events: a ramp recorded every 4 ticks becomes one straight line ending on the last event

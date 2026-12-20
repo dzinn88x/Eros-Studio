@@ -440,8 +440,10 @@ and Touch controller. Kept with the program's settings, not the project. Which w
 - The channel rack's knob menus: Edit automation clip... shows the clip that drives it,
   as on a plugin parameter, and Set... puts it at its default, the minimum, 25, 50 or 75% or the maximum, each listed
   with the knob's value there (one undo step). Mixer and toolbar knobs have a shorter menu without them
+- The event editor's Edit menu also has Deselect and Trim selection (only the selection's events stay, moved to the
+  start; one undo step), and Zoom has Zoom on all events
 - Not yet in the event editor: Auto smoothing, Center, its File, View, Helpers, Snap, Target and Time markers menus,
-  Trim selection, Turn into automation clip's Sensitivity box, a detached window
+  Turn into automation clip's Sensitivity box, a detached window
 - Not yet for clips: editing an automation clip's targets (ADD ▸ Automation clip makes a clip that can't be linked to
   anything), and an automation entry on stereo separation, slot mix, sends, main volume and main pitch
 
