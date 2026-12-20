@@ -65,17 +65,17 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 
 ## 🚧 Piano roll
 
-- Not yet: the view options corner button (greyed); in the ▸ Piano roll menu, FL's Open/Save score, the MIDI clipboard,
-  Slice & insert space, Insert current controller value, Turn into automation clip, Select odd and Magic lasso, Select
-  previous/next time, the quick-zoom presets (Shift+1 to 6), Time markers' Add one every / time signature / key marker,
-  and the View ▸ Grid, Content and Time submenus, Keyboard style and labels, Swap panels, Target control, Auto smoothing,
-  Preview notes, Center and Detached; note colours (the tab is greyed); toggles for slide and portamento notes (an opt-in
-  hold gesture makes them); Riff machine (only a sort-order test string mentions it), Articulate and scripts; selecting
-  by note group; a sound for the Release lane (the engine reads no release velocity)
+- Not yet: in the ▸ Piano roll menu, FL's Open/Save score (.fsc), the MIDI clipboard, Insert current controller value, Turn
+  into automation clip, Magic lasso, Quick-zoom 1 to 3, Time markers' time signature and key marker entries, and the
+  View ▸ Grid, Content and Time submenus, Keyboard style and labels, Swap panels, Target control, Auto smoothing and
+  Preview notes, Detached; note colours (the tab is greyed); toggles for slide and portamento notes (an opt-in hold
+  gesture makes them); Riff machine, FL's Articulate dialog (the menu has staccato and portato presets), scripts;
+  selecting by note group; a sound for the Release lane (the engine reads no release velocity)
 - The ▸ button opens the Piano roll menu: File (MIDI import and export), Edit (Cut, Copy, Paste, Delete, Shift, Rotate,
   Transpose, Insert space, Delete space, Trim selection, Duplicate, Discard lengths, Mute, Unmute), Tools, Snap, Select
-  (Deselect, All, Invert, Muted, Random one or more, By color, Overlapping, Stacked, Time around selection), Group, Zoom,
-  View and Time markers (Add one, Add auto, Add two, Delete). Insert space moves the channel's notes from the time
+  (Deselect, All, Invert, Muted, Odd, Random one or more, By color, Overlapping, Stacked, Time around selection, previous and
+  next time), Group, Zoom (in, out, far, on selection, fit notes), View (also the button above the vertical scroll bar, and
+  Center) and Time markers (Add one, auto, two, one every 1/2/4/8 bars, Delete); Slice & insert space. Insert space moves the channel's notes from the time
   selection's start; Delete space removes the notes that start inside it, closes the gap and shortens a note running into it
 - All eight tools plus Paint drum (N, the toolbar's + icon: as long as the snap, Alt half of it; a click on a note mutes or
   unmutes it, a right click deletes; Ctrl selects), with velocity and event lanes

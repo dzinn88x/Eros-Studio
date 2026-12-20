@@ -299,6 +299,8 @@ pub enum Action {
     PianoToolsMenu,
     /// Toolbar ▸ button: the Piano roll menu (File, Edit, Tools, Snap, Select, Group, View).
     PianoOptionsMenu,
+    /// The square button above the vertical scroll bar: the View entries of the Piano roll menu.
+    PianoViewMenu,
     /// The colour tab's Slide (`true`) or Portamento toggle: the type of new notes (spec: ui/piano-note-properties.md §5).
     PianoNewType(bool),
     /// Toolbar Snap to scale: left click toggles "Snap PR notes to scale", right click its menu (spec: ui/piano-scale-snap.md §1).
@@ -9278,6 +9280,10 @@ impl App {
                     Some(crate::piano_tools::stamp_menu(&self.state, b.cx() - 11.0, b.cy() + 11.0));
                 self.invalidate();
             }
+            Action::PianoViewMenu => {
+                let b = self.hits.iter().rev().find(|h| h.action == Action::PianoViewMenu).map_or(Rect::new(self.mouse.0, self.mouse.1, 0.0, 0.0), |h| h.rect);
+                s.playlist.popup = Some(crate::piano_tools::view_menu(s, b.x - 160.0, b.y - 100.0));
+            }
             Action::PianoOptionsMenu => {
                 let b = self.hits.iter().rev().find(|h| h.action == Action::PianoOptionsMenu).map_or(Rect::new(self.mouse.0, self.mouse.1, 0.0, 0.0), |h| h.rect);
                 s.playlist.popup = Some(crate::piano_tools::options_menu(s, b.x - 6.0, b.bottom() + 2.0));
@@ -18057,6 +18063,80 @@ mod tests {
         app.state.piano.range = None;
         run(&mut app, NCmd::MarkersDelete);
         assert!(names(&mut app).is_empty(), "no range: every marker");
+    }
+
+    /// ▸ menu, last entries: Select odd, previous / next time, Slice & insert space, markers every bar, the zoom fits; their
+    /// keys.
+    #[test]
+    fn piano_roll_menu_odd_time_slice_every_and_zoom() {
+        use crate::piano_tools::{NCmd, run};
+        let Ok(mut cv) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        app.state.z = vec![Win::PianoRoll];
+        app.state.selected_channel = 0;
+        frame(&mut app, &mut cv, None);
+        let ch = piano::channel(&app.state).expect("a channel");
+        let step = u32::from(app.state.session.project.ppq.max(4)) / 4;
+        let add = |app: &mut App, at: u32, len: u32| {
+            let mut n = Note::step(ch, at);
+            n.length = len;
+            piano::pattern_mut(&mut app.state.session).notes.push(n);
+        };
+        add(&mut app, 0, step);
+        add(&mut app, step + 5, step);
+        let sel = |app: &App| app.state.piano.selection(app.state.pattern(), Some(ch));
+        app.key(&crate::keys::Key::Character("O".into()), false, false);
+        app.shift = true;
+        app.key(&crate::keys::Key::Character("O".into()), false, false);
+        app.shift = false;
+        assert_eq!(sel(&app).len(), 1, "Shift+O selects the note off the grid");
+        // Previous and next time move the range by its width, with the keys too.
+        app.state.piano.range = Some((96, 192));
+        run(&mut app, NCmd::SelectTime(1));
+        assert_eq!(app.state.piano.range, Some((192, 288)));
+        app.key(&crate::keys::Key::Named(crate::keys::NamedKey::ArrowLeft), true, false);
+        assert_eq!(app.state.piano.range, Some((96, 192)), "Ctrl+Left");
+        // Slice & insert space cuts a note crossing the range start.
+        piano::pattern_mut(&mut app.state.session).notes.clear();
+        add(&mut app, 48, 144);
+        app.state.piano.range = Some((96, 192));
+        run(&mut app, NCmd::SliceInsertSpace);
+        let mut got: Vec<(u32, u32)> = piano::pattern_mut(&mut app.state.session).notes.iter().map(|n| (n.position, n.length)).collect();
+        got.sort();
+        assert_eq!(got, [(48, 48), (192, 96)], "cut at 96, the tail pushed 96 ticks on");
+        // A marker every bar inside a range of two and a half bars.
+        let bar = u32::from(app.state.session.project.ppq.max(4)) * 4;
+        piano::pattern_mut(&mut app.state.session).markers.clear();
+        app.state.piano.range = Some((0, bar * 5 / 2));
+        run(&mut app, NCmd::MarkersEvery(1));
+        let at: Vec<u32> = piano::pattern_mut(&mut app.state.session).markers.iter().map(|m| m.position).collect();
+        assert_eq!(at, [0, bar, bar * 2]);
+        // Zoom: on the range, then out far.
+        frame(&mut app, &mut cv, None);
+        app.state.piano.range = Some((0, bar));
+        run(&mut app, NCmd::ZoomRange);
+        let zoomed = app.state.piano.px_per_beat;
+        assert!(zoomed > 20.0 && app.state.piano.scroll_x == 0.0, "{zoomed}");
+        run(&mut app, NCmd::ZoomFar);
+        assert_eq!(app.state.piano.px_per_beat, 6.0);
+        run(&mut app, NCmd::ZoomNotes);
+        assert!(app.state.piano.px_per_beat > 6.0, "fits the notes");
+        // Articulate, Center and the corner button's View menu.
+        piano::pattern_mut(&mut app.state.session).notes.clear();
+        add(&mut app, 0, 96);
+        run(&mut app, NCmd::Articulate(50));
+        assert_eq!(piano::pattern_mut(&mut app.state.session).notes[0].length, 48, "staccato");
+        app.state.session.pat_pos = 4000;
+        app.state.piano.px_per_beat = 96.0;
+        run(&mut app, NCmd::Center);
+        assert!(app.state.piano.scroll_x > 3000.0 && app.state.piano.scroll_x < 4000.0, "{}", app.state.piano.scroll_x);
+        frame(&mut app, &mut cv, None);
+        let r = hit_rect(&app, &Action::PianoViewMenu);
+        app.mouse_move(r.cx(), r.cy());
+        app.mouse_down();
+        app.mouse_up();
+        let pop = app.state.playlist.popup.take().expect("the View menu");
+        assert!(pop.items.iter().any(|i| i.label == "Ghost channels") && pop.items.iter().any(|i| i.label == "Center"));
     }
 
     /// Paint drum (N, the manual's "Adds multiple notes as you drag"): notes as long as the snap along the row, half of

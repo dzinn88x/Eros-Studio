@@ -109,6 +109,24 @@ pub enum NCmd {
     MarkerAuto,
     MarkerTwo,
     MarkersDelete,
+    /// ▸ Select > Select odd (Shift+O): the notes that start off the step grid (swung ones). Select previous / next time
+    /// (Ctrl+Left / Right): the time selection moved by its own width.
+    SelectOdd,
+    SelectTime(i8),
+    /// ▸ Edit > Slice & insert space (Ctrl+Alt+Ins): notes crossing the time selection's start are cut there, then space
+    /// is inserted.
+    SliceInsertSpace,
+    /// ▸ Time markers > Add one every: a marker at each bar, 2, 4 or 8 bars inside the time selection.
+    MarkersEvery(u32),
+    /// ▸ Zoom: out as far as it goes (Shift+4), on the time selection (Shift+5), to fit the channel's notes (Shift+6).
+    ZoomFar,
+    ZoomRange,
+    ZoomNotes,
+    /// ▸ Tools > Articulate: the notes' lengths set to a share of what they were (staccato 50 %, portato 75 %); Legato is
+    /// its own entry. Lemon Studio's presets: FL's Articulate dialog is not here.
+    Articulate(u32),
+    /// ▸ View > Center (Shift+0): the view scrolls so the play position is in the middle.
+    Center,
 }
 
 fn item(label: &'static str, c: NCmd) -> PItem {
@@ -157,12 +175,19 @@ pub fn tools_menu(s: &State, x: f32, y: f32) -> Popup {
 
 /// The ▸ button's menu (spec: ui/piano-roll.md §11; FL's Piano roll menu): the entries this program has, grouped as FL
 /// groups them.
+/// The corner button's menu above the vertical scroll bar: the ▸ menu's View entries.
+pub fn view_menu(s: &State, x: f32, y: f32) -> Popup {
+    let items = options_menu(s, 0.0, 0.0).items.into_iter().find(|i| i.label == "View").map(|i| i.children).unwrap_or_default();
+    Popup { x, y, items, sub: None, scroll: [0; 2] }
+}
+
 pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
     // The Tools entries are the toolbar menu's, from Quick quantize up to the View heading.
     let all = tools_menu(s, 0.0, 0.0).items;
     let first = all.iter().position(|i| i.label == "Quick quantize").unwrap_or(0);
     let last = all.iter().position(|i| i.label == "View").unwrap_or(all.len());
     let mut tools: Vec<PItem> = all[first..last].to_vec();
+    tools.push(PItem::sub("Articulate", vec![item("Staccato (50 %)", NCmd::Articulate(50)), item("Portato (75 %)", NCmd::Articulate(75))]));
     // Glue sits under Edit in the toolbar menu; FL's Piano roll menu lists it with the tools.
     tools.insert(tools.len().min(4), item("Glue", NCmd::Glue).key("Ctrl+G"));
     let items = vec![
@@ -184,8 +209,9 @@ pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
                 item("Transpose one octave up", NCmd::Transpose(12)).key("Ctrl+Up"),
                 item("Transpose one octave down", NCmd::Transpose(-12)).key("Ctrl+Down"),
                 PItem::sep(),
-                item("Insert space", NCmd::InsertSpace),
-                item("Delete space", NCmd::DeleteSpace),
+                item("Insert space", NCmd::InsertSpace).key("Ctrl+Ins"),
+                item("Delete space", NCmd::DeleteSpace).key("Ctrl+Del"),
+                item("Slice & insert space", NCmd::SliceInsertSpace).key("Ctrl+Alt+Ins"),
                 item("Trim selection", NCmd::TrimSelection),
                 item("Discard lengths", NCmd::DiscardLengths).key("Shift+D"),
                 item("Mute", NCmd::Mute(true)).key("Alt+M"),
@@ -206,7 +232,10 @@ pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
                 item("Select by color", NCmd::SelectByColor).key("Shift+C"),
                 item("Select overlapping notes", NCmd::SelectOverlapping),
                 item("Select stacked notes", NCmd::SelectStacked),
+                item("Select odd", NCmd::SelectOdd).key("Shift+O"),
                 item("Select time around selection", NCmd::SelectTimeAround).key("Ctrl+Enter"),
+                item("Select previous time", NCmd::SelectTime(-1)).key("Ctrl+Left"),
+                item("Select next time", NCmd::SelectTime(1)).key("Ctrl+Right"),
             ],
         ),
         PItem::sub("Group", vec![item("Group", NCmd::Group).key("Shift+G"), item("Ungroup", NCmd::Ungroup).key("Alt+G")]),
@@ -217,15 +246,18 @@ pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
                 item("Note grid highlights", NCmd::Highlights).key("Alt+B").mark(Mark::Check(s.piano.highlights)),
                 PItem { children: scale_items(s), ..item("Scale highlighting", NCmd::ScaleMenu) },
                 item("Show chord name for selection", NCmd::ChordName).mark(Mark::Check(s.piano.chord_name)),
+                item("Center", NCmd::Center).key("Shift+0"),
             ],
         ),
-        PItem::sub("Zoom", vec![item("Zoom in", NCmd::Zoom(1)).key("Page Up"), item("Zoom out", NCmd::Zoom(-1)).key("Page Down")]),
+        PItem::sub("Zoom", vec![item("Zoom in", NCmd::Zoom(1)).key("Page Up"), item("Zoom out", NCmd::Zoom(-1)).key("Page Down"),
+                item("Zoom out far", NCmd::ZoomFar).key("Shift+4"), item("On selection", NCmd::ZoomRange).key("Shift+5"), item("Fit notes", NCmd::ZoomNotes).key("Shift+6")]),
         PItem::sub(
             "Time markers",
             vec![
                 item("Add one", NCmd::AddMarker).key("Alt+T"),
                 item("Add auto", NCmd::MarkerAuto),
                 item("Add two", NCmd::MarkerTwo),
+                PItem::sub("Add one every", [(1, "Bar"), (2, "2 bars"), (4, "4 bars"), (8, "8 bars")].map(|(n, l)| item(l, NCmd::MarkersEvery(n))).to_vec()),
                 item("Delete", NCmd::MarkersDelete),
             ],
         ),
@@ -372,6 +404,16 @@ pub fn key(app: &mut App, key: &crate::keys::Key, ctrl: bool, alt: bool) -> bool
         Key::Character(c) if alt && !ctrl && is(c, "o") => NCmd::Dialog(crate::piano_dlg::Tool::Lfo),
         Key::Character(c) if alt && !ctrl && is(c, "r") => NCmd::Dialog(crate::piano_dlg::Tool::Randomize),
         Key::Character(c) if alt && !ctrl && !shift && is(c, "d") => NCmd::DetectChords,
+        Key::Named(NamedKey::Insert) if ctrl && !alt && !shift => NCmd::InsertSpace,
+        Key::Named(NamedKey::Insert) if ctrl && alt && !shift => NCmd::SliceInsertSpace,
+        Key::Named(NamedKey::Delete) if ctrl && !alt && !shift => NCmd::DeleteSpace,
+        Key::Named(NamedKey::ArrowLeft) if ctrl && !alt && !shift => NCmd::SelectTime(-1),
+        Key::Named(NamedKey::ArrowRight) if ctrl && !alt && !shift => NCmd::SelectTime(1),
+        Key::Character(c) if shift && !ctrl && !alt && (c == "$" || c == "4") => NCmd::ZoomFar,
+        Key::Character(c) if shift && !ctrl && !alt && (c == "%" || c == "5") => NCmd::ZoomRange,
+        Key::Character(c) if shift && !ctrl && !alt && (c == "^" || c == "6") => NCmd::ZoomNotes,
+        Key::Character(c) if shift && !ctrl && !alt && is(c, "o") => NCmd::SelectOdd,
+        Key::Character(c) if shift && !ctrl && !alt && (c == ")" || c == "0") => NCmd::Center,
         Key::Character(c) if alt && !ctrl && is(c, "v") => NCmd::Ghosts,
         Key::Character(c) if alt && !ctrl && !shift && is(c, "b") => NCmd::Highlights,
         Key::Character(c) if alt && !ctrl && !shift && is(c, "t") => NCmd::AddMarker,
@@ -659,6 +701,107 @@ pub fn run(app: &mut App, cmd: NCmd) -> Option<String> {
                 s.session.dirty = true;
             }
             done(moved, if matches!(cmd, NCmd::Rotate(_)) { "rotated" } else { "shifted" })
+        }
+        NCmd::Articulate(pct) => {
+            let what = if pct < 60 { "staccato" } else { "portato" };
+            done(apply(s, |_, ns| ns.into_iter().map(|n| Note { length: (n.length * pct / 100).max(1), ..n }).collect()), what)
+        }
+        NCmd::Center => {
+            let grid = app.piano_grid?;
+            let ppq = f32::from(s.session.project.ppq.max(4));
+            let view = grid.w / s.piano.px_per_beat * ppq;
+            s.piano.scroll_x = (s.session.pat_pos as f32 - view / 2.0).max(0.0);
+            app.invalidate();
+            return None;
+        }
+        NCmd::SelectOdd => {
+            let ch = piano::channel(s)?;
+            let step = u32::from(s.session.project.ppq.max(4)) / 4;
+            let odd: Vec<usize> = piano::notes(&s.session).iter().enumerate().filter(|(_, n)| n.channel == ch && n.position % step != 0).map(|(i, _)| i).collect();
+            let n = odd.len();
+            s.piano.select(s.pattern(), ch, odd);
+            format!("Piano roll: selected {n} notes off the step grid")
+        }
+        NCmd::SelectTime(dir) => {
+            let Some((a, b)) = s.piano.range.filter(|(a, b)| b > a) else {
+                return Some("Piano roll: select a time range first".into());
+            };
+            let w = i64::from(b - a) * i64::from(dir);
+            let a2 = (i64::from(a) + w).max(0) as u32;
+            s.piano.range = Some((a2, a2 + (b - a)));
+            return None;
+        }
+        NCmd::SliceInsertSpace => {
+            let Some((a, _)) = s.piano.range.filter(|(a, b)| b > a) else {
+                return Some("Piano roll: select a time range first".into());
+            };
+            let ch = piano::channel(s)?;
+            piano::snapshot_as(&mut s.session, "Piano roll slice and insert space");
+            let p = piano::pattern_mut(&mut s.session);
+            let tails: Vec<Note> = p
+                .notes
+                .iter_mut()
+                .filter(|n| n.channel == ch && n.position < a && n.position + n.length > a)
+                .map(|n| {
+                    let end = n.position + n.length;
+                    n.length = a - n.position;
+                    Note { position: a, length: end - a, ..*n }
+                })
+                .collect();
+            p.notes.extend(tails);
+            // The cut happened inside this command's own undo step: insert without taking another.
+            let (a, b) = s.piano.range.unwrap_or((a, a));
+            let d = b - a;
+            piano::pattern_mut(&mut s.session).notes.iter_mut().filter(|n| n.channel == ch && n.position >= a).for_each(|n| n.position += d);
+            s.piano.clear_selection();
+            s.session.dirty = true;
+            format!("Piano roll: sliced and inserted {d} ticks of space")
+        }
+        NCmd::MarkersEvery(bars) => {
+            let Some((a, b)) = s.piano.range.filter(|(a, b)| b > a) else {
+                return Some("Piano roll: select a time range first".into());
+            };
+            let every = u32::from(s.session.project.ppq.max(4)) * 4 * bars.max(1);
+            piano::snapshot_as(&mut s.session, "Piano roll add markers");
+            let mut t = a.div_ceil(every) * every;
+            let mut n = 0;
+            while t < b {
+                let name = format!("Bar {}", t / (every / bars.max(1)) + 1);
+                add_named_marker(s, t, Some(&name));
+                n += 1;
+                t += every;
+            }
+            format!("Piano roll: added {n} markers")
+        }
+        NCmd::ZoomFar | NCmd::ZoomRange | NCmd::ZoomNotes => {
+            let grid = app.piano_grid?;
+            let ppq = f32::from(s.session.project.ppq.max(4));
+            let span = match cmd {
+                NCmd::ZoomFar => None,
+                NCmd::ZoomRange => s.piano.range.filter(|(a, b)| b > a),
+                _ => {
+                    let ch = piano::channel(s)?;
+                    let notes = piano::notes(&s.session);
+                    let mine: Vec<&Note> = notes.iter().filter(|n| n.channel == ch).collect();
+                    let a = mine.iter().map(|n| n.position).min();
+                    let b = mine.iter().map(|n| n.position + piano::shown_len(&s.session, n)).max();
+                    a.zip(b).filter(|(a, b)| b > a)
+                }
+            };
+            let p = &mut s.piano;
+            match span {
+                Some((a, b)) => {
+                    p.px_per_beat = (grid.w / ((b - a) as f32 / ppq)).clamp(6.0, 1600.0);
+                    p.scroll_x = a as f32;
+                }
+                None if cmd == NCmd::ZoomFar => {
+                    p.px_per_beat = 6.0;
+                    p.scroll_x = 0.0;
+                }
+                None => return Some("Piano roll: nothing to zoom to".into()),
+            }
+            app.invalidate();
+            return None;
         }
         NCmd::InsertSpace | NCmd::DeleteSpace => {
             let Some((a, b)) = s.piano.range.filter(|(a, b)| b > a) else {

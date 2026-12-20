@@ -424,14 +424,13 @@ fn arrow_button(ui: &mut Ui, b: Rect, dir: u8, target: Scroll) {
     kit::scroll_arrow_button(ui.c, ui.t, b, d, st);
 }
 
-/// The square button with a dot above the vertical scroll bar (§1a): not available yet, greyed out.
+/// The square button with a dot above the vertical scroll bar (§1a): the Piano roll menu's View entries.
 fn corner_button(ui: &mut Ui, b: Rect) {
     use os_ui::kit;
-    ui.off(b, "Piano roll view options");
-    kit::flat_button(ui.c, ui.t, b, kit::State::NORMAL.with_disabled(true));
+    let hov = ui.hit(b, Action::PianoViewMenu, "Piano roll view options");
+    kit::flat_button(ui.c, ui.t, b, kit::State::new(hov, false, false));
     let (cx, cy) = ((b.x + b.w / 2.0).round(), (b.y + b.h / 2.0).round());
     ui.c.fill_rect(Rect::new(cx - 2.0, cy - 2.0, 3.0, 3.0), ui.t.s(0x000000));
-    ui.veil(b, ui.t.scrollbar);
 }
 
 /// Toolbar icons in the title bar (§2): the editing tools and undo; the menus and helpers that are not available yet
