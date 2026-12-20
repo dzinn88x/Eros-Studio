@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Plugin parameters in the app: the parameter lists of hosted instances (shown in the browser, "Show all parameters"),
 //! the last tweaked parameter (Tools / Add menus), the parameter menu, and automation clips on plugin parameters
@@ -196,7 +196,7 @@ pub fn driving_clip(s: &crate::session::Session, t: u32) -> Option<u16> {
         .find(|&ch| s.project.automation(ch).is_some_and(|a| a.targets.contains(&t)))
 }
 
-/// Stepped parameters with up to this many steps list every value under "Set..." (a Lemon Studio choice).
+/// Stepped parameters with up to this many steps list every value under "Set..." (a Eros Studio choice).
 pub const SET_STEPS: u32 = 32;
 
 /// A slot's row label under Effects: "<slot plugin> (<track name>)" (FL observed, spec §6).

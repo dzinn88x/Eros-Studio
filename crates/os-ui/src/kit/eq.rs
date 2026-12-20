@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Widgets of the EQ look (Lemon Parametric EQ): arc knobs, rounded buttons, fader slots and handles, band tokens.
 //! Lemon design only (the plugins have no Classic look); band colours are the caller's.

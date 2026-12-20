@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The interface's side of `crate::presets` (step 9: the session's side stays there).
 
@@ -164,7 +164,7 @@ pub fn run(app: &mut App, c: PCmd) -> Option<String> {
 
 /// Loads preset `path` (any [`IMPORT_EXTS`] type, or a factory preset) into the instance under `key` at the user's
 /// request; returns the status message. One undo step, "Plugin preset", that brings back the state, the preset shown
-/// and the channel's or slot's name (`control::state_edit`). Lemon Studio's choice: the original's own behaviour was
+/// and the channel's or slot's name (`control::state_edit`). Eros Studio's choice: the original's own behaviour was
 /// not looked at.
 pub fn load_into(app: &mut App, key: usize, path: &Path) -> Option<String> {
     load_with(&mut app.state.session, key, path, true)
@@ -202,7 +202,7 @@ pub fn save_chosen(app: &mut App, key: usize, target: PathBuf) -> Option<String>
 }
 
 /// The file chosen in Import preset...: its presets are copied into the plugin's folder (a bank's into a sub-folder
-/// named after it), as Lemon Studio presets, and the first one loads. Returns the status message.
+/// named after it), as Eros Studio presets, and the first one loads. Returns the status message.
 pub fn import_chosen(app: &mut App, key: usize, file: PathBuf) -> Option<String> {
     let h = header(app, key)?;
     let d = app.state.session.plugins.descriptor(key)?;
@@ -418,7 +418,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// An effect inside a container has its presets as a slot's effect has (Lemon Studio's design: spec
+    /// An effect inside a container has its presets as a slot's effect has (Eros Studio's design: spec
     /// plugins/patcher/README.md §4.2): the window menu and the title-bar box list them and a preset loads into it; no
     /// channel is renamed after it.
     #[test]

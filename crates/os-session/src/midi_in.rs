@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! MIDI devices: the input and output devices the system lists, the enabled inputs opened (a device seen for the
 //! first time is enabled), their messages queued for the UI, a watcher that notices devices added or removed, and the
@@ -63,7 +63,7 @@ pub enum Msg {
     Spp(u16),
 }
 
-/// The message in `bytes` (one whole short message), if it is one Lemon Studio uses. Note on with velocity 0 is a note
+/// The message in `bytes` (one whole short message), if it is one Eros Studio uses. Note on with velocity 0 is a note
 /// off; clock, active sensing, SysEx and MTC are not messages here (the clock is `ExtClock`'s).
 pub fn parse(bytes: &[u8]) -> Option<Msg> {
     let (&status, rest) = bytes.split_first()?;
@@ -235,11 +235,11 @@ pub struct MidiIn {
     changed: Arc<AtomicBool>,
 }
 
-/// The name Lemon Studio's connections show in the system's MIDI routing (ALSA / JACK clients).
+/// The name Eros Studio's connections show in the system's MIDI routing (ALSA / JACK clients).
 pub const CLIENT: &str = "Eros Studio";
 
-/// Whether `name` is one of Lemon Studio's own ports (ALSA lists the ports of its output connections as inputs too):
-/// read, it would hear everything Lemon Studio sends (its MIDI out, the clock) as if a device had played it.
+/// Whether `name` is one of Eros Studio's own ports (ALSA lists the ports of its output connections as inputs too):
+/// read, it would hear everything Eros Studio sends (its MIDI out, the clock) as if a device had played it.
 pub fn own(name: &str) -> bool {
     name.strip_prefix(CLIENT).is_some_and(|rest| rest.starts_with(':'))
 }

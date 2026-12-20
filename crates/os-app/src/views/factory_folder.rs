@@ -1,10 +1,10 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Settings ▸ File ▸ FL Studio factory content folder, drawn as the User data folder group is laid out (Reset, the
 //! folder button and the path, spec: ui/settings.md "File"). What it does: `crate::factory_folder`.
-// spec: flp/sample-paths.md "For Lemon Studio"
+// spec: flp/sample-paths.md "For Eros Studio"
 
 use os_ui::{Font, Rect};
 

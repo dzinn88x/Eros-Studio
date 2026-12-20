@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! A simulated output device: no sound card, a thread that asks the mix for a block on a clock, at a chosen buffer
 //! length and rate, as a device's callback does. It opens in place of the audio settings' device while one is set
@@ -211,7 +211,7 @@ pub(super) fn open(c: Config, xruns: &Arc<std::sync::atomic::AtomicU64>) -> Resu
     let stop = Arc::new(AtomicBool::new(false));
     let period = Duration::from_nanos(u64::from(c.block) * 1_000_000_000 / u64::from(c.rate));
     let thread = std::thread::Builder::new()
-        .name("lemonstudio-sim-device".into())
+        .name("erosstudio-sim-device".into())
         .spawn({
             let (stop, errors) = (stop.clone(), errors.clone());
             move || {

@@ -1,10 +1,10 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The metronome: while its switch is on, a click on every beat of the playing position (the bar's beat: a quarter
 //! in x/4, an eighth in 3/8), accented on every `numerator`-th, added to the master track's input (so the master track and the main volume apply to it). Live
-//! playback only: an export never clicks. The five sounds are Lemon Studio's own, synthesized here.
+//! playback only: an export never clicks. The five sounds are Eros Studio's own, synthesized here.
 // spec: ui/metronome.md
 
 use std::f64::consts::TAU;
@@ -52,7 +52,7 @@ impl Sound {
     }
 }
 
-/// The volume rows of the sound menu, in dB (spec §2, Lemon Studio's own).
+/// The volume rows of the sound menu, in dB (spec §2, Eros Studio's own).
 pub const VOLUMES: [i8; 7] = [-12, -6, 0, 3, 6, 9, 12];
 /// The volumes the settings file may hold (spec §3).
 pub const VOLUME_MIN: i8 = -24;

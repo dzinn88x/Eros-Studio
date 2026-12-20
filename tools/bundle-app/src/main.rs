@@ -1,27 +1,27 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! `cargo run -p bundle-app [-- --install]` (macOS): builds Lemon Studio in release mode and writes
-//! `<target>/bundled/Lemon Studio.app`: the program, its icon and an `Info.plist` that lets the Finder open `.flp`
+//! `cargo run -p bundle-app [-- --install]` (macOS): builds Eros Studio in release mode and writes
+//! `<target>/bundled/Eros Studio.app`: the program, its icon and an `Info.plist` that lets the Finder open `.flp`
 //! projects with it and says why it uses the microphone (without that, macOS does not let an app hear its audio
 //! inputs: the mixer tracks' inputs and audio recording). The icon is made from the Icon Composer document
-//! `assets/logo/macOS.icon` by `tools/logo/macos-icon.sh`: `assets/lemonstudio.car` (the bundle's `Assets.car`) is the
-//! icon macOS 26 and later draw, in every appearance, and `assets/lemonstudio.icns` the one older macOS shows. The
+//! `assets/logo/macOS.icon` by `tools/logo/macos-icon.sh`: `assets/erosstudio.car` (the bundle's `Assets.car`) is the
+//! icon macOS 26 and later draw, in every appearance, and `assets/erosstudio.icns` the one older macOS shows. The
 //! bundle is signed ad hoc, as Apple silicon requires of any program it runs. `--install` copies it to
 //! `~/Applications`.
 //!
 //! The release workflow builds with `LEMON_VERSION` set (a nightly's `YEAR.MONTH.DAY.N`, or a release's semantic
 //! version), which the bundle's version follows; otherwise it is the workspace's. With `LEMON_CHANNEL` set to `nightly`
-//! it is `Lemon Studio Nightly.app`, an app of its own beside Lemon Studio, with the icon made from
+//! it is `Eros Studio Nightly.app`, an app of its own beside Eros Studio, with the icon made from
 //! `assets/logo/macOS-nightly.icon` (`tools/logo/macos-icon.sh nightly`).
 //!
-//! The macOS counterpart of Linux's desktop entry (`crates/os-app/assets/lemonstudio.desktop`).
+//! The macOS counterpart of Linux's desktop entry (`crates/os-app/assets/erosstudio.desktop`).
 
 use std::path::PathBuf;
 use std::process::Command;
 
-const EXE: &str = "lemonstudio";
+const EXE: &str = "erosstudio";
 
 /// What the bundle is called, and which icon it has.
 struct Identity {
@@ -33,9 +33,9 @@ struct Identity {
 
 fn identity(channel: Option<&str>) -> Identity {
     if channel == Some("nightly") {
-        Identity { name: "Lemon Studio Nightly", identifier: "io.github.itsalphaneon.lemonstudio.nightly", icon: "lemonstudio-nightly" }
+        Identity { name: "Eros Studio Nightly", identifier: "io.github.itsalphaneon.lemonstudio.nightly", icon: "erosstudio-nightly" }
     } else {
-        Identity { name: "Lemon Studio", identifier: "io.github.itsalphaneon.lemonstudio", icon: "lemonstudio" }
+        Identity { name: "Eros Studio", identifier: "io.github.itsalphaneon.lemonstudio", icon: "erosstudio" }
     }
 }
 
@@ -50,7 +50,7 @@ fn main() {
     let target = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|| root.join("target"));
     let target = if target.is_relative() { root.join(target) } else { target };
     let ok = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-        .args(["build", "--release", "--bin", EXE, "-p", "lemonstudio"])
+        .args(["build", "--release", "--bin", EXE, "-p", "erosstudio"])
         .current_dir(&root)
         .env("CARGO_TARGET_DIR", &target)
         .status()
@@ -135,7 +135,7 @@ fn info_plist(id: &Identity) -> String {
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Lemon Studio records and monitors your audio inputs on its mixer tracks.</string>
+	<string>Eros Studio records and monitors your audio inputs on its mixer tracks.</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -165,15 +165,15 @@ mod tests {
     #[test]
     fn a_nightly_is_an_app_of_its_own() {
         let plist = info_plist(&identity(Some("nightly")));
-        assert!(plist.contains("<string>Lemon Studio Nightly</string>") && plist.contains("<string>io.github.itsalphaneon.lemonstudio.nightly</string>"), "{plist}");
+        assert!(plist.contains("<string>Eros Studio Nightly</string>") && plist.contains("<string>io.github.itsalphaneon.lemonstudio.nightly</string>"), "{plist}");
         for channel in [None, Some("stable")] {
             let id = identity(channel);
             let plist = info_plist(&id);
-            assert_eq!(id.icon, "lemonstudio");
-            assert!(plist.contains("<string>Lemon Studio</string>") && plist.contains("<string>io.github.itsalphaneon.lemonstudio</string>"), "{plist}");
+            assert_eq!(id.icon, "erosstudio");
+            assert!(plist.contains("<string>Eros Studio</string>") && plist.contains("<string>io.github.itsalphaneon.lemonstudio</string>"), "{plist}");
         }
         // Both name the icon in the catalog as macos-icon.sh compiles it.
         let nightly = info_plist(&identity(Some("nightly")));
-        assert!(nightly.contains("<key>CFBundleIconName</key>\n\t<string>lemonstudio</string>"), "{nightly}");
+        assert!(nightly.contains("<key>CFBundleIconName</key>\n\t<string>erosstudio</string>"), "{nightly}");
     }
 }

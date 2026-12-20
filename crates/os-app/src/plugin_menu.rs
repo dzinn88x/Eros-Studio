@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Plugin menus (the full-screen plugin picker is retired): Add one ▸, Insert ▸, Replace ▸ and the other submenus list
 //! the installed plugins in the app's own popup, and a pick adds the plugin where that menu says. What opened a plugin
@@ -249,7 +249,7 @@ pub fn open_hosted(s: &mut crate::app::State, id: u32, row: usize, sampler: bool
 /// Generator `index` in place of rack row `row`'s (channel menu and plugin window menu > Replace ▸; FL: "the plugin list
 /// of Add one", spec ui/channel-rack.md §18). The channel keeps its row, notes and steps, mixer track, levels and
 /// Misc settings; its old instance goes, the new one starts from its defaults, and the channel takes the new
-/// plugin's name. Lemon Studio choice where FL was not measured: the name follows the plugin. One undo step, "Replace
+/// plugin's name. Eros Studio choice where FL was not measured: the name follows the plugin. One undo step, "Replace
 /// channel" (`Command::ReplaceInstrument`): the channel takes a new id, so its old instrument, kept by the old one's
 /// (`Plugins::keep`), comes back with an undo and the new one with a redo (`control::host`).
 pub fn replace_generator(app: &mut App, index: usize, row: usize) -> Option<String> {

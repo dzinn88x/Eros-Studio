@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The interface's side of `crate::container` (step 9: the session's side stays there).
 
@@ -287,7 +287,7 @@ impl App {
     /// The browser's container entry dropped on the mixer (spec: plugins/patcher/README.md §3.3 "Shift+drop", §2.8):
     /// with Shift on a filled slot `slot` of the current track, Wrap in container on it, the same one undo step as the
     /// slot menu's; else an empty container in that slot (replacing its plugin, as an effect dropped there does) or in
-    /// the track's first free slot, one step "Add effect". Lemon Studio's own: a Shift+drop on an empty slot or beside
+    /// the track's first free slot, one step "Add effect". Eros Studio's own: a Shift+drop on an empty slot or beside
     /// the slots is a plain drop, as there is no plugin to wrap.
     pub fn drop_container_on_slot(&mut self, slot: Option<u8>, shift: bool) -> Option<String> {
         let t = self.state.selected_mixer;
@@ -305,7 +305,7 @@ impl App {
     /// The browser's container entry dropped on the channel rack (spec: plugins/patcher/README.md §3.3 "Shift+drop",
     /// §2.8): with Shift on rack row `row`, the channel menu's Wrap in container on it (one undo step; a channel whose
     /// plugin cannot be wrapped says so and stays as it is); else a new channel at the bottom of the rack holding an
-    /// empty container, as a generator dropped on the rack adds one, one step "Add channel". Lemon Studio's own: a
+    /// empty container, as a generator dropped on the rack adds one, one step "Add channel". Eros Studio's own: a
     /// Shift+drop beside the rows is a plain drop.
     pub fn drop_container_on_rack(&mut self, row: Option<usize>, shift: bool) -> Option<String> {
         if let Some(r) = row.filter(|_| shift) {

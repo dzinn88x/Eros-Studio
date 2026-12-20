@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Chord names for a set of keys, with inversions and extended chords (Lemon Studio's own rule, not FL's): the piano
+//! Chord names for a set of keys, with inversions and extended chords (Eros Studio's own rule, not FL's): the piano
 //! roll's Detect chords names the chords it marks with it.
 //!
 //! The pitch classes of the keys are matched exactly against a table of chord shapes (triads, suspended, sixth, seventh,

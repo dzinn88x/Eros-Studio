@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The interface's side of `crate::loading` (step 9: the session's side stays there).
 
@@ -33,7 +33,7 @@ pub fn panel(c: &mut Canvas, t: &os_theme::Palette, title: &str, status: &str, p
     }
 }
 
-/// The progress panel, centred in the window (Lemon Studio design, spec: ui/project-loading.md §3).
+/// The progress panel, centred in the window (Eros Studio design, spec: ui/project-loading.md §3).
 pub fn panel_rect(screen: (f32, f32)) -> Rect {
     let (w, h) = (420.0, 92.0);
     Rect::new(((screen.0 - w) / 2.0).round(), ((screen.1 - h) / 2.0).round(), w, h)

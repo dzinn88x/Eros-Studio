@@ -1,11 +1,11 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Auto-bypass when silent, the original's "Smart disable" (spec: audio/auto-bypass.md): a mixer slot whose effect has
 //! heard and put out silence for its hold time stops running the effect, and runs it again as soon as sound reaches it.
 //! The switch is per slot (`os_model::MixerTrack::slot_cpu`, `PluginCpu::smart_disable`) and, over all of them, the program's Audio ▸ CPU setting.
-//! How the original tells silence was not measured: the level and the hold times are Lemon Studio's.
+//! How the original tells silence was not measured: the level and the hold times are Eros Studio's.
 
 /// The program-wide switch (Audio settings ▸ CPU ▸ Auto-bypass when silent), on by default.
 #[cfg(not(test))]

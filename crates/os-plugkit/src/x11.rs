@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! X11 parts of a Lemon plugin editor (Linux; XWayland under Wayland): the editor's window, a child of the host's, run
 //! on a GUI thread of its own with its own connection, as other plugin toolkits do on Linux (any host works, none has to
@@ -308,7 +308,7 @@ impl Window {
             let utf8 = atom(b"UTF8_STRING")?;
             c.change_property8(PropMode::REPLACE, win, AtomEnum::WM_NAME, AtomEnum::STRING, title.as_bytes())?;
             c.change_property8(PropMode::REPLACE, win, atom(b"_NET_WM_NAME")?, utf8, title.as_bytes())?;
-            c.change_property8(PropMode::REPLACE, win, AtomEnum::WM_CLASS, AtomEnum::STRING, b"lemonstudio\0LemonStudio\0")?;
+            c.change_property8(PropMode::REPLACE, win, AtomEnum::WM_CLASS, AtomEnum::STRING, b"erosstudio\0ErosStudio\0")?;
             c.change_property32(PropMode::REPLACE, win, atom(b"_NET_WM_PID")?, AtomEnum::CARDINAL, &[std::process::id()])?;
             c.change_property32(PropMode::REPLACE, win, atom(b"_NET_WM_WINDOW_TYPE")?, AtomEnum::ATOM, &[atom(b"_NET_WM_WINDOW_TYPE_NORMAL")?])?;
             let motif = atom(b"_MOTIF_WM_HINTS")?;

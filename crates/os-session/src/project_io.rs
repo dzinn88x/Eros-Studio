@@ -1,9 +1,9 @@
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Opening and saving, the session's half: a project file read into the session, and the project as playback and the
-//! hosted plugins have it written to a file. The interface adds what is its own (the views, Lemon Studio's state, the
+//! hosted plugins have it written to a file. The interface adds what is its own (the views, Eros Studio's state, the
 //! time spent: `App::open`, `App::write_project`).
 
 #![allow(deprecated)] // writes the project directly (`crate::locked`; control-plane step 14 removes this)
@@ -97,7 +97,7 @@ pub fn write_in(
     if ses.project != before {
         ses.dirty = true;
     }
-    // A file Lemon Studio made before the project had a playlist has no arrangement block (FL's files always have
+    // A file Eros Studio made before the project had a playlist has no arrangement block (FL's files always have
     // one): build it again from the model, which holds everything that file stored.
     let lacks_playlist =
         ses.file.as_ref().and_then(|f| os_flp::project::load(f).ok()).is_some_and(|p| p.arrangements.is_empty())
@@ -206,7 +206,7 @@ pub fn open_in(ses: &mut Session, file: os_flp::FlpFile, mut project: os_model::
     );
     // Live notes use the new project.
     ses.dirty = true;
-    // Ids for what the file holds, before Lemon Studio's own state (which names channels by position) is applied.
+    // Ids for what the file holds, before Eros Studio's own state (which names channels by position) is applied.
     ses.control.settle(ses.project.get_mut());
 }
 
@@ -366,8 +366,8 @@ pub fn unsaved(ses: &Session, looks: &crate::lemon_state::Looks) -> bool {
 
 /// The file just written holds the model's channels and mixer tracks in order: each one's file block is its position
 /// (os-flp `apply` follows moved channels and the effect slots of moved mixer tracks by these).
-/// Makes the file written to `target` a `.lemon` file (Lemon Studio's chunks around the FLP's, saved by this version,
-/// with `extra`: Lemon Studio's own state, `crate::lemon_state`), or a plain FLP for a target named `.flp`, which has no
+/// Makes the file written to `target` a `.lemon` file (Eros Studio's chunks around the FLP's, saved by this version,
+/// with `extra`: Eros Studio's own state, `crate::lemon_state`), or a plain FLP for a target named `.flp`, which has no
 /// place for `extra` (spec: flp/lemon-format.md).
 pub fn lemon_or_flp(
     file: &mut os_flp::FlpFile,

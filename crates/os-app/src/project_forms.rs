@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The project's forms, shown as dialogs (`dialog::Body::Project`): Rename project (Settings ▸ Project ▸ Data folder ▸
 //! Rename), and the Save as and New project forms (`crate::save_form`). What Rename does once answered:

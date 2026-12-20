@@ -1,11 +1,11 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Context menus: the component handler answers `IComponentHandler3`, whose `createContextMenu` gives the plug-in an
 //! `IContextMenu` holding the host's entries for the parameter right-clicked in its editor ("Create automation clip").
 //! The plug-in shows them in a menu of its own, or adds its entries and asks the host to pop the whole menu up: the
-//! host keeps a copy (with its own references to the targets) for the app, which shows it as one of Lemon Studio's
+//! host keeps a copy (with its own references to the targets) for the app, which shows it as one of Eros Studio's
 //! popups (`os_host::Plugin::take_menu`); a pick runs later on the UI thread (`os_host::Plugin::menu_done`).
 // spec: plugins/vst3-hosting.md §9, plugins/plugin-parameters.md §6 (plugin knob menus)
 

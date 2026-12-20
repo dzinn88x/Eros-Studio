@@ -1,6 +1,6 @@
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Stable ids (`os_model::Id`) for the project's channels, patterns, mixer tracks, arrangements, playlist clips, mixer
 //! slots' plugins, notes, control points, time markers, playlist tracks and automation points. A project file stores none, and any code may add or copy one of these, so the session gives

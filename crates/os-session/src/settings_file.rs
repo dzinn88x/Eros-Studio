@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The program's choices that outlive a run: one file in the user folder, `settings.txt`, never the project. Every
 //! app-wide choice the user makes and should find again at the next start is kept here under a stable key; a new
@@ -8,7 +8,7 @@
 //!
 //! The file is `key=value` lines. A key's value is its last line's; setting one replaces its first line (dropping any
 //! later one) or adds a line at the end; lines of keys this version does not know are written back as they were, so an
-//! older or newer Lemon Studio keeps what the other wrote. A missing or unreadable value is the reader's default. The
+//! older or newer Eros Studio keeps what the other wrote. A missing or unreadable value is the reader's default. The
 //! file is read when its store is made (`SettingsStore::at`) and written whole whenever a value changes. A session has its
 //! store (`Session::settings`); tests keep theirs in memory and never read or write the user folder.
 //!
@@ -60,7 +60,7 @@ impl Store {
     }
 }
 
-/// The settings a session keeps: `settings.txt` of a folder (the user folder for Lemon Studio), or memory only (tests,
+/// The settings a session keeps: `settings.txt` of a folder (the user folder for Eros Studio), or memory only (tests,
 /// a frontend that keeps none). Clones share one store.
 #[derive(Clone, Debug, Default)]
 pub struct SettingsStore {

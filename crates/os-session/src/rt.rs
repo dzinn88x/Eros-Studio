@@ -2,7 +2,7 @@
 // Copyright (C) 2026 thacer13
 // Copyright (C) 2026 adaster98
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Real-time priority for the audio threads (Linux): the feeder that renders and the device callback that hands its
 //! blocks over (`transport`, `device`). At normal priority they share the CPU with everything else, and a busy machine

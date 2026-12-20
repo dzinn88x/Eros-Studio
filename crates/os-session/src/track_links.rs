@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Audio tracks and instrument tracks: playlist tracks linked to a mixer track or to a channel. The link is the track
 //! record's (`os_model::TrackLink`); this module makes and drops links (the mixer's Assign to new Audio track(s) and
@@ -16,7 +16,7 @@ use os_model::{ChannelKind, ClipSource, TrackLink};
 use crate::edit::playlist::TRACKS;
 use crate::edit::playlist::{arr_mut, clips, track_info};
 
-/// Undo step names: the original's History entry for linking (spec: ui/one-click-recording.md §1), and Lemon Studio's
+/// Undo step names: the original's History entry for linking (spec: ui/one-click-recording.md §1), and Eros Studio's
 /// for the others.
 pub const ASSIGN_AUDIO: &str = "Assign to audio track(s)";
 pub const UNASSIGN_AUDIO: &str = "Unassign audio track(s)";

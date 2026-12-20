@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The Misc tab's values <-> the channel model (`os_model::ChannelMisc`). The page (`misc_page`) works in knob
 //! units (0..1, bipolar knobs centred at 0.5); the model keeps bipolar knobs as -1..1.
@@ -314,7 +314,7 @@ impl M {
         M::LayerFade,
     ];
 
-    /// Hint label (Lemon Studio wording).
+    /// Hint label (Eros Studio wording).
     pub fn label(self) -> &'static str {
         match self {
             M::LevelPan => "Panning adjustment",

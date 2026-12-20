@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 Samrat Dutta
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Audio device settings (Settings > Audio): the output device, the input device (`input`, for the mixer tracks'
 //! inputs when the output is not an ASIO driver), sample rate and buffer length. They are kept in the
@@ -33,7 +33,7 @@ pub struct AudioCfg {
     pub rate: Option<u32>,
     /// Buffer length, frames (`SMALLEST`: the device's smallest period, in exclusive mode).
     pub buffer: Option<u32>,
-    /// A Windows device in exclusive mode (Lemon Studio alone on it), on Linux an ALSA device opened directly; ignored
+    /// A Windows device in exclusive mode (Eros Studio alone on it), on Linux an ALSA device opened directly; ignored
     /// for an ASIO driver and on macOS.
     pub exclusive: bool,
     /// Input device by name (`None`: the system's default input, followed when it changes); ignored for an ASIO

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Plugin windows on Windows, with real frames (moved from `os_app::plugins` with the frames, control-plane step 10).
 
@@ -1415,7 +1415,7 @@ fn vst3_plugins_save_and_reopen() {
     assert_eq!(os_app::edit::mixer::slot_name(&b.state.session, 3, 2).as_deref(), Some("Lemon Parametric EQ"));
 }
 
-/// VST3 editors inside Lemon Studio's plugin frame, moved off every screen and captured with PrintWindow:
+/// VST3 editors inside Eros Studio's plugin frame, moved off every screen and captured with PrintWindow:
 /// `OS_SHOT_DIR=<dir> cargo test -p os-app --lib vst3_window_shots -- --ignored`.
 #[test]
 #[ignore]
@@ -1453,7 +1453,7 @@ fn vst3_window_shots() {
     }
 }
 
-/// The user's installed FL native effects show their own editors inside Lemon Studio's plugin frame (spec
+/// The user's installed FL native effects show their own editors inside Eros Studio's plugin frame (spec
 /// plugins/fruity-abi.md, "Editors"): frame moved off every screen, captured with PrintWindow, closed and opened
 /// again. Loads FL DLLs in-process, so ignored: `OS_SHOT_DIR=<dir> cargo test -p os-app --lib
 /// native_window_shots -- --ignored` (shots only when OS_SHOT_DIR is set). Skips without FL.

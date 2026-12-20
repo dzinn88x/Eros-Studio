@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! A plugin that runs in a helper process, as the host's own [`Plugin`]: the engine and the UI use it as they use any
 //! other instance. When the helper ends (a crash, a hang) the instance is stopped: an instrument plays silence, an

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The session's half of `crate::piano`: what reads and changes the project, apart from the interface (specs
 //! `roadmap/control-plane.md`, part 2, step 6).
@@ -83,7 +83,7 @@ pub fn scrub_keys(s: &crate::session::Session, ch: u16, ghosts: bool, from: f32,
     keys
 }
 
-/// Length used for drawing: a plain step (length 0) is shown one step long (Lemon Studio choice).
+/// Length used for drawing: a plain step (length 0) is shown one step long (Eros Studio choice).
 pub fn shown_len(s: &crate::session::Session, n: &Note) -> u32 {
     if n.length == 0 { u32::from(s.project.ppq.max(4)) / 4 } else { n.length }
 }

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 // spec: flp/events/*.md
 //
@@ -359,7 +359,7 @@ fn new_pattern_file() {
     for k in 1..=2u16 {
         project.patterns.push(Pattern {
             number: max + k,
-            name: Some(format!("Lemon Studio {k}")),
+            name: Some(format!("Eros Studio {k}")),
             color: Some(Rgb::new(200, 60 * k as u8, 40)),
             notes: (0..4).map(|s| Note { key: 60 + 4 * s as u16 * k, length: 48, ..Note::step(0, s * 96) }).collect(),
             controls: vec![ControlPoint::new(0, 0, ControlPoint::VOLUME, 6400)],

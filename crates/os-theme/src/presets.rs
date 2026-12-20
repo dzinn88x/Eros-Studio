@@ -1,12 +1,12 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Built-in themes, `.flstheme` files in `themes/` (parsed by `FlTheme::parse`). They colour either skin.
 // spec: ui/theme-presets.md
 //
 // Settings > Theme > Themes lists the Lemon and Citrus themes (the skins' own colours), these, then the user's own
-// `.flstheme` files from the `themes` folder in Lemon Studio's user folder (`os_paths::user_dir`).
+// `.flstheme` files from the `themes` folder in Eros Studio's user folder (`os_paths::user_dir`).
 
 macro_rules! presets {
     ($($name:literal),* $(,)?) => {

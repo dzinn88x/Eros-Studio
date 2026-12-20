@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! General ▸ Input ▸ Manage shortcuts: which F8 key runs the browser and the pickers, which modifier held while a
 //! MIDI file is imported shows its import window, and which modifier held while double-clicking an audio clip opens
@@ -41,7 +41,7 @@ pub const MIDI_WHEN_NECESSARY: Combo =
 pub const MIDI_EVERY_TIME: Combo =
     Combo { key: "midi_import_window_every_time", label: "Show every time", choices: MIDI_MODS, default: 1 };
 pub const MIDI_NEVER: Combo = Combo { key: "midi_import_window_never", label: "Don't show", choices: MIDI_MODS, default: 2 };
-/// Double-click on audio clips: the clip's properties. Lemon Studio has no clip properties window yet, so a
+/// Double-click on audio clips: the clip's properties. Eros Studio has no clip properties window yet, so a
 /// double-click with this row's modifier does nothing.
 pub const CLIP_PROPERTIES: Combo =
     Combo { key: "audio_clip_double_click_properties", label: "Show clip properties", choices: CLIP_MODS, default: 2 };

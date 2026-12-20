@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! FILE > Export audio (Ctrl+R) and Export MP3 (Shift+Ctrl+R): the Export form (`project_forms::Form::Export`), what
 //! its parts do, and the export it starts. `views::export_form` paints it; `export` writes the files.
@@ -523,7 +523,7 @@ impl App {
 
     /// The mixer track menu's File ▸ Render to wave file... on `tracks` (the selected ones, or the one clicked): the
     /// Export form with the last choices and WAV the only format ticked (others can be), named after the track when it
-    /// is one; Export writes each track's output (`ex::Job::tracks`). Lemon Studio's choice: the original renders the
+    /// is one; Export writes each track's output (`ex::Job::tracks`). Eros Studio's choice: the original renders the
     /// selected tracks to wave files, through a form that was not looked at.
     pub fn open_track_render(&mut self, tracks: Vec<u16>) {
         if self.state.session.export.is_some() || tracks.is_empty() {

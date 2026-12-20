@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! The shell's side of Options ▸ Detached (Lemon Studio's design, spec: ui/mixer.md §6.2): each detached window
+//! The shell's side of Options ▸ Detached (Eros Studio's design, spec: ui/mixer.md §6.2): each detached window
 //! (`App::detached_windows`) gets a native window of its own, made and dropped on the main event loop as the app asks,
 //! with its own surface and canvas. The app paints the window into it whole (`App::paint_detached`) and takes its
 //! mouse input on that window's surface (`App::on_surface`); its keys go where the main window's do, acting on its

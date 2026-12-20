@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The session: the open project and what goes with it (its history, the command layer, where it is saved, what
 //! playback still has to be told), apart from the interface's state. It lives inside `app::State` for now; the edits
@@ -78,7 +78,7 @@ pub struct Session {
     /// The running export is PATTERNS > Quick render as audio clip / Render and replace's (spec: ui/pattern-render.md):
     /// what to do with its file.
     pub pattern_render: Option<crate::pattern_render::Pending>,
-    /// The project, tempo and Lemon Studio's own saved state (`lemon_state::saved_form`) as last opened, saved or
+    /// The project, tempo and Eros Studio's own saved state (`lemon_state::saved_form`) as last opened, saved or
     /// created: anything else has unsaved changes.
     pub saved: (os_model::Project, f64, Vec<u8>),
     /// The Autosave timer and the last backup (spec: ui/settings-choices.md "Backup files").

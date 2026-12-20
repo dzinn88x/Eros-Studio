@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 ItsAlphaNeon
+# SPDX-License-Identifier: GPL-3.0-or-later
+# This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
+
 # Eros Studio: builds the app and the plugin helper (eros-plugin-host), then starts the app. Third-party CLAP and
 # VST 3 plugins run in helper processes by default (EROS_SANDBOX=0 turns it off; see docs/crash-guard-design.md).
 # Linux and macOS.
@@ -29,13 +33,13 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
 if [ "$build" = 1 ]; then
-    flags=(-p lemonstudio -p os-sandbox)
+    flags=(-p erosstudio -p os-sandbox)
     [ "$profile" = release ] && flags+=(--release)
     cargo build "${flags[@]}"
 fi
 
 target="${CARGO_TARGET_DIR:-$root/target}"
-app="$target/$profile/lemonstudio"
+app="$target/$profile/erosstudio"
 helper="$target/$profile/eros-plugin-host"
 for f in "$app" "$helper"; do
     [ -x "$f" ] || { echo "missing $f (run without --no-build)" >&2; exit 1; }

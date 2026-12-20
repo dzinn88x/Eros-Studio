@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The interface's side of `crate::init` (step 9: the session's side stays there).
 
@@ -334,7 +334,7 @@ mod tests {
         c.open(path.clone());
         assert!(!c.state.song_mode() && !pl::clips(&c.state.session).is_empty());
         assert_eq!(controls(&c), MOVED);
-        // Without event 9 (a file from before Lemon Studio wrote it): song mode, even with no clips.
+        // Without event 9 (a file from before Eros Studio wrote it): song mode, even with no clips.
         pl::arr_mut(&mut a.state.session).clips.clear();
         a.save_to(path.clone());
         let mut f = os_flp::FlpFile::parse(&std::fs::read(&path).unwrap()).unwrap();

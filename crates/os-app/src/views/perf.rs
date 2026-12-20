@@ -1,9 +1,9 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The Plugin performance monitor window: options row, sortable list of the hosted plugins' processing times.
-// spec: ui/plugin-performance.md (Lemon Studio layout)
+// spec: ui/plugin-performance.md (Eros Studio layout)
 
 use os_ui::kit::lemon as lk;
 use os_ui::{kit, Font, Rect};

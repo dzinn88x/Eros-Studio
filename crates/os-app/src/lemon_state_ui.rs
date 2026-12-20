@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The interface's side of `crate::lemon_state` (step 9: the session's side stays there).
 
@@ -14,7 +14,7 @@ use os_flp::{Event, FlpFile, Value, lemon};
 #[allow(unused_imports)]
 use crate::lemon_state::*;
 
-/// The `LMex` events holding the Lemon Studio state of `s` and `plugins`, in ID order. Set keyboard focus of all
+/// The `LMex` events holding the Eros Studio state of `s` and `plugins`, in ID order. Set keyboard focus of all
 /// plugins to ▸ is written only where it works (Windows and macOS); elsewhere the file's own event is kept.
 pub fn events(s: &State, plugins: &Plugins) -> Vec<Event> {
     events_in(&s.session, plugins, &looks(s))
@@ -310,7 +310,7 @@ mod tests {
 
     /// An FLP's icon numbers (a channel's event 155, a mixer track's event 95) open as the icons with the same picture
     /// (`playlist::FLP_ICONS`), other numbers as none. Saved as .lemon, the FLP events keep the file's numbers and the
-    /// icons come back from event 193, so one taken off in Lemon Studio stays off.
+    /// icons come back from event 193, so one taken off in Eros Studio stays off.
     #[test]
     fn flp_icon_numbers_open_as_icons() {
         let d = dir("flp_icons");

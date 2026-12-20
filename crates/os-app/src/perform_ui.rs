@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The interface's side of `crate::perform` (step 9: the session's side stays there).
 
@@ -27,7 +27,7 @@ fn ppq(s: &State) -> u32 {
 }
 
 /// The zone's columns: where each starts (§2). The time markers before the Start marker start them; without any,
-/// every bar does. Lemon Studio: what lies before the first marker belongs to the first column.
+/// every bar does. Eros Studio: what lies before the first marker belongs to the first column.
 pub fn columns(s: &State) -> Vec<u32> {
     let Some(z) = zone(s) else { return Vec::new() };
     let mut at: Vec<u32> = markers(&s.session).iter().filter(|m| m.kind != TimeMarker::START && m.position < z).map(|m| m.position).collect();
@@ -197,7 +197,7 @@ fn trigger_slot(s: &mut State, track: u16, col: usize, now: Option<u32>, instant
 }
 
 /// The Trigger sync unit (§3, §4): the track's `sync` setting for a clip of `len` ticks, or with note 127 held the
-/// global snap (Lemon Studio's reading of the manual's "Global Snap": Line and Cell count as a beat, (none) as no sync).
+/// global snap (Eros Studio's reading of the manual's "Global Snap": Line and Cell count as a beat, (none) as no sync).
 fn sync_unit(s: &State, sync: u8, len: u32) -> Option<u32> {
     use crate::playlist::Snap;
     if !s.session.perform.snap {

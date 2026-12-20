@@ -1,11 +1,11 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Skins: the shapes and base colours of a look over the same layout. A theme (`.flstheme`) colours whichever skin is
 //! in use.
 //!
-//! `Citrus` (formerly Classic) is the measured default look. `Lemon` is Lemon Studio's own look: neutral greys, one
+//! `Citrus` (formerly Classic) is the measured default look. `Lemon` is Eros Studio's own look: neutral greys, one
 //! lemon-yellow brand colour and rounded-square controls (knobs stay round). It re-colours every token and every
 //! role-mapped literal (`Palette::s/a/h/tx/led`) through a `DesignMap` (a neutral lightness ramp plus key colours), sets
 //! the tokens the map can't get right outright, and tells the widget kit which shape language to draw (`Style`). A
@@ -23,7 +23,7 @@ pub enum Design {
     /// The measured default look (named Classic before 2026-10-17).
     #[default]
     Citrus,
-    /// Lemon Studio's own look: lemon on neutral greys, rounded squares.
+    /// Eros Studio's own look: lemon on neutral greys, rounded squares.
     Lemon,
 }
 

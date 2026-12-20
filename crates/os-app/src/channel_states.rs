@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Channel states (Lemon Studio's design): a plugin window menu's "Save channel state as..." writes the channel, its
+//! Channel states (Eros Studio's design): a plugin window menu's "Save channel state as..." writes the channel, its
 //! settings and its plugin's state, to a file in the user folder's `Channel presets`; "Browse channel states" shows that
 //! folder in the browser, and a channel state file dropped (from there or the desktop) adds the channel it holds.
 //!
@@ -169,7 +169,7 @@ pub mod tests {
         pub static ROOT: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
     }
 
-    /// A channel state round trip (Lemon Studio's design): Save writes the channel, Add brings it back as the last row,
+    /// A channel state round trip (Eros Studio's design): Save writes the channel, Add brings it back as the last row,
     /// selected, named and set as it was, and is one undo step; Browse opens Channel presets in the browser, listing it.
     #[test]
     fn save_add_and_browse() {

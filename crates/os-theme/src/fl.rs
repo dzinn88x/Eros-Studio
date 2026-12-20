@@ -1,11 +1,11 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! `.flstheme` import: parse the file and turn it into a Lemon Studio palette.
+//! `.flstheme` import: parse the file and turn it into a Eros Studio palette.
 // spec: ui/flstheme.md
 //
-// Lemon Studio's default palette is the measured look of the stock "Dark" theme (spec §5). Importing a theme maps
+// Eros Studio's default palette is the measured look of the stock "Dark" theme (spec §5). Importing a theme maps
 // every surface token back to the base look (inverse of the Dark adjustment) and then forward through the
 // theme's own adjustment (§4). Tokens that the file colours directly (accent, highlight, text, LEDs, steps,
 // grids) are re-keyed from the default key colour to the theme's (same hue / saturation / lightness offset).
@@ -21,13 +21,13 @@ pub struct Surface {
     pub contrast: f32,
 }
 
-/// The stock "Dark" theme: Lemon Studio's default palette was measured in it.
+/// The stock "Dark" theme: Eros Studio's default palette was measured in it.
 pub const DARK: Surface = Surface { hue: 0.0, saturation: 0.0, lightness: -153.0, contrast: -8.0 };
 
 /// No adjustment (every parameter 0): surfaces stay in FL's base palette (spec §4, §5).
 pub const BASE: Surface = Surface { hue: 0.0, saturation: 0.0, lightness: 0.0, contrast: 0.0 };
 
-/// The stock Dark theme's file text (its key colours; what Lemon Studio's default palette was measured with). A theme's
+/// The stock Dark theme's file text (its key colours; what Eros Studio's default palette was measured with). A theme's
 /// `Lightmode` key is ignored: every theme is drawn as FL draws it with Light mode on (spec: ui/settings-choices.md
 /// "Light mode and clip note colours", removed 2026-10-18).
 pub const DARK_TEXT: &str = "Hue=0\nSaturation=0\nLightness=-153\nContrast=-8\nText=0\nSelected=11068490\nHighlight=-12283141\n\
@@ -103,7 +103,7 @@ pub struct FlTheme {
     pub back_mode: i32,
     pub back_color: Option<Color>,
     pub back_picture: String,
-    /// Lemon Studio's own key (`COLORS_KEY`, ignored by FL): the theme is a skin's own colours, the Lemon or Citrus
+    /// Eros Studio's own key (`COLORS_KEY`, ignored by FL): the theme is a skin's own colours, the Lemon or Citrus
     /// theme (spec: ui/theme-presets.md §B).
     pub colors: Option<crate::Design>,
 }
@@ -175,7 +175,7 @@ impl FlTheme {
         }
     }
 
-    /// The stock Dark theme's key colours (what Lemon Studio's default palette was measured with).
+    /// The stock Dark theme's key colours (what Eros Studio's default palette was measured with).
     pub fn dark() -> FlTheme {
         FlTheme::parse(DARK_TEXT)
     }
@@ -305,7 +305,7 @@ pub fn shift(c: Color, from: Color, to: Color) -> Color {
     Color::from_hsl_pub(h2, s2.clamp(0.0, 1.0), (l + lt - lf).clamp(0.0, 1.0), c.a)
 }
 
-/// Mapping from Lemon Studio's measured default colours to a theme, per role. Default = identity.
+/// Mapping from Eros Studio's measured default colours to a theme, per role. Default = identity.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Xform {
     /// Surface adjustment of the theme (`None` = the stock Dark look).

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Copyright (C) 2026 ItsAlphaNeon
 # SPDX-License-Identifier: GPL-3.0-or-later
-# This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+# This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-# Builds Lemon Studio's Windows installer (docs/installers.md): the .msi (Package.wxs, UI.wxs). Needs WiX 6.0.2 and its
+# Builds Eros Studio's Windows installer (docs/installers.md): the .msi (Package.wxs, UI.wxs). Needs WiX 6.0.2 and its
 # Util extension:
 #
 #   dotnet tool install --global wix --version 6.0.2
@@ -14,8 +14,8 @@
 #
 #   build.sh <program.exe> <version> <stable|nightly> <plugins> <out>
 #
-# <plugins> holds VST3/ and CLAP/ (the release workflow's plugins folder). Writes <out>/LemonStudio.msi (a nightly's:
-# LemonStudioNightly.msi).
+# <plugins> holds VST3/ and CLAP/ (the release workflow's plugins folder). Writes <out>/ErosStudio.msi (a nightly's:
+# ErosStudioNightly.msi).
 set -euo pipefail
 
 if [ $# -ne 5 ]; then
@@ -27,8 +27,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
 
 case "$channel" in
-  stable) base=LemonStudio icon="$root/crates/os-app/assets/lemonstudio.ico" ;;
-  nightly) base=LemonStudioNightly icon="$root/crates/os-app/assets/lemonstudio-nightly.ico" ;;
+  stable) base=ErosStudio icon="$root/crates/os-app/assets/erosstudio.ico" ;;
+  nightly) base=ErosStudioNightly icon="$root/crates/os-app/assets/erosstudio-nightly.ico" ;;
   *) echo "channel must be stable or nightly, not $channel" >&2; exit 2 ;;
 esac
 
@@ -69,7 +69,7 @@ art="$here/art/$channel"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# The program goes in under its own name, LemonStudio(Nightly).exe; Package.wxs names it.
+# The program goes in under its own name, ErosStudio(Nightly).exe; Package.wxs names it.
 wix build -arch x64 -ext WixToolset.Util.wixext \
   -d Channel="$channel" -d Version="$version" -d MsiVersion="$msiversion" \
   -d ProgramFile="$(win "$program")" -d Plugins="$(win "$plugins")" -d Probe="$probe" -d Art="$(win "$art")" -d Icon="$(win "$icon")" \

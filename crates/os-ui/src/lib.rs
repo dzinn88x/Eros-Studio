@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Lemon Studio painting: a CPU canvas with shapes (tiny-skia) and text (GDI ClearType on Windows).
+//! Eros Studio painting: a CPU canvas with shapes (tiny-skia) and text (GDI ClearType on Windows).
 //!
 //! All coordinates are logical pixels; the canvas multiplies by `scale` (the window's DPI factor).
 //! Text uses the bundled Cuprum face (see `text`).

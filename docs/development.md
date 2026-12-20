@@ -1,36 +1,36 @@
 # Development notes
 
-The details that used to be in the README. For how to install and use Lemon Studio, see the
+The details that used to be in the README. For how to install and use Eros Studio, see the
 [wiki](https://getlemonstudio.app/wiki/). Building on each system is in the
 [build guide](https://getlemonstudio.app/wiki/reference/build-from-source/), and what differs on Linux and macOS is in
 [Troubleshooting](https://getlemonstudio.app/wiki/reference/troubleshooting/).
 
 ## Running from source
 
-`cargo run -p lemonstudio --release` builds and runs Lemon Studio. Before Lemon Studio starts, it also rebuilds Lemon Studio's
+`cargo run -p erosstudio --release` builds and runs Eros Studio. Before Eros Studio starts, it also rebuilds Eros Studio's
 own plugins and installs the ones that changed as VST3 and CLAP plugins, in the folders where other DAWs find them. Lemon
 Studio itself has every one of them built in and needs no plugin files. A plugin that is new or updated in the repository
 shows up in other DAWs at the next run. The first run builds every plugin, which takes a few minutes more; later runs
-rebuild only what changed. Set `OPENSTUDIO_NO_PLUGIN_BUILD=1` to skip the plugin build. A Lemon Studio installed with
+rebuild only what changed. Set `OPENSTUDIO_NO_PLUGIN_BUILD=1` to skip the plugin build. A Eros Studio installed with
 `cargo install` builds nothing: after pulling changes, either run the command above once, or build and install only the
 plugins with `cargo run -p bundle-plugins -- --install`.
 
 Open a project directly by passing its path:
 
 ```bash
-cargo run -p lemonstudio --release -- path/to/project.lemon
+cargo run -p erosstudio --release -- path/to/project.lemon
 ```
 
 The render that `FILE > Export audio` does also runs without a window, hosting the same plugins the app would and without
 opening an audio device:
 
 ```bash
-cargo run -p lemonstudio --release -- --render path/to/project.lemon out.wav [--rate 48000] [--seconds 30] [--from TICK] [--builtin-only]
+cargo run -p erosstudio --release -- --render path/to/project.lemon out.wav [--rate 48000] [--seconds 30] [--from TICK] [--builtin-only]
 ```
 
-`--builtin-only` hosts only Lemon Studio's own plugins, for a render that is the same on every machine.
+`--builtin-only` hosts only Eros Studio's own plugins, for a render that is the same on every machine.
 
-On Windows, `lemonstudio.exe` is a GUI program: started from Explorer, the Start menu or a shortcut it opens no console
+On Windows, `erosstudio.exe` is a GUI program: started from Explorer, the Start menu or a shortcut it opens no console
 window. Under `cargo run` its output goes to the terminal as before. Started directly from a terminal it prints there too,
 but the terminal does not wait for it: for `--render`, add `| Out-Default` in PowerShell (or use `start /wait` in `cmd`)
 to wait until the render is done.
@@ -41,9 +41,9 @@ to wait until the render is done.
 
 | System | Folder |
 |---|---|
-| Windows | `%APPDATA%\Lemon Studio` |
-| Linux | `$XDG_CONFIG_HOME/Lemon Studio` (usually `~/.config/Lemon Studio`) |
-| macOS | `~/Library/Application Support/Lemon Studio` |
+| Windows | `%APPDATA%\Eros Studio` |
+| Linux | `$XDG_CONFIG_HOME/Eros Studio` (usually `~/.config/Eros Studio`) |
+| macOS | `~/Library/Application Support/Eros Studio` |
 
 Plugins are found in these folders, plus any added in Settings > Plugins:
 
@@ -80,7 +80,7 @@ client; clients can be limited to reading or to proposing changes the user accep
 [control-plane.md](control-plane.md).
 
 ```bash
-cargo run -p lemonstudio --release -- --control /tmp/lemon.sock path/to/project.lemon
+cargo run -p erosstudio --release -- --control /tmp/lemon.sock path/to/project.lemon
 ```
 
 ## Command-line tools
@@ -90,14 +90,14 @@ cargo run -p lemonstudio --release -- --control /tmp/lemon.sock path/to/project.
 | `flp-dump` | Print a project file's event stream and verify that it round-trips |
 | `os-render` | Render a project or pattern offline to a WAV file with the engine alone (no hosted plugins, so it does not sound like the app; `--render` above does) |
 | `os-play` | Play a project through the default audio output |
-| `bundle-plugins` | Build Lemon Studio's own plugins as VST3 and CLAP bundles, and optionally install them (`cargo run -p lemonstudio --release` runs it with `--install`) |
-| `bundle-app` | Build Lemon Studio as a macOS app, and optionally install it |
+| `bundle-plugins` | Build Eros Studio's own plugins as VST3 and CLAP bundles, and optionally install them (`cargo run -p erosstudio --release` runs it with `--install`) |
+| `bundle-app` | Build Eros Studio as a macOS app, and optionally install it |
 | `notices` | Generate the last section of [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt) (below) |
-| `updater` | `lemonstudio-updater`, which release builds carry to update themselves (built by the release workflow only; [releasing.md](releasing.md)) |
+| `updater` | `erosstudio-updater`, which release builds carry to update themselves (built by the release workflow only; [releasing.md](releasing.md)) |
 
 ## Code layout
 
-Lemon Studio is a Cargo workspace of focused crates:
+Eros Studio is a Cargo workspace of focused crates:
 
 | Crate | Responsibility |
 |---|---|
@@ -110,16 +110,16 @@ Lemon Studio is a Cargo workspace of focused crates:
 | [`os-ui`](../crates/os-ui) | CPU canvas, text rendering and the shared widget kit |
 | [`os-session`](../crates/os-session) | The session, with no window: the project, transport, devices, MIDI, plugins, recording, loading and saving, history, settings, the control server |
 | [`os-app`](../crates/os-app) | The interface: editors, views, menus and dialogs, drawn with `os-ui` on `os-session` (which it re-exports under the module names it had); no window system |
-| [`lemonstudio`](../crates/lemonstudio) | The program: its windows (winit), the plugin editors' frame windows, detached windows, the startup splash and the macOS menu bar |
+| [`erosstudio`](../crates/erosstudio) | The program: its windows (winit), the plugin editors' frame windows, detached windows, the startup splash and the macOS menu bar |
 | [`os-host`](../crates/os-host) | Format-neutral plugin hosting layer (CLAP, VST3, VST2) |
 | [`os-clap`](../crates/os-clap) | CLAP plugin host |
 | [`os-vst3`](../crates/os-vst3) | VST3 plugin host |
 | [`os-vst2`](../crates/os-vst2) | VST2 plugin host, on a clean-room description of the interface (no Steinberg SDK) |
-| [`os-hostlink`](../crates/os-hostlink) | Host link protocol between Lemon Studio and its own plugins |
-| [`os-plugkit`](../crates/os-plugkit) | Shared editor pieces of Lemon Studio's own plugins |
-| [`os-paths`](../crates/os-paths) | Where Lemon Studio keeps its settings, themes and presets on each platform |
+| [`os-hostlink`](../crates/os-hostlink) | Host link protocol between Eros Studio and its own plugins |
+| [`os-plugkit`](../crates/os-plugkit) | Shared editor pieces of Eros Studio's own plugins |
+| [`os-paths`](../crates/os-paths) | Where Eros Studio keeps its settings, themes and presets on each platform |
 
-Each built-in plugin is a crate in [`plugins/`](../plugins), built into Lemon Studio and also as a VST3 and CLAP plugin.
+Each built-in plugin is a crate in [`plugins/`](../plugins), built into Eros Studio and also as a VST3 and CLAP plugin.
 `lemon-small-fx` is what the small Lemon effects share, `lemon-3x-osc` is Lemon Trio and `lemon-parametric-eq-2` is Lemon
 Parametric EQ.
 
@@ -129,14 +129,14 @@ Some parts are cargo features, on by default, so a build can leave them out:
 
 | Feature | Of | What it leaves out when off |
 |---|---|---|
-| `vst3`, `vst2` | `os-session` (passed on by `os-app` and `lemonstudio`) | VST 3 and VST 2 hosting: those plugins are not found, and a saved one does not load |
+| `vst3`, `vst2` | `os-session` (passed on by `os-app` and `erosstudio`) | VST 3 and VST 2 hosting: those plugins are not found, and a saved one does not load |
 | `export-flac`, `export-mp3` | `os-session` (passed on likewise) | That export format: exporting to it says it is not in this build |
 | `midi-io` | `os-session` (passed on likewise) | The system's MIDI ports: none are listed or opened |
 | `rpc` | `os-session` (passed on likewise) | Listening for control-plane clients: `--control` and `--serve` say the socket is not in this build |
 | `editor` | each built-in plugin | Its editor (the session builds its plugins without them; the interface turns them on) |
 | `gui` | `os-plugkit` | The plugin editors' native windows, popups and type-in boxes |
 
-`cargo check -p lemonstudio --no-default-features` builds the program with the session's features off; CI builds that, each
+`cargo check -p erosstudio --no-default-features` builds the program with the session's features off; CI builds that, each
 of them alone, and the session without its plugins' editors (`cargo check -p os-session`).
 
 ## Old plugin names
@@ -161,8 +161,8 @@ others' work (`crates/os-vst2/src/abi.rs`, `crates/os-ui/src/tabler.rs`) name it
 | [Cuprum](https://fonts.google.com/specimen/Cuprum) by Jovanny Lemonad | Interface typeface | [SIL Open Font License 1.1](../crates/os-ui/fonts/Cuprum/OFL.txt) |
 | [Barlow](https://github.com/jpt/barlow) by The Barlow Project Authors | Interface typeface on Linux and macOS | [SIL Open Font License 1.1](../crates/os-ui/fonts/Barlow/OFL.txt) |
 | [Tabler Icons](https://tabler.io/icons) | Interface icons | [MIT](../crates/os-ui/icons/TABLER-LICENSE.txt) |
-| [NIH-plug](https://github.com/robbert-vdh/nih-plug) | Plugin framework for Lemon Studio's plugins | ISC |
-| [vst3-sys](https://github.com/RustAudio/vst3-sys) | VST3 interface bindings (plugin hosting and Lemon Studio's plugins) | GPLv3 or later (its com crate MIT) |
+| [NIH-plug](https://github.com/robbert-vdh/nih-plug) | Plugin framework for Eros Studio's plugins | ISC |
+| [vst3-sys](https://github.com/RustAudio/vst3-sys) | VST3 interface bindings (plugin hosting and Eros Studio's plugins) | GPLv3 or later (its com crate MIT) |
 | [vst2sdk](https://github.com/Xaymar/vst2sdk) by Xaymar | Clean-room description of the VST2 interface, which `os-vst2`'s bindings are written from | [BSD 3-Clause](../crates/os-vst2/LICENSE-vst2sdk.txt) |
 | [FST](https://git.iem.at/zmoelnig/FST) by IOhannes m zmölnig | Reverse-engineered VST2 interface: the parts vst2sdk leaves out (time info, edit gestures) | GPLv3 or later |
 | [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) by Geraint Luff / Signalsmith Audio Ltd, with Signalsmith Linear | Time stretching and pitch shifting | MIT |
@@ -173,7 +173,7 @@ others' work (`crates/os-vst2/src/abi.rs`, `crates/os-ui/src/tabler.rs`) name it
 | Rust crates listed in `Cargo.lock` | Various | Their respective licenses |
 
 Their copyright notices and licence texts are collected in [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt), which
-goes with every copy of Lemon Studio next to [LICENSE](../LICENSE). Its last section, the Rust crates with their licence
+goes with every copy of Eros Studio next to [LICENSE](../LICENSE). Its last section, the Rust crates with their licence
 texts, is generated by `cargo run -p notices` (with [cargo-about](https://github.com/EmbarkStudios/cargo-about):
 `cargo install cargo-about --locked --features cli`); `cargo test` fails while a crate that goes into a build is missing
 from it, so run it after changing a dependency.

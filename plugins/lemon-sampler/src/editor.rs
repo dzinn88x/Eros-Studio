@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The plugin editor: a child of the host's window (Win32, X11 on Linux, an NSView on macOS) that paints `view` with
 //! the os-ui canvas, and the editor logic (platform independent): knob drags with the cursor held in place, wheel and
@@ -870,7 +870,7 @@ impl Logic {
             Target::Knob(id) => vec![Act::Menu(MenuReq::Knob(id), x, y)],
             Target::Slider(id, _) => vec![Act::Menu(MenuReq::Knob(id), x, y)],
             Target::List(id) => {
-                // Steps back through the list (Lemon Studio choice).
+                // Steps back through the list (Eros Studio choice).
                 let n = self.vals.plain(&id) as i32;
                 let max = list_labels(&id).len() as i32;
                 self.edit_plain(&id, ((n - 1).rem_euclid(max)) as f32);
@@ -889,7 +889,7 @@ impl Logic {
         }
     }
 
-    /// Velocity from the click height on a key: 64 at the middle (Lemon Studio choice), louder towards the bottom.
+    /// Velocity from the click height on a key: 64 at the middle (Eros Studio choice), louder towards the bottom.
     fn key_velocity(&self, y: f32) -> u8 {
         let (_, kt, _, kb, _, _) = view::key_rows();
         let (kt, kb) = if self.view.hand { (view::y(365.0), view::y(454.0)) } else { (kt, kb) };
@@ -1270,7 +1270,7 @@ impl Logic {
             }
             m.subs.push((i, s));
         }
-        // Automation and remote control belong to the host: shown; "Create automation clip" goes to Lemon Studio (host link).
+        // Automation and remote control belong to the host: shown; "Create automation clip" goes to Eros Studio (host link).
         m.head("Automation");
         for l in ["Edit automation", "Edit automation in a window", "Edit automation in piano roll", "Set as song start value", "Remove start value"] {
             m.add(MenuItem::item(l).enabled(false), Cmd::None);
@@ -1779,7 +1779,7 @@ mod win32 {
         s.encode_utf16().chain(Some(0)).collect()
     }
 
-    /// One class per DLL instance: the name carries this module's address so two Lemon Studio plugins never share it.
+    /// One class per DLL instance: the name carries this module's address so two Eros Studio plugins never share it.
     fn class_name(kind: &str) -> Vec<u16> {
         wide(&format!("LemonSampler{kind}{:x}", wndproc as *const () as usize))
     }
@@ -3220,7 +3220,7 @@ mod tests {
             assert!(l.hint.ends_with(": not available yet"), "{}", l.hint);
         }
         assert!(view::works(&Target::Toggle("loop_use".into())));
-        // Keep on disk works (Lemon Studio): a click turns it on.
+        // Keep on disk works (Eros Studio): a click turns it on.
         let t = Target::Toggle("keep_disk".into());
         assert!(view::works(&t));
         let (x, y) = centre(&l, &t);

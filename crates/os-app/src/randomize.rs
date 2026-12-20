@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The piano roll's Randomize tool (Tools ▸ Randomize…, Alt+R): its settings and the randomizer itself, free of any
 //! window. The Pattern section writes a new random melody over the pattern, the Levels section randomizes the notes'
@@ -27,11 +27,11 @@ pub const VARIATION_NOTCH: f32 = (1.0 / 6.0) / (2.0 * VAR_MAX);
 pub const POPULATION_NOTCH: f32 = 1.0 / 20.0;
 pub const LEVEL_NOTCH: f32 = 3.0 / 64.0;
 
-/// The shortest note the Pattern section writes, in ticks (§3; Lemon Studio keeps it at every PPQ, §6).
+/// The shortest note the Pattern section writes, in ticks (§3; Eros Studio keeps it at every PPQ, §6).
 pub const MIN_LEN: u32 = 4;
 /// The highest key: higher picks become it.
 const TOP_KEY: u16 = crate::piano::TOP_KEY as u16;
-/// Random portamento's odds (a Lemon Studio choice near FL's measured one in eight, §6).
+/// Random portamento's odds (a Eros Studio choice near FL's measured one in eight, §6).
 const PORTA_ODDS: f64 = 1.0 / 8.0;
 
 /// Each Levels property in `quantize::LEVELS` order (PAN … PITCH): half its swing, its largest value and a new note's
@@ -134,7 +134,7 @@ impl Settings {
         self.variation = v.clamp(0.0, 1.0) * 2.0 * VAR_MAX - VAR_MAX;
     }
 
-    /// The hints (Lemon Studio's, §6: FL's controls write none): "Length: 1 step".
+    /// The hints (Eros Studio's, §6: FL's controls write none): "Length: 1 step".
     pub fn length_text(&self) -> String {
         format!("Length: {}", steps(self.length).trim_start_matches('+'))
     }

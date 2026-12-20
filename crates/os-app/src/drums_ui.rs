@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The interface's side of `crate::drums` (step 9: the session's side stays there).
 
@@ -132,7 +132,7 @@ mod tests {
                     assert!(std::path::Path::new(&file).is_file(), "channel {r}: {} -> {file}", l.path);
                 }
             }
-            // The first pad whose samples open (Lemon Studio reads none of a WavPack file whose first block is empty,
+            // The first pad whose samples open (Eros Studio reads none of a WavPack file whose first block is empty,
             // like the Breakbeat kick).
             let decodes = |p: &&lemon_drum_sampler::state::Pad| {
                 p.sounding().all(|(_, l)| os_engine::sample::load_shared(std::path::Path::new(&crate::plugins::resolve_sample(&crate::settings_file::store(), &l.path))).is_ok())

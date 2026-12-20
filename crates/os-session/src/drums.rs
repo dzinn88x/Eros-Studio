@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Lemon Drum Sampler in Lemon Studio: compiled in like Citrus, it plays every FPC channel of a project (started from
+//! Lemon Drum Sampler in Eros Studio: compiled in like Citrus, it plays every FPC channel of a project (started from
 //! the state the file holds, its layers' samples opened from the stored paths) and every one added from the picker;
 //! saving writes the state it plays back into the channel byte for byte, so the file keeps its own plugin with its
 //! pads and samples.

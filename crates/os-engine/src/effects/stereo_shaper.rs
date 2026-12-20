@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Lemon Studio's stereo shaper (a recreation of FL's Fruity Stereo Shaper mixer effect), configured from its saved
+//! Eros Studio's stereo shaper (a recreation of FL's Fruity Stereo Shaper mixer effect), configured from its saved
 //! state.
 //!
 //! A 2 x 2 matrix mixes the two channels with four gliding gains, each with a sign. A delay of whole samples and a

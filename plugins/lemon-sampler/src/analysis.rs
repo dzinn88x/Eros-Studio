@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! **(Eros Studio)** The tempo and key of the loaded sample, found on a thread of their own when a file is loaded, so
 //! neither the audio thread nor the editor waits for them. The results are kept by file path for the whole program:

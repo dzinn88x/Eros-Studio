@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Project backups (settings window, File ▸ Backup). While a project is open the interval of the Autosave choice runs;
 //! when it ends and the project changed since the last backup or save, the project is written to
@@ -57,7 +57,7 @@ pub fn stamp(t: NaiveDateTime) -> String {
 }
 
 /// A backup's file name: `<name> (<what> on <stamp>).lemon`; `what` is "autosaved" or "overwritten" (FL's names,
-/// Lemon Studio's file: spec flp/lemon-format.md "Backups").
+/// Eros Studio's file: spec flp/lemon-format.md "Backups").
 pub fn file_name(name: &str, what: &str, t: NaiveDateTime) -> String {
     format!("{name} ({what} on {}).{}", stamp(t), crate::project_files::EXT)
 }

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The control plane's tests: every command undoes and redoes exactly, transactions are whole, proposals leave the
 //! project alone, ids stay with their things, and the JSON-RPC adapter answers over a real socket.
@@ -1182,7 +1182,7 @@ fn knob_state(v: [f64; 2]) -> Vec<u8> {
     v.iter().flat_map(|x| x.to_le_bytes()).collect()
 }
 
-/// Lemon Studio's choice: a preset loaded into a plugin at the user's request (its window's Presets box, ◀ ▶, a file
+/// Eros Studio's choice: a preset loaded into a plugin at the user's request (its window's Presets box, ◀ ▶, a file
 /// dropped on it) is one undo step, "Plugin preset". Undo brings back the state, the preset shown and the name the load
 /// gave the channel or slot; redo the state the undo replaced (edits since the load that made no step too). The step
 /// goes by the owner's id, so it follows the channel when it moves. A preset that goes into an instance just made for
@@ -1334,8 +1334,8 @@ fn mutes_follow_fl_s_history() {
     assert_eq!(on(&a), now, "the mute stays through an undo of the step before it");
 }
 
-/// A hosted mixer slot (spec: ui/mixer.md §7.2, Lemon Studio's design): Scaling ▸ is enabled, Main ticked, and a pick
-/// keeps the scale for the slot's window; Help opens Lemon Studio's page for its own plugins.
+/// A hosted mixer slot (spec: ui/mixer.md §7.2, Eros Studio's design): Scaling ▸ is enabled, Main ticked, and a pick
+/// keeps the scale for the slot's window; Help opens Eros Studio's page for its own plugins.
 #[test]
 fn a_hosted_slots_scaling_and_help() {
     use crate::mixer::{run, slot_menu, MCmd};

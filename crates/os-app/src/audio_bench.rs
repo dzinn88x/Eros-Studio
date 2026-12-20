@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Audio-thread load on a real project: opens it as the app does (Lemon Sampler instances, hosted effects), renders the
 //! song tick by tick and prints how long each second of audio took to render, as a share of one core. Ticks render the

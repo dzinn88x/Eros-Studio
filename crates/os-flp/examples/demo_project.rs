@@ -1,11 +1,11 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Writes the README's demo project: an original 64-bar house song in A minor, made only from this file.
 //!
-//! `cargo run -p os-flp --example demo_project -- <dir>` writes `<dir>/Lemon Studio Demo.flp` and the drum and audio
+//! `cargo run -p os-flp --example demo_project -- <dir>` writes `<dir>/Eros Studio Demo.flp` and the drum and audio
 //! clip samples it plays (`<dir>/samples/*.wav`, synthesised here). Its patterns, notes, arrangement, names and sounds
 //! are all generated below, so screenshots of it hold no one else's music.
 
@@ -35,7 +35,7 @@ fn main() {
     write_samples(&samples);
     let project = project(&samples);
     let bytes = create(&project).expect("build the project").to_bytes().expect("encode the project");
-    let out = dir.join("Lemon Studio Demo.flp");
+    let out = dir.join("Eros Studio Demo.flp");
     std::fs::write(&out, bytes).expect("write the project");
     println!("{}", out.display());
 }
@@ -215,8 +215,8 @@ fn project(samples: &Path) -> Project {
         ppq: PPQ,
         tempo: Some(TEMPO),
         info: ProjectInfo {
-            title: Some("Lemon Studio Demo".into()),
-            author: Some("Lemon Studio".into()),
+            title: Some("Eros Studio Demo".into()),
+            author: Some("Eros Studio".into()),
             genre: Some("House".into()),
             ..Default::default()
         },

@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! os-render: render an FLP project to a 32-bit float WAV with the Lemon Studio engine.
+//! os-render: render an FLP project to a 32-bit float WAV with the Eros Studio engine.
 //!
 //! Usage: os-render <project.flp> <out.wav> [--pattern N] [--rate HZ] [--factory DIR] [--threads N]
 //!

@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Mixer-slot effects: Lemon Studio's own recreations, configured from a project's saved
+//! Mixer-slot effects: Eros Studio's own recreations, configured from a project's saved
 //! plugin state.
 
 pub mod balance;
@@ -71,7 +71,7 @@ pub trait Effect: Send {
     }
 }
 
-/// Creates a Lemon Studio effect for a slot plugin, if one exists for that plugin.
+/// Creates a Eros Studio effect for a slot plugin, if one exists for that plugin.
 /// The FLP plugin name only identifies the saved-state format.
 pub fn from_slot(name: &str, state: &[u8], sample_rate: u32) -> Option<Box<dyn Effect>> {
     match name {

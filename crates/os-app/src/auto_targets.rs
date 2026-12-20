@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! What an automation clip drives (spec: ui/automation-targets.md): Audio clip ▸ Automate ▸ (§1), the clip window's
 //! Target links list with Add, Delete and Locate (§3), and the Remote control settings box's Internal controller, an

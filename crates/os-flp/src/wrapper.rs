@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The plugin wrapper's state: event 213 of a plugin whose internal name (201) is [`WRAPPER`], which hosts every
 //! third-party plugin (VST2, VST3, CLAP). A `u32` type, then `(u32 id, u64 size, bytes)` records. Unknown records
@@ -34,10 +34,10 @@ pub mod rec {
     pub const VST_VERSION: u32 = 57;
 }
 
-/// What Lemon Studio writes as a new VST2 wrapper state's VST version.
+/// What Eros Studio writes as a new VST2 wrapper state's VST version.
 const VST2_VERSION: u32 = 2400;
 
-/// The type word Lemon Studio writes for a new wrapper state.
+/// The type word Eros Studio writes for a new wrapper state.
 pub const NEW_TYPE: u32 = 10;
 
 /// A parsed wrapper state: the type word and the records in file order.
@@ -206,7 +206,7 @@ pub fn input_ports(data: &[u8]) -> Vec<i32> {
 }
 
 /// `data` with input bus `bus`'s port set to `port`; `None` when `data` is not a wrapper state. A state without audio
-/// ports gets them as FL lays them out (the bus counts, then each bus with port 0 and active 1; Lemon Studio writes
+/// ports gets them as FL lays them out (the bus counts, then each bus with port 0 and active 1; Eros Studio writes
 /// `bus + 1` input buses and one output bus), unless the port is 0, which every bus has already.
 pub fn set_input_port(data: &[u8], bus: usize, port: i32) -> Option<Vec<u8>> {
     let mut r = Records::parse(data)?;

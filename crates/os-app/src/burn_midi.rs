@@ -1,12 +1,12 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! The channel menu's Burn MIDI to ▸ Current pattern / New pattern (spec: ui/channel-rack.md §18, Lemon Studio's
+//! The channel menu's Burn MIDI to ▸ Current pattern / New pattern (spec: ui/channel-rack.md §18, Eros Studio's
 //! design): the notes a channel generates from its notes in the current pattern, written as notes. Two sources:
 //!
 //! - the channel's own echo delay and arpeggiator (the Misc tab), worked out from the pattern's notes as the original
-//!   plays them (spec: audio/channel-misc.md). Lemon Studio's engine does not play them yet, so a burn is how they are
+//!   plays them (spec: audio/channel-misc.md). Eros Studio's engine does not play them yet, so a burn is how they are
 //!   heard; the burn switches them off on the channel, so the notes are not generated twice;
 //! - the notes a hosted CLAP or VST 3 instrument puts out (an arpeggiator or sequencer plugin), captured while the
 //!   pattern's notes (after the channel's own arpeggiator) are played into it offline.
@@ -406,7 +406,7 @@ impl Arps {
     fn work(&mut self, lead: &mut Lead, tick: u32, out: &mut Vec<Play>) {
         if self.hold || self.slide {
             // The voice sounds itself and its pitch follows the arpeggio: written as one note per choice, lasting
-            // until the next (Lemon Studio's form of the glide; a held arpeggio chooses once).
+            // until the next (Eros Studio's form of the glide; a held arpeggio chooses once).
             let due = if self.hold { !lead.held_once } else { tick >= lead.next };
             if due {
                 lead.held_once = true;

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The helper's built-in test plugin (plugin file `:test:`), so the bridge is tested end to end without a plugin file:
 //! "Bridge Test", an instrument with two inputs and two outputs and one parameter (gain). Its output is its input
@@ -82,7 +82,7 @@ unsafe extern "C" fn control(e: *mut Effect, opcode: i32, index: i32, value: isi
             1
         }
         op::VENDOR_NAME => {
-            write(ptr, "Lemon Studio Tests");
+            write(ptr, "Eros Studio Tests");
             1
         }
         op::VENDOR_VERSION => 0x010203,

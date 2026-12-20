@@ -1,13 +1,13 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! FILE's project file rows (also TOOLS ▸ Delete unused files and save project): Revert to last backup, Save as
 //! template..., New from template ▸, Save to new project folder... and Delete unused files and save project.
 //!
 //! Revert opens the newest backup of the project (autosaved or overwritten, by the time in its name) from the
 //! project's backup folder and the global one, under the project's own name: the project file is not touched until the
-//! next save. Lemon Studio has no factory templates: Save as template... writes a copy of the project into the
+//! next save. Eros Studio has no factory templates: Save as template... writes a copy of the project into the
 //! Templates folder of the user folder (`crate::templates`, category `User` unless a category folder was picked), and
 //! New from template ▸ lists the templates there by category, then Empty. Save to new project folder... saves into a
 //! new folder named after the project, in the folder picked, which becomes its data folder. Delete unused files looks

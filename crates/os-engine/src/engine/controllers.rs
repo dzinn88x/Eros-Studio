@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Controller links: a controller plugin in a mixer slot (Fruity Peak Controller, Lemon Peak Controller) drives targets
 //! through the project's links (event 227). At every tick's start each link reads its output as the controller's last

@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! A CLAP entry table without exported symbols, for plugins compiled into Lemon Studio itself.
+//! A CLAP entry table without exported symbols, for plugins compiled into Eros Studio itself.
 //!
 //! nice-plug's `nice_export_clap!` / `nice_export_vst3!` define the C entry points (`clap_entry`, `GetPluginFactory`,
 //! `InitDll`, ...). Two plugins linked into one program would define them twice, so a plugin crate built with its

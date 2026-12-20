@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Finding VST 2 plugin files: the usual folders, and which files are plugins.
 //!
@@ -145,7 +145,7 @@ fn bridge_available() -> bool {
 }
 
 /// Why plugin `path` cannot load in this program, when its file tells without being loaded: a 32-bit Windows plugin in
-/// 64-bit Lemon Studio without the 32-bit bridge, or a plugin built for Intel Macs only in Lemon Studio on Apple silicon. Such a plugin is
+/// 64-bit Eros Studio without the 32-bit bridge, or a plugin built for Intel Macs only in Eros Studio on Apple silicon. Such a plugin is
 /// reported with this reason instead of with the system's loader error, and is not tried in a scanner.
 pub fn unsupported(path: &Path) -> Option<String> {
     let file = module_file(path);
@@ -458,7 +458,7 @@ mod tests {
         assert_eq!(macho_cpus(&write("intel", macho(&[CPU_X86_64]))), Some(vec![CPU_X86_64]));
         assert_eq!(macho_cpus(&write("universal", macho(&[CPU_X86_64, CPU_ARM64]))), Some(vec![CPU_X86_64, CPU_ARM64]));
         assert_eq!(macho_cpus(&write("text", b"not a binary".to_vec())), None);
-        // An Intel-only bundle cannot load in Lemon Studio on Apple silicon; a universal one can.
+        // An Intel-only bundle cannot load in Eros Studio on Apple silicon; a universal one can.
         let bundle = |name: &str, cpus: &[u32]| {
             let b = d.join(format!("{name}.vst"));
             std::fs::create_dir_all(b.join("Contents/MacOS")).unwrap();
@@ -504,7 +504,7 @@ mod tests {
         std::fs::write(&x86, pe_with_exports(&["main"], 0x014C)).unwrap();
         assert_eq!(pe_machine(&x86), Some("x86"));
         assert_eq!(pe_machine(&d.join("notes.txt")), None);
-        // A 32-bit plugin cannot load in 64-bit Lemon Studio on Windows; the same file means nothing elsewhere.
+        // A 32-bit plugin cannot load in 64-bit Eros Studio on Windows; the same file means nothing elsewhere.
         let why = unsupported(&x86);
         if cfg!(all(windows, target_pointer_width = "64")) && !bridge_available() {
             assert!(why.is_some_and(|w| w.contains("32-bit")));

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Channel note rules of instrument channels: cut groups, the voice limit, mono and portamento (the plugin window's
 //! Misc tab). They act on the note events the engine sends an instrument, once per tick, so they work with any plugin;

@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Settings ▸ Theme extras of Lemon Studio's own: the applied theme can be saved under a name into the user `themes`
+//! Settings ▸ Theme extras of Eros Studio's own: the applied theme can be saved under a name into the user `themes`
 //! folder (Save preset...), and the user's themes renamed, duplicated, deleted or shown in their folder from a tile's
 //! right-click menu; theme changes can be undone and redone (Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y while the page is open,
 //! or its Undo / Redo buttons); and a theme whose text is hard to read on its surfaces gets a warning with a one-click

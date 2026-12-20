@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The bridge end to end: `os_vst2` hosting the helper's built-in test plugin (`:test:`) through the helper this
 //! package builds, as it hosts any plugin. `OS_VST2_BRIDGE32=<helper built for i686> OS_VST2_PLUGIN32=<a 32-bit
@@ -16,7 +16,7 @@ use os_host::{Library as _, ParamEvent, Plugin as _};
 use os_vst2::{id_text, Module, Plugin};
 
 fn helper() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_lemonstudio-bridge32"))
+    PathBuf::from(env!("CARGO_BIN_EXE_erosstudio-bridge32"))
 }
 
 fn module() -> Arc<Module> {
@@ -31,7 +31,7 @@ fn plugin(m: &Arc<Module>) -> Plugin {
 fn the_bridged_plugin_is_listed_as_itself() {
     let m = module();
     let d = &m.plugins()[0];
-    assert_eq!((d.name.as_str(), d.vendor.as_str(), d.version.as_str()), ("Bridge Test", "Lemon Studio Tests", "1.2.3"));
+    assert_eq!((d.name.as_str(), d.vendor.as_str(), d.version.as_str()), ("Bridge Test", "Eros Studio Tests", "1.2.3"));
     assert_eq!(d.kind, os_host::Kind::Instrument);
     assert_eq!(d.format, os_host::Format::Vst2);
     // Its instances are made through the module like any plugin's.

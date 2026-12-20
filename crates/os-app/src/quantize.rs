@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The piano roll's Quantize tool (Tools ▸ Quantize…, Alt+Q): its settings, its templates and the quantizer itself, free
 //! of any window. Each note is matched to the nearest note of a template that repeats over the pattern, and moves a
@@ -285,7 +285,7 @@ pub fn quantize(notes: Vec<Note>, tpl: &Pattern, set: &Settings, ppq: u32) -> Ve
             let hit = nearest(s, ms.iter().map(|m| m.start), period).filter(|&(t, _)| ((t - s).abs() as f64) < sens);
             let mut s2 = s;
             if let Some((t, i)) = hit {
-                // Lemon Studio keeps starts at or after tick 0 (§7).
+                // Eros Studio keeps starts at or after tick 0 (§7).
                 s2 = toward(s, t as f64, set.start).max(0);
                 let row = ms[i].row;
                 let levels = [row.pan, row.vel, row.rel, row.mod_x, row.mod_y, row.fine];

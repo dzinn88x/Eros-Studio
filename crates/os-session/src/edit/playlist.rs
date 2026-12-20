@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The session's half of `crate::playlist`: what reads and changes the project, apart from the interface (specs
 //! `roadmap/control-plane.md`, part 2, step 6).
@@ -896,7 +896,7 @@ pub fn toggle_collapse(s: &mut crate::session::Session, t: u16) {
 /// The CPU switches of the plugin in window `key` (a channel row or an `fx_key`; `None`: no plugin there, or a
 /// channel that hosts none, a sampler's or an audio clip's).
 pub fn plugin_cpu(s: &crate::session::Session, key: usize) -> Option<os_model::PluginCpu> {
-    // A container's member: its own (Lemon Studio's design, `crate::container::Member::cpu`).
+    // A container's member: its own (Eros Studio's design, `crate::container::Member::cpu`).
     if let Some((t, k, id)) = crate::edit::container::of_key(s, key) {
         return crate::edit::container::member(s, t, k, id).map(|m| m.cpu);
     }
@@ -1014,7 +1014,7 @@ pub enum IconOwner {
 }
 
 /// A pastel of FL's audio-clip family (one component 0x68, one 0x7e, the third between), its hue from a hash of
-/// `seed` (a Lemon Studio choice for clips whose file has no colour).
+/// `seed` (a Eros Studio choice for clips whose file has no colour).
 pub fn pastel(seed: &str) -> Rgb {
     let h = seed.bytes().fold(2_166_136_261u32, |h, b| (h ^ u32::from(b)).wrapping_mul(16_777_619));
     let hue = (h % 360) as f32 / 60.0;
@@ -1175,7 +1175,7 @@ pub fn add_audio_clip_on(
 }
 
 /// The icon numbers of a project file (a channel's event 155, a mixer track's event 95) whose pictures [`ICONS`] has,
-/// and the icon each opens as (Lemon Studio's design, spec: ui/plugin-window.md "Change icon", the pictures in
+/// and the icon each opens as (Eros Studio's design, spec: ui/plugin-window.md "Change icon", the pictures in
 /// flp/events/mixer.md "Icon numbers"): a snare drum or a drum kit the drum, the piano keys the keys, the microphone,
 /// the waveform the wave, the note, a speaker (with a plug or without) the speaker, the jack cable the plug. Other
 /// numbers open with no icon.

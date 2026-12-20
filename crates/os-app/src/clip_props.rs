@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Audio clips' own pitch, pan and reverse: the playlist's keys 7, 8 and 9, its Edit menu's and the clip menu's
 //! entries. Each is one undo step of the arrangement.
@@ -477,8 +477,8 @@ mod tests {
         assert_eq!(pitch_label(&c), None);
     }
 
-    /// Writes `.lemon` projects for checking the playlist's clip edits in the real app (`lemonstudio <file> --view
-    /// playlist --wait --screenshot <png>`, `lemonstudio --render <file> <wav> --builtin-only`) into the folder named by
+    /// Writes `.lemon` projects for checking the playlist's clip edits in the real app (`erosstudio <file> --view
+    /// playlist --wait --screenshot <png>`, `erosstudio --render <file> <wav> --builtin-only`) into the folder named by
     /// `OS_PLAYLIST_CHECK_DIR`: `ramp.wav` (a rising 2 s ramp), `props.lemon` (the ramp plain on track 1, reversed and
     /// panned left on track 2, an octave up on track 3), `reversed.lemon`, `pitched.lemon`, `chop.lemon` (chopped by
     /// beat), `merge.lemon` (two pattern clips merged) and `clone.lemon` (track 1 cloned). Each project is opened again

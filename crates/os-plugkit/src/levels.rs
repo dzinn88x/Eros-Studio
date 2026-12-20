@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! The channel's volume and pan from Lemon Studio, as a Lemon instrument's SysEx message: the instrument works them
+//! The channel's volume and pan from Eros Studio, as a Lemon instrument's SysEx message: the instrument works them
 //! into its voices' final levels. Another host sends none, so its levels act on the output.
 // spec: plugins/host-link.md "Channel levels"
 

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Trying a native plugin in a separate process before its first load in this one (spec plugins/fruity-abi.md,
 //! "Crash containment").
@@ -305,7 +305,7 @@ mod win {
     pub fn run_hidden(program: &Path, args: &[&OsStr], timeout: Duration) -> Option<Option<u32>> {
         static N: AtomicU32 = AtomicU32::new(0);
         let n = N.fetch_add(1, Ordering::Relaxed);
-        let name = wide(format!("LemonStudioCheck{}-{n}", std::process::id()).as_ref());
+        let name = wide(format!("ErosStudioCheck{}-{n}", std::process::id()).as_ref());
         // Paths cannot hold quotes, so quoting every part is enough.
         let mut line = OsStr::new("\"").to_os_string();
         line.push(program);

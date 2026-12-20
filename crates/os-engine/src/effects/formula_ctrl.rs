@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! A project's Fruity Formula Controller slots, played by Lemon Formula Controller's processing: a formula of three
 //! knobs, the song position, the tempo and the system's clock, worked out once per tick, puts out one controller value
@@ -91,7 +91,7 @@ pub fn latin1(s: &str) -> Vec<u8> {
 }
 
 /// The clock as the formulas see it: `Time`, milliseconds of a steady count (the original counts from the system's
-/// start, Lemon Studio from the program's first formula: only differences and fractions of it mean anything), and
+/// start, Eros Studio from the program's first formula: only differences and fractions of it mean anything), and
 /// `Date`, the whole days since 1899-12-30 (UTC; the original's has no time of day in it).
 pub fn clock_now() -> (f64, f64) {
     static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();

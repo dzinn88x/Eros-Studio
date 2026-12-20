@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! `lemonstudio`: the program. Its windows (winit), the plugin editors' frames of each window system, the detached
+//! `erosstudio`: the program. Its windows (winit), the plugin editors' frames of each window system, the detached
 //! windows, the startup splash and the macOS menu bar, around the interface (`os_app`) and its session (control-plane
 //! step 10).
 
@@ -654,7 +654,7 @@ impl ApplicationHandler for Shell {
                 .with_maximized(m.max),
             None => attrs,
         };
-        // App icon: resource 1, embedded by build.rs from assets/lemonstudio.ico (a nightly's: lemonstudio-nightly.ico).
+        // App icon: resource 1, embedded by build.rs from assets/erosstudio.ico (a nightly's: erosstudio-nightly.ico).
         #[cfg(windows)]
         let attrs = {
             use winit::dpi::PhysicalSize;
@@ -663,7 +663,7 @@ impl ApplicationHandler for Shell {
             let icon = |s: u32| Icon::from_resource(1, Some(PhysicalSize::new(s, s))).ok();
             attrs.with_window_icon(icon(16)).with_taskbar_icon(icon(32))
         };
-        // Linux: the app id names the desktop entry (`lemonstudio.desktop`), where Wayland compositors find the icon;
+        // Linux: the app id names the desktop entry (`erosstudio.desktop`), where Wayland compositors find the icon;
         // X11 takes the icon from the window.
         #[cfg(all(unix, not(target_os = "macos")))]
         let attrs = {
@@ -1065,7 +1065,7 @@ impl ApplicationHandler for Shell {
             }
             WindowEvent::HoveredFile(_) => {}
             WindowEvent::Focused(focused) => {
-                // Linux: plugin windows stay above the main window while Lemon Studio is the active application.
+                // Linux: plugin windows stay above the main window while Eros Studio is the active application.
                 #[cfg(target_os = "linux")]
                 crate::frames::main_focused(focused);
                 // The project's working time counts while the main window is in front (`project_info::WorkClock`).
@@ -1112,7 +1112,7 @@ impl ApplicationHandler for Shell {
                     match Canvas::new(cw, ch, scale) {
                         Ok(c) => self.canvas = Some(c),
                         Err(e) => {
-                            eprintln!("lemonstudio: {e}");
+                            eprintln!("erosstudio: {e}");
                             el.exit();
                             return;
                         }
@@ -1250,16 +1250,16 @@ impl ApplicationHandler for Shell {
     }
 }
 
-/// The application id on Linux: Wayland's app id and X11's WM_CLASS, matching `assets/lemonstudio.desktop` (a nightly's
-/// AppImage: `lemonstudio-nightly.desktop`, `tools/package/appimage.sh`).
+/// The application id on Linux: Wayland's app id and X11's WM_CLASS, matching `assets/erosstudio.desktop` (a nightly's
+/// AppImage: `erosstudio-nightly.desktop`, `tools/package/appimage.sh`).
 #[cfg(all(unix, not(target_os = "macos")))]
-const APP_ID: &str = if version::NIGHTLY { "lemonstudio-nightly" } else { "lemonstudio" };
+const APP_ID: &str = if version::NIGHTLY { "erosstudio-nightly" } else { "erosstudio" };
 
-/// The app icon as RGBA bytes, width and height: `assets/lemonstudio.png` (a nightly's: `lemonstudio-nightly.png`), 256 px
+/// The app icon as RGBA bytes, width and height: `assets/erosstudio.png` (a nightly's: `erosstudio-nightly.png`), 256 px
 /// (X11 windows show it; Wayland takes the desktop entry's).
 #[cfg(all(unix, not(target_os = "macos")))]
 pub(crate) fn icon_rgba() -> Option<(Vec<u8>, u32, u32)> {
-    let file: &[u8] = if version::NIGHTLY { include_bytes!("../../os-app/assets/lemonstudio-nightly.png") } else { include_bytes!("../../os-app/assets/lemonstudio.png") };
+    let file: &[u8] = if version::NIGHTLY { include_bytes!("../../os-app/assets/erosstudio-nightly.png") } else { include_bytes!("../../os-app/assets/erosstudio.png") };
     let png = tiny_skia::Pixmap::decode_png(file).ok()?;
     let rgba = png.pixels().iter().flat_map(|p| {
         let c = p.demultiply();
@@ -1275,7 +1275,7 @@ fn linux_icon() -> Option<winit::window::Icon> {
     winit::window::Icon::from_rgba(rgba, w, h).ok()
 }
 
-/// `lemonstudio --screenshot out.png [--view playlist|mixer|piano|none] [--pattern N] [--channel I] [--no-rack] [--browser-tab N] [--browser-width PX] [--browser-menu] [--browser-search TEXT] [--browser-folder DIR[|SUB]] [project.flp]`:
+/// `erosstudio --screenshot out.png [--view playlist|mixer|piano|none] [--pattern N] [--channel I] [--no-rack] [--browser-tab N] [--browser-width PX] [--browser-menu] [--browser-search TEXT] [--browser-folder DIR[|SUB]] [project.flp]`:
 /// paint one 1920×1080 frame offscreen (used to compare with reference measurements, and for the README's screenshots
 /// with `--float`, `--rack-pos`, `--rack-all`, `--rack-scroll` and `--insert`).
 fn screenshot(args: &[String]) {
@@ -1777,13 +1777,13 @@ fn attach_console() {
     }
 }
 
-/// Linux: the sound server lists Lemon Studio's audio streams by its name and icon, not as an "ALSA plug-in":
+/// Linux: the sound server lists Eros Studio's audio streams by its name and icon, not as an "ALSA plug-in":
 /// PipeWire's ALSA plugin reads `PIPEWIRE_ALSA`, PulseAudio's `PULSE_PROP`. A value the user set is kept.
 #[cfg(target_os = "linux")]
 fn name_audio_streams() {
     let names = [
-        ("PIPEWIRE_ALSA", "{ application.name = \"Eros Studio\" node.description = \"Eros Studio\" application.icon-name = \"lemonstudio\" }"),
-        ("PULSE_PROP", "application.name='Eros Studio' application.icon_name=lemonstudio"),
+        ("PIPEWIRE_ALSA", "{ application.name = \"Eros Studio\" node.description = \"Eros Studio\" application.icon-name = \"erosstudio\" }"),
+        ("PULSE_PROP", "application.name='Eros Studio' application.icon_name=erosstudio"),
     ];
     for (var, value) in names {
         if std::env::var_os(var).is_none() {
@@ -1793,7 +1793,7 @@ fn name_audio_streams() {
     }
 }
 
-/// The program: what `lemonstudio` runs.
+/// The program: what `erosstudio` runs.
 pub fn run() {
     #[cfg(target_os = "linux")]
     name_audio_streams();
@@ -1841,7 +1841,7 @@ pub fn run() {
     if let Some(at) = &control.serve {
         control::server::serve_headless(at, level, control.token.clone(), args.first().map(std::path::PathBuf::from), control.midi);
     }
-    // Run from source: Lemon Studio's own plugins are rebuilt and installed before the plugin scan looks for them.
+    // Run from source: Eros Studio's own plugins are rebuilt and installed before the plugin scan looks for them.
     plugin_rebuild::run();
     let path = args.first().map(std::path::PathBuf::from);
     let mut builder = EventLoop::<()>::with_user_event();

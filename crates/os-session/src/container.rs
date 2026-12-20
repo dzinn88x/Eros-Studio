@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Containers, Lemon Studio's Patcher (slices 1 and 3): a mixer slot holding a serial chain of effects, or a channel
+//! Containers, Eros Studio's Patcher (slices 1 and 3): a mixer slot holding a serial chain of effects, or a channel
 //! whose instrument is such a chain led by instruments, each member with its own wet and dry levels. The slot menu's
 //! Wrap in container moves the slot's effect into a new container in the same slot; Wrap all in container moves the
 //! track's effects, in slot order, into one container in this slot and empties the others; the channel menu's Wrap in
@@ -38,7 +38,7 @@ use os_model::{Id, Project};
 
 use crate::plugins::{fx_key, fx_of, Hosted, Plugins, FX_KEY, MEMBER_KEY};
 
-/// The slot plugin name a container is kept under (Lemon Studio's own; the original's Patcher slots whose patch is a
+/// The slot plugin name a container is kept under (Eros Studio's own; the original's Patcher slots whose patch is a
 /// plain serial chain open as containers, [`open_patchers`]).
 pub const CONTAINER: &str = "Lemon Container";
 
@@ -271,7 +271,7 @@ pub const INSTRUMENT_LEVELS: (f32, f32) = (1.0, 1.0);
 /// The most effects a container holds (the ids its members' automation targets have room for).
 pub const MAX_MEMBERS: usize = MEMBER_IDS as usize;
 
-/// The container's window (Lemon Studio's design: spec plugins/patcher/README.md §4.3): where it is, the container it
+/// The container's window (Eros Studio's design: spec plugins/patcher/README.md §4.3): where it is, the container it
 /// shows, and the levels that container's chain plays, read every tick (`App::mirror_levels`) so that an automated
 /// level turns its knob.
 #[derive(Debug, Clone)]
@@ -389,7 +389,7 @@ pub fn store_members(proj: &mut Project, plugins: &Plugins) {
     }
 }
 
-/// A plugin a wrap moved into a container (Lemon Studio's design, spec: plugins/patcher/README.md §4.5): where it was,
+/// A plugin a wrap moved into a container (Eros Studio's design, spec: plugins/patcher/README.md §4.5): where it was,
 /// and which member it became.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Move {
@@ -449,7 +449,7 @@ pub fn stuck_text(n: usize) -> String {
 /// 4. else the installed native plugin of that name.
 ///
 /// A plugin not found is kept with its stream, and the chain passes it by, as a container's member that is not found
-/// always is (a plain slot keeps its bytes and plays nothing). Lemon Studio's own: the effects the engine plays for a
+/// always is (a plain slot keeps its bytes and plays nothing). Eros Studio's own: the effects the engine plays for a
 /// plain slot without a plugin instance (`os_engine::effects::from_slot`, Fruity Stereo Shaper) are not found here, as
 /// a container's members are plugin instances.
 fn member_of(n: &os_flp::patcher::Node, effects: &[crate::plugins::Available]) -> Member {

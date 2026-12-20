@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Sets `cfg(plugin_guard)`, the crash guard around calls into plugins. On Windows MSVC targets it compiles
 //! `src/guard.c` (structured exception handling). On unix targets with x86-64 or AArch64 processors (macOS, Linux)

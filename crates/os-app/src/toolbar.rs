@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The toolbar's layout: which panels its rows hold and in which order, the editor that changes it and the presets
 //! that set it (spec: ui/toolbar-menu.md §8). The panels paint in `views::toolbar`. Each was measured where the classic
@@ -668,7 +668,7 @@ mod tests {
         assert_eq!(Layout::parse("logo=1"), None);
     }
 
-    /// Every factory preset holds each panel once at most and fits its rows; the names are Lemon Studio's own.
+    /// Every factory preset holds each panel once at most and fits its rows; the names are Eros Studio's own.
     #[test]
     fn presets_are_valid() {
         for p in &PRESETS {

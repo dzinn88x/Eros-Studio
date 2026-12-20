@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The host-side COM objects a VST3 plug-in talks to: host application (and the messages / attribute lists it creates
 //! for the plug-in), component handler, plug frame, memory stream, event list and parameter changes.

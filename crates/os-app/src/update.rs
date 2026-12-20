@@ -1,17 +1,17 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Updates, for the builds the release workflow makes: a nightly build follows the nightlies, a stable one the stable
 //! releases (`crate::version`). A build from source never updates itself.
 //!
-//! The work is done by `lemonstudio-updater` (`tools/updater`), which the release build carries inside itself
+//! The work is done by `erosstudio-updater` (`tools/updater`), which the release build carries inside itself
 //! (`build.rs`, from `LEMON_UPDATER`). It is written to `<user folder>/Updates` and started from there, so it can
 //! replace the program it came from:
 //!
 //! 1. At start (General ▸ Updates ▸ Automatically check for updates), or from HELP ▸ Check for updates, it checks the
 //!    channel; with Automatically download program updates on it downloads a newer build right away.
-//! 2. Lemon Studio offers it in a message box: Install and restart, Skip this version, Later.
+//! 2. Eros Studio offers it in a message box: Install and restart, Skip this version, Later.
 //! 3. Install asks about unsaved changes as closing does, and closes; on the way out (`Updates::on_exit`) the updater
 //!    is started to wait for this process to end, put the new build in place of this one (the `.exe`, the AppImage
 //!    or the `.app`) and start it.
@@ -30,7 +30,7 @@ use crate::version::{CHANNEL, VERSION};
 /// This fork carries no updater (it needs the network and a TLS stack), so the update plumbing stays switched off.
 const UPDATER: Option<&[u8]> = None;
 
-const UPDATER_NAME: &str = if cfg!(windows) { "lemonstudio-updater.exe" } else { "lemonstudio-updater" };
+const UPDATER_NAME: &str = if cfg!(windows) { "erosstudio-updater.exe" } else { "erosstudio-updater" };
 
 /// Set to `1`: no check at start (HELP ▸ Check for updates still checks).
 const NO_CHECK: &str = "OPENSTUDIO_NO_UPDATE_CHECK";
@@ -80,7 +80,7 @@ pub fn target() -> Result<PathBuf, String> {
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let target = exe;
     let dir = target.parent().ok_or("Eros Studio's program file has no folder.")?;
-    let probe = dir.join(format!(".lemonstudio-update-check-{}", std::process::id()));
+    let probe = dir.join(format!(".erosstudio-update-check-{}", std::process::id()));
     match std::fs::write(&probe, b"") {
         Ok(()) => {
             let _ = std::fs::remove_file(&probe);
@@ -163,12 +163,12 @@ pub fn parse(line: &str) -> Option<Event> {
     })
 }
 
-/// The update waiting to be put in place when Lemon Studio closes.
+/// The update waiting to be put in place when Eros Studio closes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Install {
     pub staged: PathBuf,
     pub version: String,
-    /// Start Lemon Studio again afterwards (Install and restart; not when the closing was put off and happens later).
+    /// Start Eros Studio again afterwards (Install and restart; not when the closing was put off and happens later).
     pub relaunch: bool,
 }
 
@@ -300,7 +300,7 @@ impl Updates {
         crate::settings_file::write(SKIPPED_KEY, version);
     }
 
-    /// Lemon Studio is closing: an update waiting to be installed hands over to the updater, which waits for this
+    /// Eros Studio is closing: an update waiting to be installed hands over to the updater, which waits for this
     /// process to end.
     pub fn on_exit(&mut self) {
         let Some(install) = self.install.take() else { return };
@@ -392,7 +392,7 @@ impl crate::app::App {
         if !enabled() {
             return info(
                 self,
-                "This copy of Eros Studio was built from its source code, so it doesn't update itself: update it with git pull, then cargo run -p lemonstudio --release (see the README).",
+                "This copy of Eros Studio was built from its source code, so it doesn't update itself: update it with git pull, then cargo run -p erosstudio --release (see the README).",
             );
         }
         if let Err(e) = target() {
@@ -492,7 +492,7 @@ impl crate::app::App {
         }
     }
 
-    /// Installs the downloaded update `f`: Lemon Studio closes (asking about unsaved changes first) and the updater
+    /// Installs the downloaded update `f`: Eros Studio closes (asking about unsaved changes first) and the updater
     /// takes over (`Updates::on_exit`).
     fn install_update(&mut self, f: Found) {
         let Some(staged) = f.staged else { return };
@@ -501,7 +501,7 @@ impl crate::app::App {
         self.ask_discard("updating", crate::dialog::Next::Close);
     }
 
-    /// Closing for the update was called off (Cancel to the unsaved changes): it installs when Lemon Studio closes,
+    /// Closing for the update was called off (Cancel to the unsaved changes): it installs when Eros Studio closes,
     /// without starting it again.
     pub fn update_put_off(&mut self) {
         if let Some(i) = self.updates.install.as_mut().filter(|i| i.relaunch) {

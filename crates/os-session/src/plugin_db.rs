@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The plugin database: the user's plugin choices (search folders, favourites, hidden plugins, combining formats), the
 //! scan cache, finding plugin files, the sweep that scans the files that changed, and the lists the plugin menus and
@@ -103,7 +103,7 @@ fn read_json<T: for<'de> Deserialize<'de>>(name: &str) -> Option<T> {
         return None;
     }
     let bytes = std::fs::read(os_paths::user_file(name)?).ok()?;
-    serde_json::from_slice(&bytes).map_err(|e| eprintln!("lemonstudio: {name}: {e}")).ok()
+    serde_json::from_slice(&bytes).map_err(|e| eprintln!("erosstudio: {name}: {e}")).ok()
 }
 
 /// Writes a JSON file into the user folder through a temporary file, so a failed write keeps the old one.
@@ -119,10 +119,10 @@ fn write_json<T: Serialize>(name: &str, v: &T) {
     match serde_json::to_vec_pretty(v) {
         Ok(text) if std::fs::write(&tmp, &text).is_ok() => {
             if let Err(e) = std::fs::rename(&tmp, &p) {
-                eprintln!("lemonstudio: {name}: {e}");
+                eprintln!("erosstudio: {name}: {e}");
             }
         }
-        _ => eprintln!("lemonstudio: could not write {name}"),
+        _ => eprintln!("erosstudio: could not write {name}"),
     }
 }
 
@@ -825,7 +825,7 @@ pub struct Entry {
     pub format: Format,
     pub category: &'static str,
     pub favorite: bool,
-    /// Built into Lemon Studio (the browser's Installed ▸ Built-in, spec: ui/browser.md §2).
+    /// Built into Eros Studio (the browser's Installed ▸ Built-in, spec: ui/browser.md §2).
     pub builtin: bool,
 }
 

@@ -1,7 +1,7 @@
-Lemon Studio's plugins, as VST3 and CLAP plugins for other DAWs
+Eros Studio's plugins, as VST3 and CLAP plugins for other DAWs
 =================================================================
 
-Lemon Studio itself has these plugins built in; this download is for other DAWs.
+Eros Studio itself has these plugins built in; this download is for other DAWs.
 Copy the contents of the VST3 folder to your VST3 plugin folder, and the contents of
 the CLAP folder to your CLAP plugin folder, then let your DAW scan for plugins.
 
@@ -22,5 +22,5 @@ macOS
     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/*.vst3 ~/Library/Audio/Plug-Ins/CLAP/*.clap
   or DAWs won't load them.
 
-Lemon Studio is free software under the GNU General Public License, version 3 or later:
-https://github.com/ItsAlphaNeon/Lemon-Studio
+Eros Studio is free software under the GNU General Public License, version 3 or later:
+https://github.com/dzinn88x/Eros-Studio

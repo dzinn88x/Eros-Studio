@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Plugin presets: Lemon Studio's own preset store, used by every hosted plugin through its state save / load. The plugin
+//! Plugin presets: Eros Studio's own preset store, used by every hosted plugin through its state save / load. The plugin
 //! window's title-bar Presets box lists them (an app popup), its ◀ ▶ arrows step through them, "Save preset as..."
 //! stores the current state. Factory presets come compiled into the program; VST 3 and VST 2 preset files import; a
 //! preset file dropped on a plugin window, a rack row or a mixer slot loads there.
@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 /// File extension of a preset.
 pub const EXT: &str = "ospreset";
-/// The preset files Import preset... and drops take: Lemon Studio's own, VST 3's and VST 2's (program and bank).
+/// The preset files Import preset... and drops take: Eros Studio's own, VST 3's and VST 2's (program and bank).
 pub const IMPORT_EXTS: &[&str] = &[EXT, "vstpreset", "fxp", "fxb"];
 /// First line of every preset file.
 const MAGIC: &[u8] = b"OSPRESET 1\n";
@@ -170,7 +170,7 @@ fn factory_in(files: &[(&str, &[u8])], plugin: &str) -> Vec<Preset> {
     sorted(loose, nested)
 }
 
-/// The factory presets of `plugin`: Lemon Studio's, then (for Citrus and Smith) the `.fst` files of an installed copy.
+/// The factory presets of `plugin`: Eros Studio's, then (for Citrus and Smith) the `.fst` files of an installed copy.
 pub fn factory(st: &crate::settings_file::SettingsStore, plugin: &str) -> Vec<Preset> {
     let mut v = factory_in(FACTORY, plugin);
     v.extend(crate::citrus::more_presets(st, plugin));
@@ -483,7 +483,7 @@ pub enum WindowEdit {
 /// curve dragged, sample loaded, menu choice): the project counts as changed, and one step, "Plugin edit", puts back
 /// the state the window last knew, unless Undo knob tweaks is off (as for parameters moved in a plugin's window,
 /// `control::param_edit`). A state too big to keep (Tesla holding a long sample, which has its own undo) makes no
-/// step. Lemon Studio's choice: the original has no such plugins.
+/// step. Eros Studio's choice: the original has no such plugins.
 pub fn window_edit_in(ses: &mut crate::session::Session, key: usize, edit: WindowEdit) {
     if edit == WindowEdit::Nothing {
         return;
@@ -529,7 +529,7 @@ pub fn load_with(ses: &mut crate::session::Session, key: usize, path: &Path, ste
 }
 
 /// Swap A / B: the instance under `key` takes its spare state, and the state it had becomes the spare one
-/// (an A/B compare). One undo step that puts the state in use back. Lemon Studio's choices: the spare state is not part
+/// (an A/B compare). One undo step that puts the state in use back. Eros Studio's choices: the spare state is not part
 /// of undo (undoing a flip leaves the spare state as the flip left it), and the preset shown and the channel's or slot's
 /// name stay as they are.
 pub fn flip_spare(ses: &mut crate::session::Session, key: usize) -> Option<String> {

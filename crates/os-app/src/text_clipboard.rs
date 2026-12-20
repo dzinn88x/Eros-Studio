@@ -1,11 +1,11 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The system clipboard's text, for the text boxes (`dialog::Field`): Ctrl+V pastes, Ctrl+C copies and Ctrl+X cuts
 //! (Cmd on macOS), so a path copied in a file manager can go into the file dialog's location box (issue #493).
 //! macOS reads and writes the general pasteboard's string, Windows the clipboard's Unicode text. Linux reads the X11
-//! CLIPBOARD selection (what XWayland shares with Wayland programs too); copying there stays inside Lemon Studio (an X11
+//! CLIPBOARD selection (what XWayland shares with Wayland programs too); copying there stays inside Eros Studio (an X11
 //! selection must be served by its owner for as long as it is held), for pasting while the system's holds no text.
 // spec: ui/dialogs.md §4
 

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The interface's side of `crate::data_folder` (step 9: the session's side stays there).
 
@@ -157,7 +157,7 @@ impl App {
     pub fn data_folder_done(&mut self, then: DThen, reply: Reply) {
         let yes = reply == Reply::Button(Answer::Yes);
         match (then, reply) {
-            // Don't copy: nothing is copied, and the check stays ticked (Lemon Studio rule).
+            // Don't copy: nothing is copied, and the check stays ticked (Eros Studio rule).
             (DThen::CopySamples, _) => {
                 if yes {
                     self.state.message = self.copy_used_samples();
@@ -169,7 +169,7 @@ impl App {
             }
             (DThen::Picked, _) => {}
             // Save to the folder: the project goes to `<folder>/<name>.flp`, its samples to `<folder>/Samples` while Copy
-            // is ticked; the old folder and file stay. Don't save to the folder: the folder only (Lemon Studio rule).
+            // is ticked; the old folder and file stay. Don't save to the folder: the folder only (Eros Studio rule).
             (DThen::Changed(dir), _) => {
                 self.set_data_folder(&dir);
                 self.state.message = Some(format!("Data folder: {}", dir.display()));
@@ -195,7 +195,7 @@ impl App {
 
     /// Rename (spec: ui/data-folder.md §6), confirmed: with `folder_name`, the data folder is renamed to it, the project
     /// file inside it to `<name>.flp`, and the samples inside it are found in the renamed folder; without, only the
-    /// project file is renamed, in its folder (Lemon Studio rule). Then the project is saved (the file it replaces goes
+    /// project file is renamed, in its folder (Eros Studio rule). Then the project is saved (the file it replaces goes
     /// to the backups, as on any save). A name that is taken is refused with a message, and nothing changes.
     pub fn rename_project(&mut self, name: &str, folder_name: Option<&str>) {
         let Some(file) = self.state.session.path.clone() else { return };
@@ -654,7 +654,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Name clashes in Samples (Lemon Studio rule): a file of the same name and size is used as it is; another file of
+    /// Name clashes in Samples (Eros Studio rule): a file of the same name and size is used as it is; another file of
     /// that name gives `name (2).ext`, then `name (3).ext`. A copy keeps the original's modified time.
     #[test]
     fn copies_and_name_clashes() {

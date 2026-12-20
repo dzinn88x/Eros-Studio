@@ -1,9 +1,9 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Fruity Love Philter: eight filters in a chain, each with its type, cascade, waveshaper, pan and volume, and eight
-//! modulation targets driven by patterns, an LFO and three maps. Lemon Studio's Pulp Filter plays this code.
+//! modulation targets driven by patterns, an LFO and three maps. Eros Studio's Pulp Filter plays this code.
 //!
 //! The x87 extended-precision loops of the page run in doubles here (as Citrus does), so the samples are close to
 //! FL's but not bit for bit.

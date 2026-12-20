@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The file dialog's model: the folder shown and its listing, the places column, the name and path fields,
 //! navigation, and what Enter answers. `views::dialog` paints it; `dialog` routes the input to it.
@@ -40,7 +40,7 @@ impl Filter {
         Filter { name: name.into(), exts: exts.iter().map(|e| e.to_ascii_lowercase()).collect() }
     }
 
-    /// The type combo's text: "Lemon Studio project (*.flp)".
+    /// The type combo's text: "Eros Studio project (*.flp)".
     pub fn label(&self) -> String {
         if self.exts.is_empty() { self.name.clone() } else { format!("{} (*.{})", self.name, self.exts.join(", *.")) }
     }

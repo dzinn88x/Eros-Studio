@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 // spec: flp/container.md (Events; Exceptions to the range rule; Variable-length prefix)
 // Kind labels agree with flp/coverage.md.
@@ -225,7 +225,7 @@ pub struct EventReader<'a> {
     pos: usize,
     base: usize,
     done: bool,
-    /// Sizes by the ID ranges alone, without [`SIZE_EXCEPTIONS`] (Lemon Studio's own events, `crate::lemon`).
+    /// Sizes by the ID ranges alone, without [`SIZE_EXCEPTIONS`] (Eros Studio's own events, `crate::lemon`).
     ranges: bool,
 }
 
@@ -241,7 +241,7 @@ impl<'a> EventReader<'a> {
         }
     }
 
-    /// Reads sizes by the ID ranges alone (Lemon Studio's `LMex` events: the size exceptions are the original's).
+    /// Reads sizes by the ID ranges alone (Eros Studio's `LMex` events: the size exceptions are the original's).
     pub fn ranges_only(mut self) -> Self {
         self.ranges = true;
         self

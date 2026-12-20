@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The piano roll's Chop tool (Tools ▸ Chop…, Alt+U): its settings, its patterns and the chopper itself, free of any
 //! window. Each note is cut along a pattern repeated over time: every pattern note it meets gives a piece, moved by the
@@ -15,7 +15,7 @@ use os_model::Note;
 use crate::arpeggiate::{Pattern, Row, TIME_MUL, TIME_MUL_NAMES};
 use crate::playlist::{Cmd, PItem};
 
-/// Wheel notches on the knobs' 0..1 positions (Lemon Studio's; FL's knobs take no wheel, §1): Time mul one step, the
+/// Wheel notches on the knobs' 0..1 positions (Eros Studio's; FL's knobs take no wheel, §1): Time mul one step, the
 /// Levels 1/32.
 pub const TIME_MUL_NOTCH: f32 = 1.0 / 6.0;
 pub const LEVEL_NOTCH: f32 = 1.0 / 32.0;

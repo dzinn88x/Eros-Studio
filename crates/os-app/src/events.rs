@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The event editor (Edit automation on a control's right-click menu): the current pattern's control points of one
 //! control, drawn as its level over time, edited with the mouse, and turned into an automation clip. The editing is
@@ -446,7 +446,7 @@ pub fn insert_value(s: &mut State) {
 }
 
 /// How far (in level) a clip made of the events may stray from them: Turn into automation clip keeps the fewest
-/// points that stay this close (a Lemon Studio choice; spec §5).
+/// points that stay this close (a Eros Studio choice; spec §5).
 pub const CLIP_TOLERANCE: f64 = 0.01;
 
 /// The automation clip points that follow `points` (tick, value) in `range`, `ppq` ticks a beat: each event's level
@@ -614,7 +614,7 @@ impl App {
         None
     }
 
-    /// Edit automation in a window (§3a; Lemon Studio's design after the original's "Edit events in new window"): a
+    /// Edit automation in a window (§3a; Eros Studio's design after the original's "Edit events in new window"): a
     /// second editor window on the control, in front, 30 px right of and below the editor showing, which keeps its
     /// control and goes behind. With no editor showing, this is Edit automation. A second window already open gives
     /// way: there are two at most.

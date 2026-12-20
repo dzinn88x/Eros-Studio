@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The interface's side of `crate::typein` (step 9: the session's side stays there).
 
@@ -148,7 +148,7 @@ pub(crate) fn set_tempo_in(s: &mut State, bpm: f64, run: Option<crate::history::
     }
 }
 
-/// The 0..1 position of a rack row's mixer track box, its LED or the tempo, for Copy value and Paste value (Lemon Studio's design):
+/// The 0..1 position of a rack row's mixer track box, its LED or the tempo, for Copy value and Paste value (Eros Studio's design):
 /// the track over the highest insert, the LED 0 (off) or 1 (on). `None` for the other targets, which copy their knob.
 pub fn position(s: &State, t: Target) -> Option<f64> {
     let v = get(s, t)?;

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Widget looks of the Lemon design: flat rounded squares on neutral greys, one lemon brand colour; knobs stay
 //! round. Every painter takes the same geometry as its Classic twin in `kit.rs`: the design changes the look,
@@ -349,7 +349,7 @@ pub fn track_header(c: &mut Canvas, t: &Palette, r: Rect, col: Option<Color>, ho
 
 // ---------------------------------------------------------------- plugin editors
 
-/// Colours of Lemon Studio's own plugin editors in the Lemon design ("Pith": outlined grey panels, dark wells, lemon
+/// Colours of Eros Studio's own plugin editors in the Lemon design ("Pith": outlined grey panels, dark wells, lemon
 /// for what is on). The Lemon palette is fixed, so these are plain colours.
 pub mod plug {
     use os_theme::Color;

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Views of the main window, laid out from the measured default layout.
 // spec: ui/main-window.md
@@ -311,7 +311,7 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo) -> usize {
     overlays
 }
 
-/// Detached window `w` (Options ▸ Detached, Lemon Studio's design: spec ui/mixer.md §6.2), painted whole into its own
+/// Detached window `w` (Options ▸ Detached, Eros Studio's design: spec ui/mixer.md §6.2), painted whole into its own
 /// native window's canvas: the window, then the popups and boxes opened from it (`State::overlay_on`). Returns where
 /// the overlays' hits start, as `paint` does.
 pub fn paint_detached(ui: &mut Ui, s: &State, f: &FrameInfo, w: Win) -> usize {

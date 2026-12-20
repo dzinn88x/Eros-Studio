@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The playlist's time markers in song playback: where the song's end goes on, the jumps of skips and marker loops,
 //! pauses, the punch-in run-on (live, spec: audio/transport.md "Time markers in SONG mode"), and the spans a render
@@ -97,7 +97,7 @@ impl Marks {
 
     /// The spans of ticks a render plays, in order, from `start` (the Start marker, or 0) in a song ending at `end`: a
     /// skip ends a span and the next one begins at the marker after it; a skip whose goal is at or past the song's
-    /// end ends the song there. Lemon Studio jumps forward only: a skip with its goal before it (the first marker,
+    /// end ends the song there. Eros Studio jumps forward only: a skip with its goal before it (the first marker,
     /// after the last one) is passed over, since the render would never end.
     pub(super) fn rendered(&self, start: u64, end: u64) -> Vec<(u64, u64)> {
         let mut spans = Vec::new();
@@ -184,7 +184,7 @@ mod tests {
     }
 
     /// spec: audio/song-structure.md "Time markers": a render jumps at skips, ends at a skip whose goal is at or past
-    /// the song's end, and (Lemon Studio) passes over a skip that would go back.
+    /// the song's end, and (Eros Studio) passes over a skip that would go back.
     #[test]
     fn a_render_plays_spans_between_skips() {
         let m = marks(&[(384, TimeMarker::SKIP), (1152, TimeMarker::PLAIN)]);

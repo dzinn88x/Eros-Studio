@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! A test plugin built into the test binary (Linux): an effect that registers a 1 ms timer with the host when it is
 //! initialised, as an editor does, and counts the timer's calls. While [`FAULT`] is set, its timer reads a bad
@@ -36,7 +36,7 @@ static DESC: Shared<clap_plugin_descriptor> = Shared(clap_plugin_descriptor {
     clap_version: CLAP_VERSION,
     id: ID.as_ptr(),
     name: c"Timer Test".as_ptr(),
-    vendor: c"Lemon Studio".as_ptr(),
+    vendor: c"Eros Studio".as_ptr(),
     url: c"".as_ptr(),
     manual_url: c"".as_ptr(),
     support_url: c"".as_ptr(),

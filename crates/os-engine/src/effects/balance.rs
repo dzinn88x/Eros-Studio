@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Lemon Studio's balance (a recreation of FL's Fruity Balance mixer effect), configured from its saved state.
+//! Eros Studio's balance (a recreation of FL's Fruity Balance mixer effect), configured from its saved state.
 //!
 //! Two knobs, balance and volume, make a two-by-two gain matrix: turning the balance to one side attenuates the other
 //! side and folds what it loses into the favoured output, so hard left or right carries the sum of both inputs. The

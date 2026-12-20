@@ -1,10 +1,10 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Plugin crash containment.
 //!
-//! Every call Lemon Studio makes into a plugin's code goes through [`call`], under a crash guard: an access violation
+//! Every call Eros Studio makes into a plugin's code goes through [`call`], under a crash guard: an access violation
 //! or another fault inside the plugin comes back as `Err(code)` instead of ending the process. On Windows MSVC builds
 //! the guard is structured exception handling (`guard.c`), which also catches exceptions the plugin raises and does not
 //! handle itself. On macOS and Linux it is a signal guard (`guard_unix.rs`, pure Rust): SIGSEGV, SIGBUS, SIGILL or SIGFPE raised
@@ -36,7 +36,7 @@ use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
-/// The code of a plugin: one loaded plugin file, or one instance of a plugin compiled into Lemon Studio.
+/// The code of a plugin: one loaded plugin file, or one instance of a plugin compiled into Eros Studio.
 #[derive(Debug, Default)]
 pub struct Module {
     /// Load address of the plugin file (its module handle); 0 for this program's own code.
@@ -336,8 +336,8 @@ mod windows {
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
     /// Window properties of a guarded window: its own window procedure, and the `Module` it belongs to.
-    const PROC: *const u16 = windows_sys::w!("LemonStudio.GuardedProc");
-    const MODULE: *const u16 = windows_sys::w!("LemonStudio.GuardedModule");
+    const PROC: *const u16 = windows_sys::w!("ErosStudio.GuardedProc");
+    const MODULE: *const u16 = windows_sys::w!("ErosStudio.GuardedModule");
 
     thread_local! {
         static LAST: Cell<Option<Instant>> = const { Cell::new(None) };
@@ -525,7 +525,7 @@ mod tests {
         assert_eq!(describe(RUNTIME_ERROR), "a plugin error");
     }
 
-    /// A panic in Lemon Studio's own code under the guard is still a panic.
+    /// A panic in Eros Studio's own code under the guard is still a panic.
     #[cfg(plugin_guard)]
     #[test]
     fn panics_pass_through_the_guard() {
@@ -672,7 +672,7 @@ mod tests {
                 _ => unsafe { DefWindowProcW(h, msg, w, l) },
             }
         }
-        let class = windows_sys::w!("LemonStudioGuardTest");
+        let class = windows_sys::w!("ErosStudioGuardTest");
         unsafe {
             let wc = WNDCLASSW { lpfnWndProc: Some(faulty), lpszClassName: class, ..std::mem::zeroed() };
             RegisterClassW(&wc);

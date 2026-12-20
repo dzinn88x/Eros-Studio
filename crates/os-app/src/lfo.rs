@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The piano roll's LFO tool (Tools ▸ LFO…, Alt+O): its settings and the wave it writes into the Control lane, free of
 //! any window. The dialog's session is `piano_dlg.rs`, the window `views/piano_dlg.rs`.
@@ -125,7 +125,7 @@ impl Settings {
         }
     }
 
-    /// Degrees (a Lemon Studio choice: FL's hint bar shows nothing, §7).
+    /// Degrees (a Eros Studio choice: FL's hint bar shows nothing, §7).
     pub fn phase_text(&self) -> String {
         format!("{}°", (f64::from(self.phase) * 360.0).round() as i64)
     }

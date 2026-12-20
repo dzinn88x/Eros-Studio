@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! A test plugin built into the test binary: one mono input port and one mono output port, as DPF's Kars has its
 //! output. Its output is half its input plus 0.25 (so an instrument call is heard too), and it records the channel
@@ -35,7 +35,7 @@ static DESC: Shared<clap_plugin_descriptor> = Shared(clap_plugin_descriptor {
     clap_version: CLAP_VERSION,
     id: ID.as_ptr(),
     name: c"Mono Test".as_ptr(),
-    vendor: c"Lemon Studio".as_ptr(),
+    vendor: c"Eros Studio".as_ptr(),
     url: c"".as_ptr(),
     manual_url: c"".as_ptr(),
     support_url: c"".as_ptr(),

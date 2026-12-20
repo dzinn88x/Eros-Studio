@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! AppKit parts of a Lemon plugin editor (macOS), with the API and model of `x11` so the plugins run their Linux editor
 //! loop unchanged: the editor's view (a flipped `NSView`, a subview of the host's) is made on the main thread in
@@ -762,7 +762,7 @@ fn panel_of(id: u64) -> Option<Retained<NSPanel>> {
 }
 
 /// No window of the host is on the screen and at least one is minimised. The windows that can be minimised are the ones
-/// that count (panels and the like go with them), title bar or not: Lemon Studio's main window draws its own.
+/// that count (panels and the like go with them), title bar or not: Eros Studio's main window draws its own.
 fn minimised(app: &NSApplication) -> bool {
     let (mut shown, mut mini) = (false, false);
     for w in app.windows().iter().filter(|w| w.styleMask().contains(NSWindowStyleMask::Miniaturizable)) {

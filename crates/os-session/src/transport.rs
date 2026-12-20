@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Playback: an audio thread that owns the output stream and the engines.
 //!
@@ -1609,7 +1609,7 @@ impl FeedThread {
     fn spawn(mut feeder: Feeder) -> FeedThread {
         let stop = Arc::new(AtomicBool::new(false));
         let handle = std::thread::Builder::new()
-            .name("lemonstudio-feeder".into())
+            .name("erosstudio-feeder".into())
             .spawn({
                 let stop = stop.clone();
                 move || {
@@ -1698,7 +1698,7 @@ fn raise_feeder_priority() {
 /// The sample library for engines whose sampler channels Lemon Sampler instances play. They stretch for themselves
 /// (spec: audio/time-stretch.md), and of a sample one of them plays the engine keeps only the length and rate Lemon
 /// Sampler reads from the file's headers, for the files it can play from disk (spec: plugins/lemon-sampler.md "Keep on
-/// disk (Lemon Studio)"); other files are decoded, a copy shared with the instance playing it. The note rules learn from
+/// disk (Eros Studio)"); other files are decoded, a copy shared with the instance playing it. The note rules learn from
 /// Lemon Sampler which files it loops, so a looping voice gets its note's end.
 pub fn host_library(factory: Option<PathBuf>) -> SampleLibrary {
     let mut library = SampleLibrary::new(factory);
@@ -1813,7 +1813,7 @@ fn reset_instruments(inst: &Instruments) {
 /// ui/settings-choices.md "Transport: Play truncated notes and Reset plugins"): on, every hosted plugin is reset before
 /// the first block at the new place; off, the effects are left alone, so a delay's tail rings on through the start. The
 /// instruments are reset either way at a jump: the new engine does not know the notes the old one held at them (a
-/// Lemon Studio choice; what FL does to an instrument's voices at a jump is not measured). A Play while a Stop's tails
+/// Eros Studio choice; what FL does to an instrument's voices at a jump is not measured). A Play while a Stop's tails
 /// ring leaves them alone too: the Stop let go of their notes, and their releases ring on into the new playback, as in
 /// FL (spec: audio/transport.md "Tails after Pause and Stop").
 fn reset_hosts(inst: &Instruments, effects: bool) {
@@ -2683,7 +2683,7 @@ impl Audio {
             self.listen_retry = false;
             let p = self.live_project.clone();
             if p.is_some() && !self.go_live(p.as_ref()) {
-                eprintln!("lemonstudio: no live engine for the open plugin editor");
+                eprintln!("erosstudio: no live engine for the open plugin editor");
             }
         }
         // A pattern loops inside the engine; a song played out (it never does while it loops) stops.

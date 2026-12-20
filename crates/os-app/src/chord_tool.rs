@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! TOOLS > Chord progression tool... (Lemon Studio's design; spec: ui/piano-tools.md §4 "Lemon Studio"): a typed
+//! TOOLS > Chord progression tool... (Eros Studio's design; spec: ui/piano-tools.md §4 "Eros Studio"): a typed
 //! progression written into the current pattern on the selected channel, one chord a bar. The original's tool
 //! generates progressions with a model of its own; only its deterministic part, typed progressions, is done here.
 //!

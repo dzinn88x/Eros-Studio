@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Hosted plugins (any format, through the `os-host` layer): the plugins known (built in, and found by the plugin scan,
 //! `plugin_db` / `plugin_scan`), one instance per plugin channel or mixer slot, their windows, and the instrument /
@@ -50,7 +50,7 @@ pub struct Hosted {
     /// The count and time `idle` last looked at it (`Hosted::due`).
     seen: Look,
     /// Its spare state (window or slot menu ▸ Copy to B; `presets::PCmd::StoreSpare`): a second copy of its
-    /// state that Swap A / B swaps with the one in use. Lemon Studio's choice: kept in memory with the
+    /// state that Swap A / B swaps with the one in use. Eros Studio's choice: kept in memory with the
     /// instance only, not in the project (spec: ui/plugin-window.md "Spare state").
     pub spare: Option<Vec<u8>>,
     /// "Display preset name in preset selector" unticked: its window's Presets box shows no preset name.
@@ -263,7 +263,7 @@ pub struct Plugins {
     /// Only those whose channel or slot went (`keep`); an undo that brings it back hosts it again from here
     /// (`App::follow_ids`); the oldest go past `STASH_MAX`.
     pub stash: Vec<(os_model::Id, bool, String, Vec<u8>)>,
-    /// A plugin menu's Scaling ▸ (Lemon Studio's design, session only), by `hosted` key: the scale its window and
+    /// A plugin menu's Scaling ▸ (Eros Studio's design, session only), by `hosted` key: the scale its window and
     /// editor are drawn at instead of the program's (`scale_for`).
     pub editor_scales: BTreeMap<usize, f32>,
     /// The containers playing mixer slots, by `fx_key` (`crate::container`).
@@ -371,7 +371,7 @@ impl Plugins {
 /// How many gone instances `Plugins::stash` keeps.
 const STASH_MAX: usize = 64;
 
-/// Lemon Sampler compiled into Lemon Studio and hosted through its own CLAP entry, so sampler channels never depend on
+/// Lemon Sampler compiled into Eros Studio and hosted through its own CLAP entry, so sampler channels never depend on
 /// finding a `.clap` file (spec: plugins/lemon-sampler.md §7); Lemon Trio, Citrus, Smith, Lemon Slicer and Lemon Drum
 /// Sampler likewise (spec: plugins/lemon-3x-osc.md §6, plugins/citrus.md, plugins/smith.md, plugins/lemon-slicer.md §6,
 /// plugins/lemon-drum-sampler.md §4).
@@ -383,7 +383,7 @@ pub fn builtin() -> Vec<Available> {
 
 /// Lemon Parametric EQ, Pulp Filter and Press, compiled in the same way (`FILE_MAPPED`): offered for every mixer slot,
 /// and they play the slots a project saved with the original EQ, Love Philter and Maximus (spec:
-/// plugins/lemon-parametric-eq-2.md §8, plugins/lemon-pulp-filter.md §6, plugins/lemon-press.md §6). Then Lemon Studio's other effects (`LINKED_EFFECTS`), compiled in too, so
+/// plugins/lemon-parametric-eq-2.md §8, plugins/lemon-pulp-filter.md §6, plugins/lemon-press.md §6). Then Eros Studio's other effects (`LINKED_EFFECTS`), compiled in too, so
 /// they need no plugin file either.
 pub fn builtin_effects() -> Vec<Available> {
     // This fork builds in Lemon Sampler only; there are no built-in effects.
@@ -1212,9 +1212,9 @@ pub const LEMON_SAMPLER: &str = "Eros Sampler";
 pub fn canonical_name(name: &str) -> &str {
     OLD_NAMES.iter().find(|(old, _)| *old == name).map_or(name, |(_, now)| now)
 }
-/// Name of Lemon Studio's parametric EQ plugin.
+/// Name of Eros Studio's parametric EQ plugin.
 pub const LEMON_EQ: &str = "Lemon Parametric EQ";
-/// Lemon Studio's effects compiled in besides the EQ (`builtin_effects`, in this order). They have no file plugin of
+/// Eros Studio's effects compiled in besides the EQ (`builtin_effects`, in this order). They have no file plugin of
 /// their own to be stored as, so a project stores them wrapped, as it stored their plugin files
 /// (`project_plugins::is_wrapped`).
 pub const LINKED_EFFECTS: [&str; 18] = [
@@ -1237,33 +1237,33 @@ pub const LINKED_EFFECTS: [&str; 18] = [
     LEMON_VOCODER,
     LEMON_DROP,
 ];
-/// Lemon Studio's effects compiled in that a project stores under the FL plugin they recreate, with that plugin's
+/// Eros Studio's effects compiled in that a project stores under the FL plugin they recreate, with that plugin's
 /// state (`new_slot`, `store_builtin_states`), so they are never saved wrapped.
 pub const FILE_MAPPED: [&str; 3] = [LEMON_EQ, PULP_FILTER, PRESS];
-/// Name of Lemon Peak Controller, Lemon Studio's peak follower and LFO controller: its outputs drive the project's links
+/// Name of Lemon Peak Controller, Eros Studio's peak follower and LFO controller: its outputs drive the project's links
 /// (spec: plugins/lemon-peak-controller.md).
 pub const LEMON_PEAK_CONTROLLER: &str = "Lemon Peak Controller";
-/// Name of Lemon Formula Controller, Lemon Studio's formula controller: its output drives the project's links (spec:
+/// Name of Lemon Formula Controller, Eros Studio's formula controller: its output drives the project's links (spec:
 /// plugins/lemon-formula-controller.md).
 pub const LEMON_FORMULA_CONTROLLER: &str = "Lemon Formula Controller";
-/// Name of Lemon Vocoder, Lemon Studio's vocoder (spec: plugins/lemon-vocoder.md).
+/// Name of Lemon Vocoder, Eros Studio's vocoder (spec: plugins/lemon-vocoder.md).
 pub const LEMON_VOCODER: &str = "Lemon Vocoder";
 /// The plugin name a project file stores for Vocodex (file-format identifier, kept for interop): slots with it are
 /// played and edited by Lemon Vocoder (spec: plugins/lemon-vocoder.md §6).
 pub use crate::effect_ports::VOCODEX_FILE_NAME;
-/// Name of Lemon Drop, Lemon Studio's audio visualizer (spec: plugins/lemon-drop.md).
+/// Name of Lemon Drop, Eros Studio's audio visualizer (spec: plugins/lemon-drop.md).
 pub const LEMON_DROP: &str = "Lemon Drop";
 /// The plugin name a project file stores for Wave Candy (file-format identifier, kept for interop): slots with it are
 /// shown by Lemon Drop (spec: plugins/lemon-drop.md "Projects").
 pub const WAVE_CANDY_FILE_NAME: &str = "Wave Candy";
-/// Name of Tesla, Lemon Studio's audio editor and recorder (spec: plugins/tesla/README.md).
+/// Name of Tesla, Eros Studio's audio editor and recorder (spec: plugins/tesla/README.md).
 pub const TESLA: &str = "Tesla";
-/// Name of Pulp Filter, Lemon Studio's pattern-controlled multi-filter (spec: plugins/lemon-pulp-filter.md).
+/// Name of Pulp Filter, Eros Studio's pattern-controlled multi-filter (spec: plugins/lemon-pulp-filter.md).
 pub const PULP_FILTER: &str = "Pulp Filter";
 /// The plugin name a project file stores for Love Philter (file-format identifier, kept for interop): slots with it
 /// are played and edited by Pulp Filter (spec: plugins/lemon-pulp-filter.md §6).
 pub const LOVE_PHILTER_FILE_NAME: &str = "Fruity Love Philter";
-/// Name of Press, Lemon Studio's multiband maximiser (spec: plugins/lemon-press.md).
+/// Name of Press, Eros Studio's multiband maximiser (spec: plugins/lemon-press.md).
 pub const PRESS: &str = "Press";
 /// The plugin name a project file stores for Maximus (file-format identifier, kept for interop): slots with it are
 /// played and edited by Press (spec: plugins/lemon-press.md §6).
@@ -1287,7 +1287,7 @@ pub const OLD_NAMES: [(&str, &str); 6] = [
 ];
 
 /// Maps legacy `org.openstudio.*` CLAP ids and `OpenStudio*` VST3 class ids (bare or prefixed with `clap:` / `vst3:`)
-/// to their current `org.lemonstudio.*` / `LemonStudio*` identity, so presets, plugin preferences, saved projects, and
+/// to their current `org.lemonstudio.*` / `ErosStudio*` identity, so presets, plugin preferences, saved projects, and
 /// containers written before the rename keep loading cleanly.
 pub fn canonical_uid(uid: &str) -> std::borrow::Cow<'_, str> {
     use std::borrow::Cow;
@@ -1863,7 +1863,7 @@ fn sample_params(sound: &os_model::ChannelSound, clip: bool) -> Vec<(&'static st
         ("f_cut", f(sound.cutoff.clamp(0, 256) as f32 / 256.0)),
         ("f_res", f(sound.resonance.clamp(0, 256) as f32 / 256.0)),
         ("f_type", json!({ "i32": sound.filter_type.clamp(0, 7) })),
-        // Lemon Sampler's list holds modes 0 to 5: mode 6 (valid only as stored data) plays as mode 0 (Lemon Studio).
+        // Lemon Sampler's list holds modes 0 to 5: mode 6 (valid only as stored data) plays as mode 0 (Eros Studio).
         ("declick", json!({ "i32": if sound.declick <= 5 { i32::from(sound.declick) } else { 0 } })),
     ];
     match sound.sampler_flags {

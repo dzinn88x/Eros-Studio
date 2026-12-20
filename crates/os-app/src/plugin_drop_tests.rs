@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! A sample dropped over a plugin window, from the system's file manager or the browser, goes into that plugin: Lemon
 //! Sampler and Lemon Slicer load it, and nothing else in the app gets it (spec: ui/plugin-window-sample-drop.md).

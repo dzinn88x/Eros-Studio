@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Recording (the toolbar's Record button): while it is armed and the transport plays, the notes played on the typing
 //! keyboard, a MIDI keyboard or the Touch controller are written into the current pattern for the selected channel,
@@ -472,7 +472,7 @@ pub fn tick_in(s: &mut Session, sel: Option<(u32, u32)>) -> bool {
     }
     // SONG mode, Start / Stop recording markers (audio/transport.md): passing a Stop recording marker ends the take
     // there (held notes end on it) and later notes are not recorded (measured in FL: notes after the marker were
-    // not); passing a Start recording marker records again (Lemon Studio's choice). Recording before any of them
+    // not); passing a Start recording marker records again (Eros Studio's choice). Recording before any of them
     // goes on as usual: FL recorded from the song's start with a Start recording marker later on.
     if live && s.transport.song() {
         let from = s.rec.last.filter(|&l| l <= now);

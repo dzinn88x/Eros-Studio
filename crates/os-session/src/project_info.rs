@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Settings > Info (OPTIONS > Project info, F11): the project's title, author, genre, comments and web link, edited in
 //! their boxes. A box takes the keyboard when clicked and edits with the file dialog's text field (`dialog::Field`:
@@ -21,8 +21,8 @@ use std::time::{Duration, Instant};
 use os_model::{Project, WorkTime};
 
 /// The time spent working on the project this session. The spec has the time spent count on while the project is open
-/// but does not say what FL counts (spec: flp/events/project-info.md, event 237 and "Open questions"); Lemon Studio's
-/// rule: it counts while a project is open and Lemon Studio's main window is the foreground window. The project keeps
+/// but does not say what FL counts (spec: flp/events/project-info.md, event 237 and "Open questions"); Eros Studio's
+/// rule: it counts while a project is open and Eros Studio's main window is the foreground window. The project keeps
 /// the time spent it was opened with; saving writes that plus this clock (`stamp`), so the counting itself is no
 /// unsaved change.
 #[derive(Debug, Default)]
@@ -77,7 +77,7 @@ pub struct Credits {
 }
 
 /// A day count since 1899-12-30 00:00 (local time) as the Info page shows it: "5/22/2015 4:13 PM" (the spec's
-/// examples of the system's short date and time; Lemon Studio always uses this form). `None` for a value no date has.
+/// examples of the system's short date and time; Eros Studio always uses this form). `None` for a value no date has.
 pub fn date_text(days: f64) -> Option<String> {
     let epoch = chrono::NaiveDate::from_ymd_opt(1899, 12, 30)?.and_hms_opt(0, 0, 0)?;
     let secs = (days * 86_400.0).round();
@@ -147,7 +147,7 @@ pub fn mixer_tracks(p: &Project) -> usize {
     used.len()
 }
 
-/// How long the Song info box stays, then how long it takes to fade out (Lemon Studio's choice).
+/// How long the Song info box stays, then how long it takes to fade out (Eros Studio's choice).
 pub const SONG_HOLD: f32 = 5.0;
 pub const SONG_FADE: f32 = 0.5;
 
@@ -299,7 +299,7 @@ mod tests {
         assert_eq!(mixer_tracks(&p), 3, "insert 2 receives from insert 4");
     }
 
-    /// The working time counts only while the main window is in front (Lemon Studio's rule, `WorkClock`).
+    /// The working time counts only while the main window is in front (Eros Studio's rule, `WorkClock`).
     #[test]
     fn work_clock_counts_in_front() {
         let t = Instant::now();

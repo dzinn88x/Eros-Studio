@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! The macOS menu bar: Lemon Studio's application menu, then FILE ... HELP as native menus. Their entries are not written
+//! The macOS menu bar: Eros Studio's application menu, then FILE ... HELP as native menus. Their entries are not written
 //! here: each menu is filled when it opens from `views::menus::bar_model` (`update` keeps the latest), built from the
 //! same `MENUS` table and project state as the dropdowns of the window's own menu bar, so a change to those menus shows
 //! here too. Choosing an entry does what the dropdown's does (`take_picks`).
@@ -38,7 +38,7 @@ define_class!(
     // SAFETY: NSObject has no subclassing requirements; `Target` has no `Drop`.
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[name = "LemonStudioMenuBar"]
+    #[name = "ErosStudioMenuBar"]
     struct Target;
 
     unsafe impl NSObjectProtocol for Target {}
@@ -67,7 +67,7 @@ define_class!(
     }
 );
 
-/// Puts Lemon Studio's menu bar in place of winit's (UI thread, once the app runs).
+/// Puts Eros Studio's menu bar in place of winit's (UI thread, once the app runs).
 pub fn install() {
     let Some(mtm) = MainThreadMarker::new() else { return };
     let app = NSApplication::sharedApplication(mtm);
@@ -200,7 +200,7 @@ fn fill(target: &Target, menu: &NSMenu) {
 
 /// Keys the application menu keeps (`app_menu`), which macOS users expect there: Hide (Command+H), Hide Others, Quit,
 /// Settings. A shortcut of the window's menus on one of them is not shown (Ctrl+H, TOOLS > Stop sound, would be
-/// Command+H: the key hides Lemon Studio).
+/// Command+H: the key hides Eros Studio).
 const RESERVED: &[(&str, NSEventModifierFlags)] = &[
     ("h", NSEventModifierFlags::Command),
     ("h", NSEventModifierFlags::Command.union(NSEventModifierFlags::Option)),

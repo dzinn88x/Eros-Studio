@@ -2,7 +2,7 @@
 <!--
   Copyright (C) 2026 ItsAlphaNeon
   SPDX-License-Identifier: GPL-3.0-or-later
-  This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+  This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
   The .msi's dialogs, in Pith as far as Windows Installer allows (docs/installers.md): each dialog's background is
   art/<channel>/msi.bmp (tools/package/art.py, which draws it for 370 x 270 dialog units: the mark and name in the top
@@ -45,7 +45,7 @@
         <Control Id="NightlyLine" Type="Text" X="24" Y="84" Width="322" Height="12" Transparent="yes" NoPrefix="yes"
                  Text="{\Lemon_Lit}A nightly build: the newest changes, and the least tested." HideCondition="WIX_UPGRADE_DETECTED" />
         <Control Id="Intro" Type="Text" X="24" Y="97" Width="322" Height="28" Transparent="yes" NoPrefix="yes"
-                 Text="{\Lemon_Dim}It installs beside Lemon Studio, for you only, with no administrator rights, and updates itself to newer nightlies." HideCondition="WIX_UPGRADE_DETECTED" />
+                 Text="{\Lemon_Dim}It installs beside Eros Studio, for you only, with no administrator rights, and updates itself to newer nightlies." HideCondition="WIX_UPGRADE_DETECTED" />
         <?else?>
         <Control Id="Intro" Type="Text" X="24" Y="84" Width="322" Height="36" Transparent="yes" NoPrefix="yes"
                  Text="{\Lemon_Dim}[ProductName] is installed for you only, in your own folders. It doesn't need administrator rights, and it updates itself." HideCondition="WIX_UPGRADE_DETECTED" />
@@ -59,7 +59,7 @@
         <Control Id="PluginsNote" Type="Text" X="38" Y="146" Width="308" Height="12" Transparent="yes" NoPrefix="yes"
                  Text="{\Lemon_Dim}[ProductName] has them built in. These are for using them in other DAWs."
                  HideCondition="WIX_UPGRADE_DETECTED OR (LEMONFOREIGNPLUGINS AND NOT LEMONPLUGINSVST3)" />
-        <!-- Lemon plugins are there already, and no install of Lemon Studio put them there (Package.wxs). -->
+        <!-- Lemon plugins are there already, and no install of Eros Studio put them there (Package.wxs). -->
         <Control Id="ForeignNote" Type="Text" X="38" Y="146" Width="308" Height="28" Transparent="yes" NoPrefix="yes" Hidden="yes"
                  Text="{\Lemon_Dim}Some are installed already. Ticked, these replace them, and are removed with [ProductName]."
                  ShowCondition="NOT WIX_UPGRADE_DETECTED AND LEMONFOREIGNPLUGINS AND NOT LEMONPLUGINSVST3" />
@@ -199,7 +199,7 @@
         </Control>
       </Dialog>
 
-      <!-- Lemon Studio is open while an upgrade or uninstall needs its file. -->
+      <!-- Eros Studio is open while an upgrade or uninstall needs its file. -->
       <Dialog Id="FilesInUse" Width="300" Height="160" Title="[ProductName] Setup" KeepModeless="yes">
         <Control Id="Text" Type="Text" X="12" Y="12" Width="276" Height="24" NoPrefix="yes"
                  Text="Close these programs, then choose Retry:" />

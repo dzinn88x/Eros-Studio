@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Tests host the test plugins of [`crate::mock`]. `OS_VST2_PLUGIN=<plugin file>` adds any installed plugin to
 //! `hosts_a_plugin_from_env`.
@@ -330,7 +330,7 @@ fn states_round_trip_as_chunks_or_parameter_lists() {
     assert!(t.load_state(&saved));
     assert_eq!(t.param_value(0), Some(f64::from(0.3f32)));
     assert!(logged("program").is_empty());
-    // Lemon Studio's first list (kind 13, `LSVP`) still restores the program too.
+    // Eros Studio's first list (kind 13, `LSVP`) still restores the program too.
     let mut first = vec![0xF7, 0xFF, 0xFF, 0xFF, 13, 0xFE, 0xFF, 0xFF, 0xFF, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     first.extend(b"LSVP");
     first.extend(2i32.to_le_bytes());

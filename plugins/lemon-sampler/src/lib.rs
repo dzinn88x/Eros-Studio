@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Lemon Sampler: Lemon Studio's sampler instrument as a VST3 / CLAP plugin (nice-plug).
+//! Lemon Sampler: Eros Studio's sampler instrument as a VST3 / CLAP plugin (nice-plug).
 //!
 // spec: plugins/lemon-sampler.md, plugins/plugin-formats.md
 
@@ -39,9 +39,9 @@ pub struct Processed {
     /// New whenever what the voices play changes: the engine takes each processed sample once.
     pub serial: u64,
     pub sample: Option<Arc<Sample>>,
-    /// **(Lemon Studio)** `sample` reversed, when the host asks for it (`FxKey::reversed`).
+    /// **(Eros Studio)** `sample` reversed, when the host asks for it (`FxKey::reversed`).
     pub reversed: Option<Arc<Sample>>,
-    /// **(Lemon Studio)** The played sample kept on disk (Keep on disk), in place of `sample`.
+    /// **(Eros Studio)** The played sample kept on disk (Keep on disk), in place of `sample`.
     pub disk: Option<Arc<stream::Played>>,
     /// The played sample's loop (start and end frame, both inclusive), whether or not voices use it.
     pub looped: Option<(usize, usize)>,
@@ -87,7 +87,7 @@ struct BuiltEntry {
     per_file_frame: f64,
 }
 
-/// **(Lemon Studio)** Every played sample built in this process. Channels that play the same file with the same
+/// **(Eros Studio)** Every played sample built in this process. Channels that play the same file with the same
 /// settings share one copy, and a played sample that comes out as the file's frames unchanged is the decode itself
 /// (a project with many channels on one sample would otherwise hold it once per channel).
 static BUILT: Mutex<Vec<BuiltEntry>> = Mutex::new(Vec::new());
@@ -190,7 +190,7 @@ pub fn source_bits(path: &Path) -> u32 {
 /// A sample file's bit depth as [`source_bits`] gives it, and what the played sample needs from the file beyond its
 /// frames: the first loop of a WAV file's `smpl` chunk (spec: audio/sampler.md "The sample file") and whether the
 /// file is 16-bit mono PCM (audio/precomputed-effects.md "Stereo delay"). A WAV file's chunks are walked without
-/// reading its audio. **(Lemon Studio)** Loops are read from WAV files only (not yet from a WavPack file's wrapper).
+/// reading its audio. **(Eros Studio)** Loops are read from WAV files only (not yet from a WavPack file's wrapper).
 pub fn source_info(path: &Path) -> (u32, fx::Source) {
     let mut src = fx::Source::default();
     let Ok(mut f) = std::fs::File::open(path) else {
@@ -246,17 +246,17 @@ pub fn source_info(path: &Path) -> (u32, fx::Source) {
 }
 
 thread_local! {
-    /// **(Lemon Studio)** While the host opens a project, instances it starts from a saved state on this thread build
+    /// **(Eros Studio)** While the host opens a project, instances it starts from a saved state on this thread build
     /// their played sample on build threads instead of in `initialize` (spec: ui/project-loading.md §2): the host's
     /// window keeps painting.
     static DEFER_BUILDS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
-/// Ticks per quarter note of the project when Lemon Studio hosts the plugin (0: another host). Lemon Studio hands its
+/// Ticks per quarter note of the project when Eros Studio hosts the plugin (0: another host). Eros Studio hands its
 /// instruments one tick per `process` call (spec: audio/conventions.md "Tick"), and the voices then step on those calls
 /// (`dsp::Time::host_ticks`). **(OS)**
 static HOST_PPQ: AtomicU32 = AtomicU32::new(0);
 
-/// Lemon Studio plays a project of `ppq` ticks per quarter note, one tick per `process` call, through the instances of
+/// Eros Studio plays a project of `ppq` ticks per quarter note, one tick per `process` call, through the instances of
 /// this process.
 pub fn set_host_ticks(ppq: u16) {
     HOST_PPQ.store(u32::from(ppq), Ordering::Relaxed);
@@ -390,7 +390,7 @@ impl Shared {
         self.set_loaded(None, "", fx::Source::default(), None, params);
     }
 
-    /// **(Lemon Studio)** The played sample plays from disk with these settings (Keep on disk on, no realtime stretch
+    /// **(Eros Studio)** The played sample plays from disk with these settings (Keep on disk on, no realtime stretch
     /// method, no step that changes the file's frames): its loop.
     fn streams(&self, params: &SamplerParams, source: &fx::Source, layout: &stream::Layout) -> Option<Option<(usize, usize)>> {
         let dk = params.disk_key();
@@ -439,10 +439,10 @@ impl Shared {
         }
     }
 
-    /// One pass of `precompute`. **(Lemon Studio)** Keep on disk: a played sample that is the file's frames as they
+    /// One pass of `precompute`. **(Eros Studio)** Keep on disk: a played sample that is the file's frames as they
     /// are, from a file that can stream, plays from disk: the frames around the points voices start at are read, the
     /// decoded file is let go. Otherwise the file is decoded (when it is not already) and built as always (spec:
-    /// plugins/lemon-sampler.md "Keep on disk (Lemon Studio)").
+    /// plugins/lemon-sampler.md "Keep on disk (Eros Studio)").
     fn update(&self, params: &SamplerParams) {
         let version = self.raw_version.load(Ordering::Acquire);
         let key = params.fx_key(self.tempo(), self.rate());
@@ -858,7 +858,7 @@ impl Plugin for LemonSampler {
         }
         self.pick_up_sample(ctx);
         // An offline render or an export waits for frames from disk (spec: plugins/lemon-sampler.md "Keep on disk
-        // (Lemon Studio)").
+        // (Eros Studio)").
         self.engine.wait = self.offline || stream::exporting();
         self.engine.begin(buffer.samples(), time(ctx.transport()));
         let tempo = self.shared.tempo();
@@ -919,7 +919,7 @@ impl Vst3Plugin for LemonSampler {
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Instrument, Vst3SubCategory::Sampler];
 }
 
-// Built as a plugin module: the C entry points hosts look for. Linked into Lemon Studio (`linked` feature): only the
+// Built as a plugin module: the C entry points hosts look for. Linked into Eros Studio (`linked` feature): only the
 // symbol-free table, so several Lemon plugins fit in one program (spec: plugins/plugin-formats.md).
 #[cfg(not(feature = "linked"))]
 nice_export_clap!(LemonSampler);
@@ -1117,7 +1117,7 @@ mod tests {
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // Keep on disk (spec: plugins/lemon-sampler.md "Keep on disk (Lemon Studio)")
+    // Keep on disk (spec: plugins/lemon-sampler.md "Keep on disk (Eros Studio)")
 
     use std::path::PathBuf;
     use std::time::{Duration, Instant};

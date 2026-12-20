@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! The `.lemon` project file: an FLP container with Lemon Studio's header chunk (`LMhd`) before the FLP's chunks and
+//! The `.lemon` project file: an FLP container with Eros Studio's header chunk (`LMhd`) before the FLP's chunks and
 //! its own event chunk (`LMex`) after them. The FLP chunks keep every event's FLP meaning, so [`FlpFile::parse`] and
 //! the project layer read both kinds of file; these functions turn a file into one kind or the other.
 
@@ -31,7 +31,7 @@ pub const VERSION: u16 = 1;
 /// `LMex` event: the program and version that saved the file (UTF-8 text).
 pub const SAVED_BY: u8 = 192;
 /// `LMex` event: the icons chosen with Change icon... (channels, mixer tracks, effect slots). The payloads of these
-/// events are Lemon Studio's (os-app `lemon_state`, spec: flp/lemon-format.md "LMex").
+/// events are Eros Studio's (os-app `lemon_state`, spec: flp/lemon-format.md "LMex").
 pub const ICONS: u8 = 193;
 /// `LMex` event: the names given to effect slots.
 pub const SLOT_NAMES: u8 = 194;
@@ -51,7 +51,7 @@ pub const KEY_FOCUS: u8 = 200;
 pub const TRACK_LOCKS: u8 = 201;
 /// `LMex` event: the channels the live note sources are locked to (Receive notes from ▸).
 pub const NOTE_LOCKS: u8 = 202;
-/// `LMex` event: what the project uses that a Lemon Studio without it cannot play, by name (os-app `lemon_state`).
+/// `LMex` event: what the project uses that a Eros Studio without it cannot play, by name (os-app `lemon_state`).
 pub const FEATURES: u8 = 203;
 /// `LMex` event: stable object ids (`os_model::Id`) for channels, patterns, mixer tracks, arrangements, clips, slots,
 /// notes, controls, markers, playlist tracks and automation points so references survive closing and reopening.
@@ -117,7 +117,7 @@ pub fn to_lemon(file: &mut FlpFile, extra: &[Event]) -> Result<(), ReadError> {
     Ok(())
 }
 
-/// Makes `file` a plain FLP: Lemon Studio's chunks are dropped.
+/// Makes `file` a plain FLP: Eros Studio's chunks are dropped.
 pub fn to_flp(file: &mut FlpFile) {
     file.chunks.retain(|c| !is_header(c.tag) && !is_extra(c.tag));
 }
@@ -155,18 +155,18 @@ mod tests {
         let mut f = plain.clone();
         assert!(!is_lemon(&f) && version(&f).is_none());
         let unknown = Event::new(230, Value::var([1, 2, 3]));
-        to_lemon(&mut f, &[saved_by("Lemon Studio 0.1"), unknown.clone()]).unwrap();
+        to_lemon(&mut f, &[saved_by("Eros Studio 0.1"), unknown.clone()]).unwrap();
         let bytes = f.to_bytes().unwrap();
         assert_eq!(&bytes[..4], b"ERhd");
         let back = FlpFile::parse(&bytes).unwrap();
         assert!(is_lemon(&back));
         assert_eq!(version(&back), Some(VERSION));
-        assert_eq!(saved_by_text(&back).as_deref(), Some("Lemon Studio 0.1"));
+        assert_eq!(saved_by_text(&back).as_deref(), Some("Eros Studio 0.1"));
         assert_eq!(back.header().and_then(|h| h.ppq()), Some(96), "the FLP chunks read as before");
         let mut again = back.clone();
-        to_lemon(&mut again, &[saved_by("Lemon Studio 0.2")]).unwrap();
+        to_lemon(&mut again, &[saved_by("Eros Studio 0.2")]).unwrap();
         let ids: Vec<(u8, Vec<u8>)> = events(&again).unwrap().iter().map(|e| (e.id, e.data().unwrap().to_vec())).collect();
-        assert_eq!(ids, vec![(230, vec![1, 2, 3]), (SAVED_BY, b"Lemon Studio 0.2".to_vec())]);
+        assert_eq!(ids, vec![(230, vec![1, 2, 3]), (SAVED_BY, b"Eros Studio 0.2".to_vec())]);
         assert_eq!(again.chunks.iter().filter(|c| c.tag == EXTRA).count(), 1);
         to_flp(&mut again);
         assert_eq!(again.to_bytes().unwrap(), plain.to_bytes().unwrap());
@@ -176,7 +176,7 @@ mod tests {
     #[test]
     fn a_legacy_lemon_file_is_read_and_rewritten_as_eros() {
         let mut f = flp();
-        to_lemon(&mut f, &[saved_by("Lemon Studio 0.9")]).unwrap();
+        to_lemon(&mut f, &[saved_by("Eros Studio 0.9")]).unwrap();
         for c in &mut f.chunks {
             c.tag = if c.tag == HEADER {
                 LEGACY_HEADER
@@ -189,7 +189,7 @@ mod tests {
         let old = FlpFile::parse(&f.to_bytes().unwrap()).unwrap();
         assert_eq!(&old.to_bytes().unwrap()[..4], b"LMhd");
         assert!(is_lemon(&old) && version(&old) == Some(VERSION));
-        assert_eq!(saved_by_text(&old).as_deref(), Some("Lemon Studio 0.9"));
+        assert_eq!(saved_by_text(&old).as_deref(), Some("Eros Studio 0.9"));
         let mut new = old.clone();
         to_lemon(&mut new, &[saved_by("Eros Studio 1")]).unwrap();
         assert!(new.chunks.iter().all(|c| c.tag != LEGACY_HEADER && c.tag != LEGACY_EXTRA));

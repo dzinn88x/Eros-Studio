@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Lemon Sampler editor: painting and hit regions (platform independent), built from the `os_ui::kit` widgets.
 //!
@@ -1067,7 +1067,7 @@ pub fn env_geom(m: &dyn Model, p: &str, g: Rect) -> EnvGeom {
     let total: f32 = units.iter().sum();
     let x0 = g.x + 1.0;
     let room = g.w - 4.0;
-    // Too long for the graph: squeeze the whole curve (Lemon Studio choice).
+    // Too long for the graph: squeeze the whole curve (Eros Studio choice).
     let px = if total * ENV_PX > room && total > 0.0 { room / total } else { ENV_PX };
     let mut x = [x0; 6];
     for i in 0..5 {
@@ -1653,7 +1653,7 @@ pub fn hint(t: &Target, m: &dyn Model, st: &ViewState, sv: &SampleView, x: f32, 
             }
             None => String::new(),
         },
-        // **(Lemon Studio)** Where the played sample is: in memory, or read from its file while it plays (Keep on
+        // **(Eros Studio)** Where the played sample is: in memory, or read from its file while it plays (Keep on
         // disk).
         Target::Overview(_) | Target::WaveArrow(_) | Target::WaveInfo => match sv.sample {
             Some(s) => {

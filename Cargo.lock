@@ -1049,6 +1049,41 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
 
 [[package]]
+name = "erosstudio"
+version = "0.0.1"
+dependencies = [
+ "block2 0.6.2",
+ "chrono",
+ "lemon-sampler",
+ "libc",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "os-app",
+ "os-clap",
+ "os-engine",
+ "os-flp",
+ "os-host",
+ "os-hostlink",
+ "os-model",
+ "os-native",
+ "os-paths",
+ "os-session",
+ "os-theme",
+ "os-ui",
+ "os-vst3",
+ "serde_json",
+ "softbuffer",
+ "tiny-skia",
+ "windows-sys 0.61.2",
+ "winit",
+ "x11rb",
+]
+
+[[package]]
 name = "errno"
 version = "0.3.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1745,41 +1780,6 @@ dependencies = [
  "rfd",
  "tiny-skia",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "lemonstudio"
-version = "0.0.1"
-dependencies = [
- "block2 0.6.2",
- "chrono",
- "lemon-sampler",
- "libc",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "objc2-quartz-core 0.3.2",
- "os-app",
- "os-clap",
- "os-engine",
- "os-flp",
- "os-host",
- "os-hostlink",
- "os-model",
- "os-native",
- "os-paths",
- "os-session",
- "os-theme",
- "os-ui",
- "os-vst3",
- "serde_json",
- "softbuffer",
- "tiny-skia",
- "windows-sys 0.61.2",
- "winit",
- "x11rb",
 ]
 
 [[package]]

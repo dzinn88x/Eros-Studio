@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Menu bar contents and the dropdown.
 //!
@@ -555,7 +555,7 @@ pub const SAVE_AUDIO_CLIP_LABEL: &str = "Save audio clipboard to browser";
 pub const DELETE_UNUSED_LABEL: &str = "Clean up and save";
 
 /// The rows greyed out for a project that was never saved (spec: ui/menu-submenus.md §1): Save to new project
-/// folder..., Delete unused files and save project, and Revert to last backup (Lemon Studio rule: a project never
+/// folder..., Delete unused files and save project, and Revert to last backup (Eros Studio rule: a project never
 /// saved has no backups of its own; "untitled" ones may be any other's).
 pub fn needs_file(menu: usize, label: &str) -> bool {
     match menu {
@@ -585,7 +585,7 @@ fn opens_sub(_menu: usize, item: &Item) -> bool {
 /// options menu (spec: ui/channel-rack.md §17).
 pub const ONE_CLICK_LABEL: &str = "Quick record";
 /// TOOLS > Macros: every Tesla in the mixer goes, after a question (FL: Remove all Edison instances; spec:
-/// plugins/tesla/README.md "Recording into Tesla from Lemon Studio").
+/// plugins/tesla/README.md "Recording into Tesla from Eros Studio").
 pub const REMOVE_TESLAS_LABEL: &str = "Remove all audio editor instances";
 pub const DUMP_LOG_LABEL: &str = "Capture MIDI into pattern";
 pub const CLEAR_LOG_LABEL: &str = "Clear log";

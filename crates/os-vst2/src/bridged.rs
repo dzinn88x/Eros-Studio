@@ -1,9 +1,9 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The host's side of the VST 2 bridge (Windows): a 32-bit plugin runs in its own helper process
-//! (`lemonstudio-bridge32`, crate `os-vst2-bridge`), one per instance, and the host gets a stand-in effect whose
+//! (`erosstudio-bridge32`, crate `os-vst2-bridge`), one per instance, and the host gets a stand-in effect whose
 //! functions carry every call there and back. The rest of this crate hosts the stand-in as it hosts any effect, so
 //! loading, processing, parameters, state, MIDI and the editor work unchanged; a helper that crashes or hangs takes only
 //! its plugin with it (silent from then on).
@@ -41,12 +41,12 @@ const AUDIO_TIMEOUT: Duration = Duration::from_secs(5);
 const PARAMS_FRESH: Duration = Duration::from_millis(100);
 
 /// The helper's file name.
-pub const HELPER: &str = "lemonstudio-bridge32.exe";
+pub const HELPER: &str = "erosstudio-bridge32.exe";
 
-/// The helper Lemon Studio runs 32-bit plugins with, when it has one: `OS_VST2_BRIDGE`, else the one beside this
+/// The helper Eros Studio runs 32-bit plugins with, when it has one: `OS_VST2_BRIDGE`, else the one beside this
 /// program, else the one this program carries (written out once), else (a build from source) the one Cargo built
 /// beside it for 32-bit Windows. Only a 32-bit program is taken: a build of the helper for this machine (Cargo puts
-/// one beside a build of Lemon Studio) cannot load a 32-bit plugin.
+/// one beside a build of Eros Studio) cannot load a 32-bit plugin.
 pub fn helper() -> Option<PathBuf> {
     static FOUND: OnceLock<Option<PathBuf>> = OnceLock::new();
     let x86 = |p: &Path| crate::files::pe_machine(p) == Some("x86");
@@ -83,7 +83,7 @@ fn carried() -> Option<PathBuf> {
     {
         const BYTES: &[u8] = include_bytes!(env!("LEMON_BRIDGE32_FILE"));
         let hash = BYTES.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
-        let path = std::env::temp_dir().join(format!("LemonStudio-bridge32-{hash:016x}.exe"));
+        let path = std::env::temp_dir().join(format!("ErosStudio-bridge32-{hash:016x}.exe"));
         if std::fs::metadata(&path).is_ok_and(|m| m.len() == BYTES.len() as u64) {
             return Some(path);
         }

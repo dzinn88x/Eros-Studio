@@ -1,6 +1,6 @@
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The commands: every change the control plane makes to a project, described as an operation on things named by id
 //! (`os_model::Id`), not as a click. A command first takes what it is about to change (its `Region`) and then changes
@@ -1534,7 +1534,7 @@ pub fn key_owner(s: &crate::session::Session, key: usize) -> Option<u32> {
     }
 }
 
-/// The owner ids of the plugins inside containers (Lemon Studio's own, spec plugins/patcher/README.md §4.3, §4.4): this
+/// The owner ids of the plugins inside containers (Eros Studio's own, spec plugins/patcher/README.md §4.3, §4.4): this
 /// bit, the member's id in its container (1 to 15) in bits 24 to 27 and its container's slot plugin id (or channel id)
 /// in the low 24 bits, so that a member's undo steps follow it when its container moves and when the list is reordered.
 pub const MEMBER_OWNER: u32 = 1 << 31;

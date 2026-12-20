@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The interface's side of `crate::history` (step 9: the session's side stays there).
 
@@ -55,7 +55,7 @@ pub fn ctrl_alt_z(s: &mut State) -> Option<String> {
     Some(m)
 }
 
-/// Ctrl+Shift+Z (Command+Shift+Z, macOS's usual redo): redo, in either mode. A Lemon Studio addition: FL redoes with
+/// Ctrl+Shift+Z (Command+Shift+Z, macOS's usual redo): redo, in either mode. A Eros Studio addition: FL redoes with
 /// Ctrl+Alt+Z only.
 pub fn ctrl_shift_z(s: &mut State) -> String {
     let m = did(s, true);

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The interface's side of `crate::one_click` (step 9: the session's side stays there).
 
@@ -90,7 +90,7 @@ impl App {
     }
 
     /// The take into Tesla on the master track: its first Tesla if that holds no sample, else a new one (spec:
-    /// plugins/tesla/README.md "Recording into Tesla from Lemon Studio"). The file stays in `Recorded` either way.
+    /// plugins/tesla/README.md "Recording into Tesla from Eros Studio"). The file stays in `Recorded` either way.
     pub fn take_to_editor(&mut self, path: &std::path::Path) -> String {
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         if self.tesla_for_recording(0) {

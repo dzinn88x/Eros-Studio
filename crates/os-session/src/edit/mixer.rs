@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The session's half of `crate::mixer`: what reads and changes the project, apart from the interface (specs
 //! `roadmap/control-plane.md`, part 2, step 6).
@@ -89,7 +89,7 @@ pub fn forget_slot_ui(s: &mut crate::session::Session, t: u16, k: u8) {
     });
 }
 
-/// Lemon Studio's name typed for slot `k` of track `t` (the rename box), if any.
+/// Eros Studio's name typed for slot `k` of track `t` (the rename box), if any.
 pub fn slot_label(s: &crate::session::Session, t: u16, k: u8) -> Option<String> {
     track(s, t)?.slot_names.get(usize::from(k))?.clone()
 }

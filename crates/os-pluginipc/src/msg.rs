@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Control messages between the DAW and a helper: parameters, MIDI, state. Length-prefixed bytes over a socket pair.
 //! Fixed little-endian layouts, no pointers; a helper's bytes are never trusted (bad input gives [`Gone::Garbled`]).

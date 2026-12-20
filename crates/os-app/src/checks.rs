@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Playback checks in simulated real time: a real project plays on the simulated device (`crate::device::sim`) while a
 //! script drives the app as a user would, and a short report says which dropouts happened, of what kind, whether they

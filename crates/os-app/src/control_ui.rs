@@ -1,6 +1,6 @@
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The interface's side of `crate::control` (step 9: the session's side stays there).
 
@@ -127,7 +127,7 @@ pub fn edit_app<R>(app: &mut crate::app::App, name: &'static str, region: comman
     r
 }
 
-/// Lemon Studio set parameter `index` of plugin instance `key` from `before` to `to` (Type in value, the parameter
+/// Eros Studio set parameter `index` of plugin instance `key` from `before` to `to` (Type in value, the parameter
 /// menu's Set... and Paste value): one step, "Plugin parameter", as a client's `set_param` makes, unless Undo knob
 /// tweaks is off or the value stays. The step comes from no change the release could judge: a plugin may take the
 /// value on its next idle.

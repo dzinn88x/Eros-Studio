@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The channel's envelopes, LFOs and filter on a native generator's voices (spec: plugins/fruity-abi.md "Voices", the
 //! channel's envelopes, LFOs and filter, an OpenStudio design): the host steps the five envelopes and LFOs once per
@@ -115,7 +115,7 @@ impl Shaping {
 
 impl Shape {
     /// Final levels `fin` with the parts worked in (spec: audio/envelopes-and-lfos.md "What a voice gets from them"):
-    /// the volume times the volume part (and type 5's correction, a Lemon Studio choice: it goes on the voice's level,
+    /// the volume times the volume part (and type 5's correction, a Eros Studio choice: it goes on the voice's level,
     /// which the plugin ramps), pan, pitch and mod X / Y plus theirs.
     pub fn levels(&self, fin: LevelParams) -> LevelParams {
         let p = self.parts;

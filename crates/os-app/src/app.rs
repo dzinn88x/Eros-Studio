@@ -2,7 +2,7 @@
 // Copyright (C) 2026 thacer13
 // Copyright (C) 2026 Samrat Dutta
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Application state, actions and the per-frame paint/hit-test pass.
 //!
@@ -54,10 +54,10 @@ pub enum Win {
     PianoDlg,
     /// The event editor (spec: ui/event-editor.md).
     Events,
-    /// A container's window: its effects with their wet and dry knobs (Lemon Studio's design: spec
+    /// A container's window: its effects with their wet and dry knobs (Eros Studio's design: spec
     /// plugins/patcher/README.md §4.3).
     Container,
-    /// The plugin palette: the searchable list of the installed plugins a pick adds from (Lemon Studio's design: spec
+    /// The plugin palette: the searchable list of the installed plugins a pick adds from (Eros Studio's design: spec
     /// ui/plugin-menu.md §6).
     PluginPalette,
     /// A docked hosted-plugin window (a native child window; rack row), stacked with the drawn windows.
@@ -691,7 +691,7 @@ struct Screen {
     dirty: bool,
 }
 
-/// What a detached window's drawn frame asks of its native window (Lemon Studio's design, spec: ui/mixer.md §6.2).
+/// What a detached window's drawn frame asks of its native window (Eros Studio's design, spec: ui/mixer.md §6.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Native {
     /// The title bar was pressed: the window system moves the window.
@@ -1028,7 +1028,7 @@ pub enum Drag {
     TimeSel { t0: u32 },
     /// Painting the event panel (note property or channel control points).
     Velocity { last_x: f32, last_y: f32 },
-    /// Right-drag in a channel lane deletes its points (a Lemon Studio choice, spec §7b).
+    /// Right-drag in a channel lane deletes its points (a Eros Studio choice, spec §7b).
     ControlErase { last_x: f32 },
     Knob { id: crate::knobs::KnobId, y0: f32, v0: f32 },
     /// Left button held on the piano keyboard: each key entered is auditioned (§8).
@@ -1187,7 +1187,7 @@ pub struct State {
     /// Settings window (OPTIONS > ... settings, F10 / F11).
     pub settings: views::settings::SettingsUi,
     /// The `.flstheme` that colours the Classic design, as its file holds it; `None`: none (the stock Dark look, or a
-    /// Lemon Studio `theme.txt`). Theme ▸ Options rewrite it (spec: ui/settings-choices.md "Light mode and clip note
+    /// Eros Studio `theme.txt`). Theme ▸ Options rewrite it (spec: ui/settings-choices.md "Light mode and clip note
     /// colours").
     pub fl_text: Option<String>,
     /// The theme as it was chosen (a Themes tile, Load theme..., the one kept from the last session), before Theme ▸
@@ -1284,7 +1284,7 @@ pub struct State {
     /// The working time's clock and the Song info box (Settings > Info, `project_info`).
     pub credits: crate::project_info::Credits,
     /// Windows shown in a native window of their own (Options ▸ Detached; spec: ui/mixer.md §6.2, ui/channel-rack.md
-    /// §17; Lemon Studio's design), each with that window's size in logical px. Being in `z` still says whether one is
+    /// §17; Eros Studio's design), each with that window's size in logical px. Being in `z` still says whether one is
     /// shown; detached, it is drawn there at (0, 0) and the main window leaves it out (`App::on_surface`).
     pub detached: Vec<(Win, (f32, f32))>,
     /// The detached windows' native frames as the window system places them (outer x, y, inner w, h: points on macOS,
@@ -1945,7 +1945,7 @@ impl App {
         }
     }
 
-    /// Save as: for a project never saved, Lemon Studio's Save as form while Ask for data folder says so (spec:
+    /// Save as: for a project never saved, Eros Studio's Save as form while Ask for data folder says so (spec:
     /// ui/data-folder.md §7, `crate::save_form`), else the file dialog.
     fn save_dialog(&mut self, next: Option<crate::dialog::Next>) {
         if self.state.session.path.is_none() && crate::save_form::asks_on_save() {
@@ -2062,7 +2062,7 @@ impl App {
         let s = &mut self.state;
         // The playlist's track height, zoom and scroll (event 242, spec: flp/events/playlist.md).
         crate::playlist::store_view(s);
-        // Lemon Studio's own state goes into `LMex` (a .lemon target only, `lemon_or_flp`); the time spent on the
+        // Eros Studio's own state goes into `LMex` (a .lemon target only, `lemon_or_flp`); the time spent on the
         // project and its data folder go into the copy written.
         let extra = crate::lemon_state_ui::events(s, &s.session.plugins);
         let work = crate::project_info_ui::saved_work_time(s);
@@ -3853,7 +3853,7 @@ impl App {
                     self.tap_unmute();
                 }
             }
-            // Silences playback for four bars at the tempo now (Lemon Studio's reading of "for a few bars").
+            // Silences playback for four bars at the tempo now (Eros Studio's reading of "for a few bars").
             TapAct::MuteNow => {
                 if self.state.session.transport.playing() {
                     let secs = 16.0 * 60.0 / self.state.tempo().max(1.0);
@@ -4363,7 +4363,7 @@ impl App {
         }
     }
 
-    /// Options ▸ Detached on window `w` (the Mixer, the Channel rack; spec: ui/mixer.md §6.2, Lemon Studio's design):
+    /// Options ▸ Detached on window `w` (the Mixer, the Channel rack; spec: ui/mixer.md §6.2, Eros Studio's design):
     /// `on` shows it in a native window of its own, at the size it has in the main window, and brings it to the front;
     /// off puts it back in the main window where it was. A maximized or collapsed window detaches floating.
     pub fn set_detached(&mut self, w: Win, on: bool) {
@@ -5081,7 +5081,7 @@ impl App {
         true
     }
 
-    /// Load a theme: a `.flstheme` (spec ui/flstheme.md) or a Lemon Studio `theme.txt`. A `.flstheme` is also
+    /// Load a theme: a `.flstheme` (spec ui/flstheme.md) or a Eros Studio `theme.txt`. A `.flstheme` is also
     /// remembered as `current.flstheme` in the user folder so the next start uses it.
     pub fn load_theme_file(&mut self, path: &std::path::Path) {
         self.load_theme_file_ex(path, true)
@@ -5191,7 +5191,7 @@ impl App {
         let st = &mut self.state.settings;
         let themes: Vec<_> = st.themes.iter().map(|(_, t)| os_theme::FlTheme::parse(t)).collect();
         // With no theme file the skin shows its own colours: its own tile (the Lemon or Citrus theme, listed first in
-        // `Design::ALL` order); so does stock Dark without Lemon Studio's key.
+        // `Design::ALL` order); so does stock Dark without Eros Studio's key.
         let own = Design::ALL.iter().position(|d| *d == design).unwrap_or(0);
         st.preset = match (&chosen, &applied) {
             (None, None) if design == Design::Lemon || self.theme.colors == os_theme::Palette::default() => own,
@@ -9911,7 +9911,7 @@ impl App {
                     self.state.message = Some(m);
                 }
             }
-            // spec: ui/piano-tools.md §4 "Lemon Studio"
+            // spec: ui/piano-tools.md §4 "Eros Studio"
             MenuCmd::Chords => {
                 let at = self.mouse;
                 crate::playlist::start_edit(&mut self.state, crate::playlist::EditTarget::Chords, at);
@@ -10348,7 +10348,7 @@ fn save_monitor_cfg(cfg: &crate::monitor::Settings) -> Result<PathBuf, String> {
     Ok(p)
 }
 
-/// Read a `.flstheme` (spec ui/flstheme.md) or a Lemon Studio theme text file.
+/// Read a `.flstheme` (spec ui/flstheme.md) or a Eros Studio theme text file.
 pub fn theme_from_file(path: &std::path::Path) -> Result<Theme, String> {
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     let text = String::from_utf8_lossy(&bytes);
@@ -10368,8 +10368,8 @@ fn load_theme() -> Theme {
     t
 }
 
-/// The settings folder from before the rename to Lemon Studio (`OpenStudio`, e.g. `%APPDATA%/OpenStudio`) moves to the
-/// user folder (`os_paths::user_dir`, e.g. `%APPDATA%/Lemon Studio`) once, at start, so dropped browser folders, presets,
+/// The settings folder from before the rename to Eros Studio (`OpenStudio`, e.g. `%APPDATA%/OpenStudio`) moves to the
+/// user folder (`os_paths::user_dir`, e.g. `%APPDATA%/Eros Studio`) once, at start, so dropped browser folders, presets,
 /// the design and the theme carry over (spec: ui/lemon-design.md §12).
 pub fn move_old_settings() {
     if cfg!(test) {
@@ -10403,7 +10403,7 @@ fn save_design(d: Design) {
 }
 
 /// The theme of skin `d` (`saved` = coloured by the saved theme files, else the skin's own colours): Lemon takes the
-/// saved `current.flstheme`; Citrus `theme.txt` (Lemon Studio's token file, Citrus only), else `current.flstheme`.
+/// saved `current.flstheme`; Citrus `theme.txt` (Eros Studio's token file, Citrus only), else `current.flstheme`.
 pub fn design_theme(d: Design, saved: bool) -> Theme {
     match d {
         Design::Lemon => skin_theme(Design::Lemon, "Lemon", saved.then(saved_fl_text).flatten().as_deref()),
@@ -14159,7 +14159,7 @@ mod tests {
         }
         let r = hit_rect(&app, &Action::Settings(SAct::Tab(MIDI)));
         click(&mut app, &mut c, r);
-        // The MIDI page works (spec: ui/midi-settings.md §1): its checks toggle; what Lemon Studio has no use for is
+        // The MIDI page works (spec: ui/midi-settings.md §1): its checks toggle; what Eros Studio has no use for is
         // greyed with its reason.
         let r = hit_rect(&app, &Action::Settings(SAct::Check("Soft takeover")));
         click(&mut app, &mut c, r);
@@ -14277,7 +14277,7 @@ mod tests {
         use crate::keys::NamedKey;
         let Ok(mut c) = Canvas::new(1280, 800, 1.0) else { return };
         fake::live(true);
-        // Saving a project never saved goes to the file dialog without Lemon Studio's Save as form (`crate::save_form`).
+        // Saving a project never saved goes to the file dialog without Eros Studio's Save as form (`crate::save_form`).
         crate::prefs::set_choice(&crate::prefs::ASK_DATA_FOLDER, crate::save_form::DONT_ASK);
         let dir = std::env::temp_dir().join(format!("os_dialog_unsaved_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -15631,7 +15631,7 @@ mod tests {
         assert!(wrong.is_empty(), "{} of {} frames: {:?}", wrong.len(), left.len(), &wrong[..wrong.len().min(8)]);
     }
 
-    /// Lemon Sampler's Keep on disk (spec: plugins/lemon-sampler.md "Keep on disk (Lemon Studio)"): an export, high
+    /// Lemon Sampler's Keep on disk (spec: plugins/lemon-sampler.md "Keep on disk (Eros Studio)"): an export, high
     /// quality off (the instances stay in realtime mode), of an audio clip playing from disk and a copy trimmed to start
     /// half way into the file is the export with the sample in memory, to the bit, and no decoded copy of the file is
     /// held while it plays from disk (the host's engine keeps only its length).
@@ -16313,7 +16313,7 @@ mod tests {
         assert_eq!(at(n.key + 4), n.position, "its mate stayed");
     }
 
-    /// With Enable groups off, a grouped note moves and deletes alone; the groups are kept (Lemon Studio's choice, as
+    /// With Enable groups off, a grouped note moves and deletes alone; the groups are kept (Eros Studio's choice, as
     /// the playlist: FL not measured).
     #[test]
     fn with_groups_off_a_grouped_note_acts_alone() {
@@ -25412,7 +25412,7 @@ mod tests {
     }
 }
 
-/// Options ▸ Detached (Lemon Studio's design, spec: ui/mixer.md §6.2, ui/channel-rack.md §17): the window bookkeeping,
+/// Options ▸ Detached (Eros Studio's design, spec: ui/mixer.md §6.2, ui/channel-rack.md §17): the window bookkeeping,
 /// the menu entries, the paints and the input routed by surface. The native windows themselves are the shell's
 /// (`detached_win`).
 #[cfg(test)]

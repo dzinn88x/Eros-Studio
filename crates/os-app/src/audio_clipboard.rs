@@ -1,13 +1,13 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! TOOLS ▸ Save audio clipboard to browser (Lemon Studio's design after the original's entry, the counterpart of Save
+//! TOOLS ▸ Save audio clipboard to browser (Eros Studio's design after the original's entry, the counterpart of Save
 //! MIDI clipboard to browser): the audio on the system clipboard (what Tesla's Copy puts there, or any program's copied
 //! WAV) goes to "Audio clipboard <n>.wav" in the user folder's "Clipboard files", the next free number; the folder
 //! joins the browser and opens there. Greyed while the clipboard holds no audio, as the original's is drawn then.
 //! Windows has the clipboard's wave format, macOS the pasteboard's WAV type (the ones Tesla writes); Linux has no
-//! audio clipboard Lemon Studio can read yet, so the entry stays greyed there.
+//! audio clipboard Eros Studio can read yet, so the entry stays greyed there.
 // spec: ui/menus.md "TOOLS"
 
 use crate::app::App;

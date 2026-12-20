@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Lemon Studio
+Name=Eros Studio
 GenericName=Digital Audio Workstation
 Comment=Pattern-based music production
-Exec=lemonstudio %f
-Icon=lemonstudio
+Exec=erosstudio %f
+Icon=erosstudio
 Terminal=false
 Categories=AudioVideo;Audio;Midi;Music;
-StartupWMClass=lemonstudio
+StartupWMClass=erosstudio
 Keywords=DAW;music;audio;sequencer;

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The piano roll's Flam (Alt+F), Claw machine (Alt+W), Flip (Alt+Y), Scale levels (Alt+X), Limit (Alt+K), LFO
 //! (Alt+O), Quantize (Alt+Q), Chop (Alt+U) and Randomize (Alt+R) dialogs: one tool window shows whichever is open. As
@@ -518,7 +518,7 @@ fn base_targets(s: &State) -> Vec<Note> {
     }
 }
 
-/// Scroll Limit's keyboard so its range shows, centred, when it would not (a Lemon Studio choice, piano-limit.md §5).
+/// Scroll Limit's keyboard so its range shows, centred, when it would not (a Eros Studio choice, piano-limit.md §5).
 fn show_range(s: &mut State) {
     let d = &mut s.piano_dlg;
     let Some((lo, hi)) = d.limit.range else { return };
@@ -897,7 +897,7 @@ pub fn nearer_end(s: &State, k: i32) -> bool {
     (k - i32::from(lo)).abs() > (k - i32::from(hi)).abs()
 }
 
-/// Move a range end to key `k`; it stops at the other end (a Lemon Studio choice, piano-limit.md §5).
+/// Move a range end to key `k`; it stops at the other end (a Eros Studio choice, piano-limit.md §5).
 pub fn set_end(s: &mut State, high: bool, k: i32) {
     let (lo, hi) = s.piano_dlg.limit.shown_range();
     let k = k.clamp(0, crate::piano::TOP_KEY) as u16;

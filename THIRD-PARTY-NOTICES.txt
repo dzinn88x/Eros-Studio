@@ -1,13 +1,13 @@
-Lemon Studio: third-party notices
+Eros Studio: third-party notices
 =================================
 
-Lemon Studio is Copyright (C) 2026 ItsAlphaNeon and the Lemon Studio
+Eros Studio is Copyright (C) 2026 ItsAlphaNeon and the Eros Studio
 contributors. It is free software under the GNU General Public License, version
 3 or later, in LICENSE.
 
 It includes, or is built from, the third-party works below, which keep their
 authors' copyright and licences. Their licences ask for these notices to go
-with every copy, in source or binary form: a copy of Lemon Studio, its plugins
+with every copy, in source or binary form: a copy of Eros Studio, its plugins
 or its tools carries this file next to LICENSE.
 
 Sections 1 to 11 are written by hand. Section 12, the Rust crates in
@@ -192,7 +192,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 FST 0.177 by IOhannes m zmölnig (https://git.iem.at/zmoelnig/FST): the parts of
 the VST 2 interface that vst2sdk leaves out, in crates/os-vst2/src/abi.rs. It
 is licensed under the GNU General Public License, version 3 or later, like
-Lemon Studio; the licence is in LICENSE.
+Eros Studio; the licence is in LICENSE.
 
 -------------------------------------------------------------------------------
 5. vst3-sys (GNU GPL, version 3 or later) and its com crate (MIT)
@@ -201,8 +201,8 @@ Lemon Studio; the licence is in LICENSE.
 vst3-sys by Mike Hilgendorf, Mirko Covizzi and contributors
 (https://github.com/RustAudio/vst3-sys, built from the fork
 https://github.com/robbert-vdh/vst3-sys), the VST 3 interface bindings used to
-host plugins and by Lemon Studio's own plugins. It is licensed under the GNU
-General Public License, version 3 or later, like Lemon Studio; the licence is
+host plugins and by Eros Studio's own plugins. It is licensed under the GNU
+General Public License, version 3 or later, like Eros Studio; the licence is
 in LICENSE.
 
 Its vst3-com crate is licensed under the MIT License:
@@ -234,7 +234,7 @@ SOFTWARE
 -------------------------------------------------------------------------------
 
 NIH-plug by Robbert van der Helm (https://github.com/robbert-vdh/nih-plug), the
-plugin framework Lemon Studio's own plugins (Lemon Sampler, Lemon Trio, Lemon
+plugin framework Eros Studio's own plugins (Lemon Sampler, Lemon Trio, Lemon
 Parametric EQ) are built with. Its licence:
 
 ISC License
@@ -334,15 +334,15 @@ files kept and left out). The files are unchanged.
 (c) 2025, Steinberg Media Technologies GmbH, All Rights Reserved
 
 The SDK is licensed under the Steinberg ASIO License or, as its alternative,
-under the GNU General Public License, version 3; Lemon Studio uses it under
+under the GNU General Public License, version 3; Eros Studio uses it under
 the GNU General Public License, version 3, whose text is in LICENSE. Its licence
 file is kept as crates/os-app/asiosdk/LICENSE.txt. As the SDK is under version 3
-only, a Windows build of Lemon Studio that includes it is distributed under the
+only, a Windows build of Eros Studio that includes it is distributed under the
 GNU General Public License, version 3.
 
 The ASIO Compatible Logo in crates/os-app/asiosdk/logo comes unchanged from
 the SDK's "Steinberg ASIO Logo Artwork" folder. It is Steinberg's trademark
-artwork, not covered by the GPL. Lemon Studio shows it, as the Steinberg ASIO
+artwork, not covered by the GPL. Eros Studio shows it, as the Steinberg ASIO
 Usage Guidelines in the SDK ask, in Settings > Audio and Settings > About of the
 Windows program and in its documentation.
 
@@ -366,7 +366,7 @@ whose text is in section 1.
 11. LAME (GNU LGPL, version 2 or later)
 -------------------------------------------------------------------------------
 
-LAME 4.0 (https://lame.sourceforge.io), the MP3 encoder of Lemon Studio's MP3
+LAME 4.0 (https://lame.sourceforge.io), the MP3 encoder of Eros Studio's MP3
 export, compiled into the program by the mp3lame-sys crate (section 12) from
 its unchanged source. LAME was originally developed by Mike Cheng, later by
 Mark Taylor, and is maintained by The LAME Project; the files built name as
@@ -379,7 +379,7 @@ LAME is free software; you can redistribute it and/or modify it under the
 terms of the GNU Library General Public License as published by the Free
 Software Foundation; either version 2 of the License, or (at your option) any
 later version. Its source, as built, is in the mp3lame-sys 0.2.0 crate on
-crates.io (lame-4.0), and the complete source of Lemon Studio is available
+crates.io (lame-4.0), and the complete source of Eros Studio is available
 under the GNU General Public License. The licence, as in LAME's COPYING:
 
 		  GNU LIBRARY GENERAL PUBLIC LICENSE
@@ -872,9 +872,9 @@ This section is generated: `cargo run -p notices` writes it with cargo-about
 (https://github.com/EmbarkStudios/cargo-about) from the crates' own licence
 files, as set in tools/notices/about.toml.
 
-The Rust crates that Lemon Studio, its plugins and its tools are built with, on
+The Rust crates that Eros Studio, its plugins and its tools are built with, on
 Windows, macOS and Linux, each with the licence it declares. Where a crate
-offers a choice, the text below is of the licence Lemon Studio takes it under.
+offers a choice, the text below is of the licence Eros Studio takes it under.
 Crates that only run while building (build scripts and their libraries) are
 listed too.
 

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! `eros-plugin-host`: runs one third-party plugin for the DAW (`os_sandbox::Remote`), so that a crash in the plugin
 //! ends this process and not the DAW. It is started with the descriptors of its audio memory, doorbell and control

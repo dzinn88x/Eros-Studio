@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 Samrat Dutta
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Settings window (OPTIONS > MIDI / Audio / General / File / Theme settings, Project settings, Project info,
 //! Debugging log; F10 / F11): eleven tabs of grouped controls. The controls that work today are listed in `LIVE` and
@@ -237,7 +237,7 @@ pub const TABS: [(&str, &str, u8); 11] = [
 ];
 pub const MIDI: usize = 0;
 pub const AUDIO: usize = 1;
-/// Lemon Studio's own page (FL has none): the recording settings, spec ui/settings.md "Recording".
+/// Eros Studio's own page (FL has none): the recording settings, spec ui/settings.md "Recording".
 pub const RECORDING: usize = 2;
 pub const GENERAL: usize = 3;
 pub const FILE: usize = 4;
@@ -341,7 +341,7 @@ pub const OUTPUT_DEVICE: &str = "Output device";
 pub const INPUT_DEVICE: &str = "Input device";
 pub const SAMPLE_RATE: &str = "Sample rate (Hz)";
 pub const BUFFER_LENGTH: &str = "Buffer length";
-/// Windows devices: shared mode, or exclusive mode with the device to Lemon Studio alone (spec:
+/// Windows devices: shared mode, or exclusive mode with the device to Eros Studio alone (spec:
 /// audio/wasapi-low-latency.md 4.2); its menu's two choices; its hint under an ASIO driver, which has no such mode.
 /// Linux: shared mode plays through the sound server (PulseAudio or PipeWire), exclusive mode opens an ALSA device
 /// itself (`audio_cfg::host`).
@@ -707,7 +707,7 @@ pub fn page(tab: usize, s: &State) -> Vec<Group> {
                 ]),
             ]
         }
-        // Lemon Studio's own page (spec: ui/settings.md "Recording"): every control is a `crate::prefs` declaration that
+        // Eros Studio's own page (spec: ui/settings.md "Recording"): every control is a `crate::prefs` declaration that
         // the Record button's menus, the toolbar's option buttons and the mixer's Disk recording menu share.
         RECORDING => {
             use crate::prefs as p;
@@ -788,7 +788,7 @@ pub fn page(tab: usize, s: &State) -> Vec<Group> {
                 combo("100MB (default)", 110.0, "Project data size warning"),
             ]),
             gf("System", false, vec![Check(ASSOCIATE_CHECK, s.settings.assoc)]),
-            // FL's "Updates and privacy" without Send usage data and its More information button: Lemon Studio collects
+            // FL's "Updates and privacy" without Send usage data and its More information button: Eros Studio collects
             // nothing. The checks are `prefs::AUTO_CHECK_UPDATES` and `AUTO_DOWNLOAD_UPDATES` (`crate::update`; a
             // build from source does not update itself) (spec: ui/settings.md "General").
             gf("Updates", false, vec![

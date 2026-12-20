@@ -1,11 +1,11 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! `cargo run -p lemonstudio --release` keeps Lemon Studio's own plugins current: before the window opens, a release build
+//! `cargo run -p erosstudio --release` keeps Eros Studio's own plugins current: before the window opens, a release build
 //! that Cargo started from its checkout runs `bundle-plugins --install`, which rebuilds the plugins and installs the
 //! ones that changed where the plugin scan (and any DAW) finds them. A plugin added to the repository then shows up at
-//! the next run, without a separate step. An installed `lemonstudio`, or one started outside Cargo, builds nothing.
+//! the next run, without a separate step. An installed `erosstudio`, or one started outside Cargo, builds nothing.
 
 use std::path::Path;
 use std::process::Command;
@@ -14,7 +14,7 @@ use std::process::Command;
 const SKIP: &str = "OPENSTUDIO_NO_PLUGIN_BUILD";
 
 /// Runs `bundle-plugins --install` when this release build was started by `cargo run` in the checkout it was built
-/// from. A failed build is reported and Lemon Studio starts anyway, with the plugins installed before.
+/// from. A failed build is reported and Eros Studio starts anyway, with the plugins installed before.
 pub fn run() {
     let manifest = env!("CARGO_MANIFEST_DIR");
     // Cargo gives the programs it runs their package's variables; started any other way, the program has none.

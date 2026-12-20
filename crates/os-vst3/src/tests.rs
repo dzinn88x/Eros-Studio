@@ -1,9 +1,9 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Tests host Lemon Studio's own plug-ins as VST 3 (built by `cargo run -p bundle-plugins` into `<target>/bundled`), and
+//! Tests host Eros Studio's own plug-ins as VST 3 (built by `cargo run -p bundle-plugins` into `<target>/bundled`), and
 //! skip when they are not built. `OS_VST3_PLUGIN=<bundle or module>` adds any other plug-in to `hosts_a_plugin_from_env`.
 // spec: plugins/vst3-hosting.md
 
@@ -249,7 +249,7 @@ fn host_objects_follow_the_interfaces() {
     assert_eq!(unsafe { pc.get().getParameterCount() }, 0);
 }
 
-/// The whole path Lemon Studio uses: a pattern on a plug-in channel, played by the engine through the hosted .vst3.
+/// The whole path Eros Studio uses: a pattern on a plug-in channel, played by the engine through the hosted .vst3.
 #[test]
 fn engine_plays_a_pattern() {
     let Some((_m, shared)) = sampler() else { return };

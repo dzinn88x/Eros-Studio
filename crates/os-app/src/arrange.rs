@@ -1,16 +1,16 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! VIEW ▸ Arrange windows ▸ (spec: ui/menu-submenus.md §2): Realign and the layouts move and resize the Playlist,
 //! Mixer, Piano roll and Channel rack, whether they are shown or not (which windows show does not change).
 //! - Realign (Shift+Ctrl+H) and Desktop (default): the layout of a new install, the three windows maximized and the
 //!   rack where it first opens (the original's manual: Realign restores the default-install layout).
-//! - Desktop (alternate) (Lemon Studio's design; the original's rects were not measured): the three float, the
+//! - Desktop (alternate) (Eros Studio's design; the original's rects were not measured): the three float, the
 //!   Playlist over the top 55 % of the workspace, the Piano roll under it on the left 60 % and the Mixer on the right.
 //! - Save custom layout keeps the current one in the settings (`window_layout`); Custom, greyed until then, brings it
 //!   back, moved into the workspace if the screen changed.
-//! - Tablet (default) and (alternate) stay greyed: they move the toolbar to the window's bottom, which Lemon Studio
+//! - Tablet (default) and (alternate) stay greyed: they move the toolbar to the window's bottom, which Eros Studio
 //!   can't do.
 //!
 //! Window moves are not project edits: no undo step.
@@ -122,7 +122,7 @@ pub fn channel_home(s: &State) -> (f32, f32) {
 }
 
 impl App {
-    /// VIEW ▸ Align all channel editors (Shift+F12; Lemon Studio's design, the original's result was not measured):
+    /// VIEW ▸ Align all channel editors (Shift+F12; Eros Studio's design, the original's result was not measured):
     /// the channel window goes back to where it first opens, right of the Channel rack, and the docked plugin windows
     /// of rack channels cascade from there, back to front, each a title bar lower and to the right so every title
     /// shows. Mixer slot windows and detached windows stay where they are.

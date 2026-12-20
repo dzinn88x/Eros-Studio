@@ -1,9 +1,9 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 Samrat Dutta
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! The output device: one stream for everything Lemon Studio plays, mixed here.
+//! The output device: one stream for everything Eros Studio plays, mixed here.
 //!
 //! An ASIO driver serves one stream per program, so playback, previews and live notes do not open streams of their
 //! own: each is a `Source` that the device's callback mixes. Sources come in and go out through two lock-free queues,
@@ -47,7 +47,7 @@ pub mod sim;
 #[cfg_attr(not(feature = "device"), allow(dead_code))]
 static HEAL_IN_TESTS: AtomicBool = AtomicBool::new(false);
 
-/// Linux: the sound server opens again the cards it gave up on while Lemon Studio (this run, or one that crashed) had
+/// Linux: the sound server opens again the cards it gave up on while Eros Studio (this run, or one that crashed) had
 /// them through ALSA (`sound_server`); elsewhere nothing. It waits on the server: not for the audio callback.
 pub fn heal_sound_server() {
     #[cfg(all(target_os = "linux", feature = "device"))]
@@ -535,7 +535,7 @@ pub fn pump() {
     }
 }
 
-/// What plays the mix: a cpal stream, an ASIO driver or a WASAPI stream of Lemon Studio's own.
+/// What plays the mix: a cpal stream, an ASIO driver or a WASAPI stream of Eros Studio's own.
 enum Stream {
     #[cfg(feature = "device")]
     Cpal(#[allow(dead_code)] cpal::Stream),
@@ -1345,7 +1345,7 @@ mod tests {
         }
         d.add(src.take().expect("once")).expect("opens on ALSA");
         assert_eq!(d.open.as_ref().map(|o| o.info.host), Some(ALSA));
-        // The sound server tries the card meanwhile (and fails: Lemon Studio has it).
+        // The sound server tries the card meanwhile (and fails: Eros Studio has it).
         let busy = std::process::Command::new("pw-play")
             .arg("--volume=0")
             .arg("/usr/share/sounds/freedesktop/stereo/bell.oga")

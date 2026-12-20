@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! VST 3 plugin hosting: loads `.vst3` modules, lists their audio classes and runs instances behind Lemon Studio's
+//! VST 3 plugin hosting: loads `.vst3` modules, lists their audio classes and runs instances behind Eros Studio's
 //! format-neutral hosting layer (`os_host::Library` / `os_host::Plugin`), like `os-clap` does for CLAP.
 //!
 //! Only the documented VST 3 interfaces are used (bindings: `vst3-sys`). Threading follows `os_host`: the UI thread
@@ -1129,7 +1129,7 @@ impl Plugin {
         }
     }
 
-    /// Restores `save_state` bytes; also a `.vstpreset` (what Lemon Studio saved before, and preset files; one of
+    /// Restores `save_state` bytes; also a `.vstpreset` (what Eros Studio saved before, and preset files; one of
     /// another class is refused) and a bare component state (imports, other hosts' chunks).
     pub fn load_state(&mut self, data: &[u8]) -> bool {
         let p = if data.starts_with(b"VST3") {

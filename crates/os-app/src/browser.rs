@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Browser behaviour: tabs, tree open/close, selection, scrolling and drag and drop into the project, favorites, the
 //! folder index, and the menu bar's ways in.
@@ -763,7 +763,7 @@ impl App {
                     self.state.message = msg;
                 }
             }
-            // The container (Lemon Studio's Patcher): Shift+dropped on a slot or channel it wraps the plugin there, as
+            // The container (Eros Studio's Patcher): Shift+dropped on a slot or channel it wraps the plugin there, as
             // the menus' Wrap in container; dropped without Shift it goes there as an effect or a generator would
             // (spec: plugins/patcher/README.md §3.3 "Shift+drop").
             Item::Container => {

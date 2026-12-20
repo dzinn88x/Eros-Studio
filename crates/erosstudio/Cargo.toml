@@ -1,6 +1,6 @@
 [package]
-name = "lemonstudio"
-description = "Lemon Studio: the program (its windows, around the interface and the session)"
+name = "erosstudio"
+description = "Eros Studio: the program (its windows, around the interface and the session)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ license.workspace = true
 workspace = true
 
 [[bin]]
-name = "lemonstudio"
+name = "erosstudio"
 path = "src/main.rs"
 
 [features]
@@ -30,7 +30,7 @@ device = ["os-app/device"]
 fl-native = ["os-app/fl-native", "dep:os-native"]
 # Listening for control-plane clients.
 rpc = ["os-app/rpc"]
-# Plugin editors in Lemon Studio's own frame windows.
+# Plugin editors in Eros Studio's own frame windows.
 plugin-windows = ["os-app/plugin-windows"]
 # Stock plugins (on by default: every build offers them; leaving one out is for forks). Off: it is not listed, and
 # a project's slot holding it opens as a missing plugin.

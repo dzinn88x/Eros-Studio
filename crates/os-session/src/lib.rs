@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! Lemon Studio's session: the project and everything that plays, records, loads and saves it, with no
+//! Eros Studio's session: the project and everything that plays, records, loads and saves it, with no
 //! window (control-plane part 2, step 9). `os-app` re-exports these modules under the names they had.
 
 #![deny(deprecated)]

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The session's half of `crate::rack`: what reads and changes the project, apart from the interface (specs
 //! `roadmap/control-plane.md`, part 2, step 6).
@@ -314,7 +314,7 @@ pub fn rotated(s: &crate::session::Session, r: usize, dir: i32) -> Vec<Note> {
 }
 
 /// Step `k` of channel `ch` (its index) in pattern `n` on or off (`Command::SetStep`): on adds a step note, or brings
-/// back the notes a removal muted (Lemon Studio's design); off removes the notes inside the step, or mutes them with
+/// back the notes a removal muted (Eros Studio's design); off removes the notes inside the step, or mutes them with
 /// `mute` ("Mute removed steps").
 pub fn set_step_in(s: &mut crate::session::Session, n: u16, ch: u16, k: u32, on: bool, mute: bool) {
     let ps = per_step(s);
@@ -824,7 +824,7 @@ pub fn put_in_group(p: &mut os_model::Project, rows: impl IntoIterator<Item = us
 }
 
 /// Advanced looping's loop point (§7 Loop type, §15; the original's manual: a row plays to the end of its last used
-/// step, beat or bar, then loops; "···" does not loop). How the boxes set it is Lemon Studio's design.
+/// step, beat or bar, then loops; "···" does not loop). How the boxes set it is Eros Studio's design.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LoopUnit {
     Step,

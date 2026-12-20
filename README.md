@@ -1,18 +1,14 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-light.png">
-  <img alt="Lemon Studio" src="docs/assets/logo-light.png" width="520">
-</picture>
+<img alt="Eros Studio" src="docs/assets/eros-studio-logo.png" width="360">
 
 <p>A free and open-source digital audio workstation, written in Rust, for Windows, Linux and macOS.</p>
 
 <p>
-  <a href="https://github.com/ItsAlphaNeon/Lemon-Studio/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/ItsAlphaNeon/Lemon-Studio/ci.yml?branch=main&style=flat-square&label=CI"></a>
+  <a href="https://github.com/dzinn88x/Eros-Studio/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/dzinn88x/Eros-Studio/ci.yml?branch=main&style=flat-square&label=CI"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square"></a>
   <img alt="Status: pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-ffe066?style=flat-square">
-  <a href="https://getlemonstudio.app/download/"><img alt="Newest nightly" src="https://img.shields.io/github/v/release/ItsAlphaNeon/Lemon-Studio?include_prereleases&filter=nightly-*&style=flat-square&label=nightly&color=262f78"></a>
+  <a href="https://getlemonstudio.app/download/"><img alt="Newest nightly" src="https://img.shields.io/github/v/release/dzinn88x/Eros-Studio?include_prereleases&filter=nightly-*&style=flat-square&label=nightly&color=262f78"></a>
   <a href="https://discord.gg/yC2uCuGs3M"><img alt="Discord" src="https://img.shields.io/badge/discord-join_the_server-5865f2?style=flat-square&logo=discord&logoColor=white"></a>
 </p>
 
@@ -25,20 +21,22 @@
 
 <br>
 
-<img alt="Lemon Studio with a song in the arranger, the instrument rack and the piano roll open" src="docs/assets/screenshot.webp" width="900">
+<img alt="Eros Studio with a song in the arranger, the instrument rack and the piano roll open" src="docs/assets/screenshot.webp" width="900">
 
 </div>
 
 ---
 
-## What is Lemon Studio?
+## What is Eros Studio?
 
-Lemon Studio is a pattern-based music production program. You build patterns in the instrument rack and piano roll, lay
+Eros Studio is a fork of [Lemon Studio](https://github.com/ItsAlphaNeon/Lemon-Studio) by ItsAlphaNeon and its contributors, kept under the same licence (GPL-3.0-or-later) and with their copyright notices intact. Projects are saved as `.eros` files; older `.lemon` and `.flp` projects still open.
+
+Eros Studio is a pattern-based music production program. You build patterns in the instrument rack and piano roll, lay
 them out as a song in the arranger, and mix them in the mixer. It comes with its own instruments and effects, and it
 loads your CLAP, VST3 and VST2 plugins.
 
 > [!WARNING]
-> **Lemon Studio is pre-alpha.** Expect missing features and breaking changes. Greyed-out controls aren't implemented
+> **Eros Studio is pre-alpha.** Expect missing features and breaking changes. Greyed-out controls aren't implemented
 > yet. Keep backups of anything you care about.
 
 ## Features
@@ -78,7 +76,7 @@ loads your CLAP, VST3 and VST2 plugins.
 
 ### Built-in plugins
 
-Lemon Studio has 30 plugins built in. All but Lemon MIDI Out and Lemon Container also work as free VST3 and CLAP plugins
+Eros Studio has 30 plugins built in. All but Lemon MIDI Out and Lemon Container also work as free VST3 and CLAP plugins
 in other DAWs. The [catalogue](https://getlemonstudio.app/instruments-and-effects/) says what each one does.
 
 | Kind | Plugins |
@@ -119,7 +117,7 @@ yet is kept, not thrown away. This support is still young, so work on copies. Se
 
 The area-by-area details are in [docs/status.md](docs/status.md).
 
-## Get Lemon Studio
+## Get Eros Studio
 
 | System | You need | Audio |
 |---|---|---|
@@ -133,15 +131,15 @@ Every change is built and tested on all three.
 
 **Nightly builds are out.** There's no alpha yet, so the nightly is the build there is: the newest changes, built every
 night the code moves, and the least tested. Get it from the [download page](https://getlemonstudio.app/download/) or the
-[releases](https://github.com/ItsAlphaNeon/Lemon-Studio/releases):
+[releases](https://github.com/dzinn88x/Eros-Studio/releases):
 
 | System | Install it | Plugins for other DAWs (VST3 and CLAP) |
 |---|---|---|
-| Windows | `LemonStudioNightly.msi` | `Lemon-Studio-Nightly-Plugins-Windows-x64.zip` |
-| Linux | `LemonStudioNightly.AppImage` | `Lemon-Studio-Nightly-Plugins-Linux-x64.zip` |
-| macOS | `LemonStudioNightly.dmg` | `Lemon-Studio-Nightly-Plugins-macOS-arm64.zip` |
+| Windows | `ErosStudioNightly.msi` | `Eros-Studio-Nightly-Plugins-Windows-x64.zip` |
+| Linux | `ErosStudioNightly.AppImage` | `Eros-Studio-Nightly-Plugins-Linux-x64.zip` |
+| macOS | `ErosStudioNightly.dmg` | `Eros-Studio-Nightly-Plugins-macOS-arm64.zip` |
 
-A nightly is called Lemon Studio Nightly, with its own icon, so it can sit beside an alpha later. It updates itself to
+A nightly is called Eros Studio Nightly, with its own icon, so it can sit beside an alpha later. It updates itself to
 newer nightlies. The builds aren't signed yet, so your system may stop them the first time. The
 [install guide](https://getlemonstudio.app/wiki/getting-started/install/) says how to open them.
 
@@ -149,18 +147,18 @@ newer nightlies. The builds aren't signed yet, so your system may stop them the 
 
 You need [Rust](https://rustup.rs/) (stable, 1.89 or newer) and a few system packages. The
 [build guide](https://getlemonstudio.app/wiki/reference/build-from-source/) lists them for each system, and also shows how
-to install Lemon Studio with its icon and menu entry.
+to install Eros Studio with its icon and menu entry.
 
 ```bash
-git clone https://github.com/ItsAlphaNeon/Lemon-Studio.git
-cd Lemon-Studio
-cargo run -p lemonstudio --release
+git clone https://github.com/dzinn88x/Eros-Studio.git
+cd Eros-Studio
+cargo run -p erosstudio --release
 ```
 
-The first run takes a while. It also builds Lemon Studio's plugins and installs them as VST3 and CLAP plugins for your
+The first run takes a while. It also builds Eros Studio's plugins and installs them as VST3 and CLAP plugins for your
 other DAWs. A copy built from source never updates itself: to update it, run `git pull` and build it again.
 
-To install it as `lemonstudio` in Cargo's `bin` folder, run `cargo install --path crates/lemonstudio`. If you installed
+To install it as `erosstudio` in Cargo's `bin` folder, run `cargo install --path crates/erosstudio`. If you installed
 it from `crates/os-app` before it moved, add `--force` once to replace that copy.
 
 ### Learn to use it
@@ -178,7 +176,7 @@ Start with the [getting started guide](https://getlemonstudio.app/wiki/getting-s
 |---|:---:|
 | Self-updating builds, and nightly builds with their own name and icon | ✅ |
 | HELP menu that opens the website and wiki | ✅ |
-| Stop plugin crashes from closing Lemon Studio on macOS and Linux (done on Windows) | 🚧 |
+| Stop plugin crashes from closing Eros Studio on macOS and Linux (done on Windows) | 🚧 |
 | Decide which gaps found by the recent audit hold up the alpha, such as the arranger's fixed 4-beat bars | ⏳ |
 | Publish the first nightly builds | ✅ |
 | Tag `v0.1.0`, the first alpha | ⏳ |
@@ -197,12 +195,12 @@ The item-by-item roadmap is on the [Discord server](https://discord.gg/yC2uCuGs3
 ## Community and contributing
 
 Join the [Discord server](https://discord.gg/yC2uCuGs3M) to follow development and talk about the project. Support isn't
-offered at this stage, but you can [report a bug](https://github.com/ItsAlphaNeon/Lemon-Studio/issues/new/choose).
+offered at this stage, but you can [report a bug](https://github.com/dzinn88x/Eros-Studio/issues/new/choose).
 
-Lemon Studio isn't accepting outside contributions yet. Once it does, all contributions must be **clean-room** work:
+Eros Studio isn't accepting outside contributions yet. Once it does, all contributions must be **clean-room** work:
 decompiled code, and code or pseudocode derived from decompiled output, won't be accepted in any form.
 
-Lemon Studio is developed independently. File-format and behaviour details needed for interoperability are first written
+Eros Studio is developed independently. File-format and behaviour details needed for interoperability are first written
 down as specifications, and the code is implemented from those specifications and public documentation. All artwork,
 icons and interface graphics are original or come from openly licensed projects.
 
@@ -213,22 +211,22 @@ Tests, the code layout, command-line tools and scripting are covered in [docs/de
 Copyright (C) 2026 ItsAlphaNeon and the Lemon Studio contributors. Each source file names its copyright holders in its
 header.
 
-Lemon Studio is free software: you can redistribute it and/or modify it under the terms of the
+Eros Studio is free software: you can redistribute it and/or modify it under the terms of the
 [GNU General Public License](LICENSE), version 3 or (at your option) any later version. A Windows build includes the ASIO
-SDK under its GPLv3 option, so that build is GPLv3. Lemon Studio is distributed in the hope that it will be useful, but
+SDK under its GPLv3 option, so that build is GPLv3. Eros Studio is distributed in the hope that it will be useful, but
 WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 GNU General Public License for more details.
 
 Third-party components keep their authors' copyright and licences. Their notices are in
-[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which goes with every copy of Lemon Studio.
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which goes with every copy of Eros Studio.
 
-**A request, not a licence term.** As the author, I'd ask that Lemon Studio's code not be used in ArtCraft. This is only
-a request: it is not part of Lemon Studio's licence, adds no condition to the GPL, and takes away none of the rights the
+**A request, not a licence term.** As the author, I'd ask that Eros Studio's code not be used in ArtCraft. This is only
+a request: it is not part of Eros Studio's licence, adds no condition to the GPL, and takes away none of the rights the
 GPL gives you.
 
 ## Trademarks
 
-FL Studio is a trademark of Image-Line Software. Lemon Studio is an independent project and is not affiliated with,
+FL Studio is a trademark of Image-Line Software. Eros Studio is an independent project and is not affiliated with,
 sponsored by or endorsed by Image-Line Software. FL Studio and its `.flp` file format are referred to solely to describe
 interoperability.
 

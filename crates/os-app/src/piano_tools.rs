@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Piano-roll editing commands: quantize, legato, chop, glue, discard lengths, the Strum, Arpeggiate, Flam, Claw
 //! machine, Limit, Flip, Scale levels, LFO, Quantize, Chop and Randomize dialogs, duplicate, mute, ghost channels, time markers, channel cycling and the
@@ -123,7 +123,7 @@ pub enum NCmd {
     ZoomRange,
     ZoomNotes,
     /// ▸ Tools > Articulate: the notes' lengths set to a share of what they were (staccato 50 %, portato 75 %); Legato is
-    /// its own entry. Lemon Studio's presets: FL's Articulate dialog is not here.
+    /// its own entry. Eros Studio's presets: FL's Articulate dialog is not here.
     Articulate(u32),
     /// ▸ View > Center (Shift+0): the view scrolls so the play position is in the middle.
     Center,

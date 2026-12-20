@@ -1,6 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! Plugin scanning (spec: ui/plugin-manager.md §4): each plugin file is loaded in a separate scanner process (this
 //! program started with `--scan-plugin`), so a plugin that crashes, hangs or opens a window while it loads cannot harm
@@ -16,7 +16,7 @@ use os_host::Format;
 
 use crate::plugin_db::{self as db, Cache, Mode, Record, Scanned, Status};
 
-/// The scanner's command-line switch: `lemonstudio --scan-plugin <format> <path>`.
+/// The scanner's command-line switch: `erosstudio --scan-plugin <format> <path>`.
 pub const ARG: &str = "--scan-plugin";
 /// The scanner's one line on standard output starts with this.
 const TAG: &str = "OSSCAN ";

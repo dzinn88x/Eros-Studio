@@ -1,4 +1,4 @@
-# Builds and publishes Lemon Studio's releases, which install and update themselves (docs/releasing.md):
+# Builds and publishes Eros Studio's releases, which install and update themselves (docs/releasing.md):
 #
 # - Nightly: every night from main (or by hand, Run workflow), unless main has not moved since the last nightly. Its
 #   version is dated, YEAR.MONTH.DAY.N (UTC; N counts that day's nightlies from 1), its release the pre-release
@@ -11,8 +11,8 @@
 # Run workflow with "dry run" builds and packages everything and signs the manifest, then keeps the lot as the run's
 # artifacts instead of publishing it.
 #
-# Each release has Lemon Studio for Windows (.exe), Linux (.AppImage) and macOS (Apple silicon .app, zipped), each
-# carrying its updater, and Lemon Studio's plugins for other DAWs (VST3 and CLAP, a zip per platform). Beside them are
+# Each release has Eros Studio for Windows (.exe), Linux (.AppImage) and macOS (Apple silicon .app, zipped), each
+# carrying its updater, and Eros Studio's plugins for other DAWs (VST3 and CLAP, a zip per platform). Beside them are
 # the installers for a first install (docs/installers.md): for Windows an .msi, for macOS a .dmg. The
 # updater never uses those: it replaces the program. The manifest
 # (nightly.json or stable.json) is signed with minisign: the repository secret MINISIGN_SECRET_KEY signs it, and the
@@ -128,25 +128,25 @@ jobs:
         with:
           key: release
 
-      # Windows: the 32-bit bridge's helper, built for 32-bit Windows, which Lemon Studio carries to run 32-bit
+      # Windows: the 32-bit bridge's helper, built for 32-bit Windows, which Eros Studio carries to run 32-bit
       # plugins (crates/os-vst2/build.rs reads LEMON_BRIDGE32).
       - name: Build the 32-bit bridge
         if: runner.os == 'Windows'
         run: |
           rustup target add i686-pc-windows-msvc
-          cargo build --release --locked -p os-vst2-bridge --bin lemonstudio-bridge32 --target i686-pc-windows-msvc
+          cargo build --release --locked -p os-vst2-bridge --bin erosstudio-bridge32 --target i686-pc-windows-msvc
 
-      - name: Build Lemon Studio
+      - name: Build Eros Studio
         run: |
           set -euo pipefail
           ext=""; [ "$RUNNER_OS" = Windows ] && ext=.exe
           if [ "$RUNNER_OS" = Windows ]; then
-            export LEMON_BRIDGE32="$GITHUB_WORKSPACE/target/i686-pc-windows-msvc/release/lemonstudio-bridge32.exe"
+            export LEMON_BRIDGE32="$GITHUB_WORKSPACE/target/i686-pc-windows-msvc/release/erosstudio-bridge32.exe"
           fi
           if [ "$RUNNER_OS" = macOS ]; then
             cargo run --release --locked -p bundle-app
           else
-            cargo build --release --locked -p lemonstudio
+            cargo build --release --locked -p erosstudio
           fi
 
       - name: Build the plugins
@@ -166,11 +166,11 @@ jobs:
           set -euo pipefail
           v=$LEMON_VERSION
           # No version in the program's name: an update replaces the file in place, so shortcuts to it never break.
-          program=LemonStudio; [ "$LEMON_CHANNEL" = nightly ] && program=LemonStudioNightly
-          mkdir -p dist "plugins/LemonStudio-Plugins-$v/VST3" "plugins/LemonStudio-Plugins-$v/CLAP"
+          program=ErosStudio; [ "$LEMON_CHANNEL" = nightly ] && program=ErosStudioNightly
+          mkdir -p dist "plugins/ErosStudio-Plugins-$v/VST3" "plugins/ErosStudio-Plugins-$v/CLAP"
           case "$RUNNER_OS" in
             Windows)
-              cp target/release/lemonstudio.exe "dist/$program.exe"
+              cp target/release/erosstudio.exe "dist/$program.exe"
               ;;
             Linux)
               # A fixed version with its checksum: this goes into a release that installed copies trust.
@@ -179,22 +179,22 @@ jobs:
               echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $RUNNER_TEMP/appimagetool" | sha256sum -c -
               chmod +x "$RUNNER_TEMP/appimagetool"
               APPIMAGE_EXTRACT_AND_RUN=1 APPIMAGETOOL="$RUNNER_TEMP/appimagetool" \
-                bash tools/package/appimage.sh target/release/lemonstudio "$v" "dist/$program.AppImage" "$LEMON_CHANNEL"
+                bash tools/package/appimage.sh target/release/erosstudio "$v" "dist/$program.AppImage" "$LEMON_CHANNEL"
               ;;
             macOS)
-              app="Lemon Studio"; [ "$LEMON_CHANNEL" = nightly ] && app="Lemon Studio Nightly"
-              ditto -c -k --keepParent "target/bundled/$app.app" "dist/LemonStudio-$v-$PLATFORM.zip"
+              app="Eros Studio"; [ "$LEMON_CHANNEL" = nightly ] && app="Eros Studio Nightly"
+              ditto -c -k --keepParent "target/bundled/$app.app" "dist/ErosStudio-$v-$PLATFORM.zip"
               ;;
           esac
-          p="plugins/LemonStudio-Plugins-$v"
+          p="plugins/ErosStudio-Plugins-$v"
           for b in target/bundled/*.vst3; do cp -R "$b" "$p/VST3/"; done
           for b in target/bundled/*.clap; do cp -R "$b" "$p/CLAP/"; done
           cp tools/package/plugins-readme.txt "$p/README.txt"
           cp LICENSE THIRD-PARTY-NOTICES.txt "$p/"
           case "$RUNNER_OS" in
-            Windows) (cd plugins && 7z a -tzip -r "../dist/LemonStudio-Plugins-$v-$PLATFORM.zip" "LemonStudio-Plugins-$v" >/dev/null) ;;
-            macOS) ditto -c -k --keepParent "$p" "dist/LemonStudio-Plugins-$v-$PLATFORM.zip" ;;
-            *) (cd plugins && zip -qry "../dist/LemonStudio-Plugins-$v-$PLATFORM.zip" "LemonStudio-Plugins-$v") ;;
+            Windows) (cd plugins && 7z a -tzip -r "../dist/ErosStudio-Plugins-$v-$PLATFORM.zip" "ErosStudio-Plugins-$v" >/dev/null) ;;
+            macOS) ditto -c -k --keepParent "$p" "dist/ErosStudio-Plugins-$v-$PLATFORM.zip" ;;
+            *) (cd plugins && zip -qry "../dist/ErosStudio-Plugins-$v-$PLATFORM.zip" "ErosStudio-Plugins-$v") ;;
           esac
           # The installers, for a first install. Windows': the program and the plugins, which it offers to install.
           case "$RUNNER_OS" in
@@ -230,7 +230,7 @@ jobs:
           path: dist
           merge-multiple: true
 
-      # A nightly's zips say Nightly and their platform: Lemon-Studio-Nightly-Plugins-Windows-x64.zip and so on
+      # A nightly's zips say Nightly and their platform: Eros-Studio-Nightly-Plugins-Windows-x64.zip and so on
       # (tools/package/names.py).
       - name: Name the downloads
         run: python3 tools/package/names.py rename dist "$CHANNEL" "$VERSION" && ls -l dist
@@ -246,9 +246,9 @@ jobs:
             echo "The first build on this channel." >"$RUNNER_TEMP/changes.md"
           fi
           case "$CHANNEL:$VERSION" in
-            nightly:*) intro="A nightly build of main at ${SHA:0:8}: the newest changes, and the least tested. It has its own name and icon, and sits beside Lemon Studio if you have both." ;;
-            stable:0.*) intro="Lemon Studio $VERSION, an alpha." ;;
-            *) intro="Lemon Studio $VERSION." ;;
+            nightly:*) intro="A nightly build of main at ${SHA:0:8}: the newest changes, and the least tested. It has its own name and icon, and sits beside Eros Studio if you have both." ;;
+            stable:0.*) intro="Eros Studio $VERSION, an alpha." ;;
+            *) intro="Eros Studio $VERSION." ;;
           esac
           python3 - "$RUNNER_TEMP/changes.md" "$intro" >"$RUNNER_TEMP/notes.md" <<'PY'
           import os, sys
@@ -256,7 +256,7 @@ jobs:
           import names
           changes = open(sys.argv[1], encoding="utf-8").read().strip()
           text = open("tools/package/release-notes.md", encoding="utf-8").read()
-          app = "Lemon Studio Nightly" if os.environ["CHANNEL"] == "nightly" else "Lemon Studio"
+          app = "Eros Studio Nightly" if os.environ["CHANNEL"] == "nightly" else "Eros Studio"
           fields = {"INTRO": sys.argv[2], "APP": app, "CHANGES": changes}
           # {WINDOWS_INSTALLER}, {LINUX_PROGRAM}, {MACOS_PLUGINS} and so on: the release's own file names.
           for p, files in names.published(os.environ["CHANNEL"], os.environ["VERSION"]).items():
@@ -280,7 +280,7 @@ jobs:
           key="$RUNNER_TEMP/minisign.key"
           umask 077
           printf '%s\n' "$MINISIGN_SECRET_KEY" >"$key"
-          minisign -S -s "$key" -m "dist/$CHANNEL.json" -t "lemonstudio $CHANNEL $VERSION"
+          minisign -S -s "$key" -m "dist/$CHANNEL.json" -t "erosstudio $CHANNEL $VERSION"
           rm -f "$key"
           # The signature must check out against the key the updater was built with, or no installed copy could update.
           public=$(printf '%s\n' "$MINISIGN_PUBLIC_KEY" | grep -v '^untrusted comment' | grep . | tail -n1)
@@ -301,17 +301,17 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$CHANNEL" = stable ]; then
-            title="Lemon Studio $VERSION"
+            title="Eros Studio $VERSION"
             case "$VERSION" in 0.*) title="$title (alpha)" ;; esac
             # Not a GitHub pre-release, alpha or not: the updater finds it as GitHub's "latest" release.
             gh release create "$TAG" dist/* --verify-tag --latest --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
           else
             gh release create "$TAG" dist/* --target "$SHA" --prerelease --latest=false \
-              --title "Lemon Studio nightly $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+              --title "Eros Studio nightly $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
             # The fixed place the updater reads: moved on to this nightly once its downloads are all there.
             if ! gh release view nightly >/dev/null 2>&1; then
               gh release create nightly --target "$SHA" --prerelease --latest=false --title "Nightly (newest)" \
-                --notes "Holds nightly.json, which points Lemon Studio's updater at the newest nightly. The downloads are in the dated nightly-YEAR.MONTH.DAY.N releases."
+                --notes "Holds nightly.json, which points Eros Studio's updater at the newest nightly. The downloads are in the dated nightly-YEAR.MONTH.DAY.N releases."
             fi
             gh release upload nightly dist/nightly.json dist/nightly.json.minisig --clobber
           fi

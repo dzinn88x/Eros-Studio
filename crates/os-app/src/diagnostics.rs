@@ -1,8 +1,8 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! HELP ▸ Diagnostics (Lemon Studio's design: the original's entry was not examined, and its support tools are the
+//! HELP ▸ Diagnostics (Eros Studio's design: the original's entry was not examined, and its support tools are the
 //! maker's own): a plain-text report of this build, the system, the audio settings, the plugins found and the open
 //! project, written to "Diagnostics.txt" in the user folder and opened in the system's text viewer, ready to paste
 //! into a bug report. It reads only what the program already knows: no device is opened and no plugin loaded for it.

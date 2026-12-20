@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The interface's side of `crate::project_info` (step 9: the session's side stays there).
 
@@ -172,7 +172,7 @@ impl App {
         Some(format!("Genre: {}", genre.unwrap_or("(none)")))
     }
 
-    /// Lemon Studio's main window came to the foreground (`on`) or left it: the working time counts only while it is in
+    /// Eros Studio's main window came to the foreground (`on`) or left it: the working time counts only while it is in
     /// front (`WorkClock`).
     pub fn main_focused(&mut self, on: bool) {
         self.state.credits.clock.focus(on, crate::anim::now());
@@ -434,7 +434,7 @@ mod tests {
         };
         edit(&mut app, InfoField::Title, "Saved song");
         edit(&mut app, InfoField::Comments, "one");
-        let path = std::env::temp_dir().join(format!("lemonstudio-info-{}.flp", std::process::id()));
+        let path = std::env::temp_dir().join(format!("erosstudio-info-{}.flp", std::process::id()));
         app.save_to(path.clone());
         assert!(!app.unsaved(), "{:?}", app.state.message);
         app.open(path.clone());
@@ -536,7 +536,7 @@ mod tests {
         pick(&mut app, "Jazz");
         assert_eq!(app.state.session.project.info.genre.as_deref(), Some("Jazz"));
         assert!(app.unsaved());
-        let path = std::env::temp_dir().join(format!("lemonstudio-genre-{}.flp", std::process::id()));
+        let path = std::env::temp_dir().join(format!("erosstudio-genre-{}.flp", std::process::id()));
         app.save_to(path.clone());
         app.open(path.clone());
         let _ = std::fs::remove_file(&path);
@@ -544,7 +544,7 @@ mod tests {
     }
 
     /// The footer's wording (spec: ui/settings-choices.md "Info"): the start in short date and time, the time spent in
-    /// hours and minutes with two spaces after the colon, "1 hour" / "1 minute" singular (Lemon Studio's choice).
+    /// hours and minutes with two spaces after the colon, "1 hour" / "1 minute" singular (Eros Studio's choice).
     #[test]
     fn footer_words() {
         assert_eq!(date_text(42_146.675_951_990_74).as_deref(), Some("5/22/2015 4:13 PM"));
@@ -577,7 +577,7 @@ mod tests {
     }
 
     /// The Song info box stays 5 s from the first tick after opening, then fades out over half a second and goes; a
-    /// left, right or middle press anywhere takes it away at once (Lemon Studio's choice).
+    /// left, right or middle press anywhere takes it away at once (Eros Studio's choice).
     #[test]
     fn song_info_fades_and_any_click_closes() {
         let secs = Duration::from_secs_f32;
@@ -621,7 +621,7 @@ mod tests {
         app.state.credits.clock = WorkClock::default();
         app.state.credits.clock.focus(true, Instant::now() - Duration::from_secs(600));
         assert!(!app.unsaved(), "counting is no change");
-        let path = std::env::temp_dir().join(format!("lemonstudio-worktime-{}.flp", std::process::id()));
+        let path = std::env::temp_dir().join(format!("erosstudio-worktime-{}.flp", std::process::id()));
         app.save_to(path.clone());
         assert!(!app.unsaved(), "{:?}", app.state.message);
         let bytes = std::fs::read(&path).expect("saved");
@@ -683,7 +683,7 @@ mod tests {
         app.state.session.project.get_mut().info.title = Some("Bien Duro".into());
         app.state.session.project.get_mut().info.author = Some("Astes".into());
         app.state.session.project.get_mut().info.comments = Some("line one\nline two".into());
-        let path = std::env::temp_dir().join(format!("lemonstudio-showinfo-{}.flp", std::process::id()));
+        let path = std::env::temp_dir().join(format!("erosstudio-showinfo-{}.flp", std::process::id()));
         app.save_to(path.clone());
         let bytes = std::fs::read(&path).expect("saved");
         assert_eq!(os_flp::project::load(&os_flp::FlpFile::parse(&bytes).expect("parse")).expect("load").show_info, Some(true));

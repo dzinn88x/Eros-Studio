@@ -1,7 +1,7 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! The interface's side of `crate::project_plugins` (step 9: the session's side stays there).
 
@@ -235,7 +235,7 @@ mod tests {
         assert_eq!(again.mixer[3].slots[2], saved.mixer[3].slots[2]);
     }
 
-    /// Lemon Studio's other effects are compiled in like the EQ but have no file plugin of their own to be saved as: a
+    /// Eros Studio's other effects are compiled in like the EQ but have no file plugin of their own to be saved as: a
     /// slot hosting one is saved wrapped with its state, and the reopened project hosts the built-in copy again with
     /// that state (Tesla's is its sample: its parameters are only its transport; Lemon Drop's is its display state).
     #[test]

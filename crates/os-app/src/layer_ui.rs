@@ -1,9 +1,9 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
 //! A layer channel's controls in its window: Random, Crossfade, In turn, the crossfade position, Set children and
-//! Show children (spec: audio/note-rules.md "Layer channels"; the layout is Lemon Studio's own).
+//! Show children (spec: audio/note-rules.md "Layer channels"; the layout is Eros Studio's own).
 
 use crate::app::State;
 use crate::control::command::Command;

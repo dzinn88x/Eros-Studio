@@ -1,9 +1,9 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // SPDX-License-Identifier: GPL-3.0-or-later
-// This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+// This file is part of Eros Studio: https://github.com/dzinn88x/Eros-Studio (a fork of Lemon Studio)
 
-//! WASAPI output of Lemon Studio's own (Windows), for the two modes cpal does not open (it plays plain shared mode,
-//! `super::open_system`): exclusive mode, where Lemon Studio has the device to itself and the system's mixer is
+//! WASAPI output of Eros Studio's own (Windows), for the two modes cpal does not open (it plays plain shared mode,
+//! `super::open_system`): exclusive mode, where Eros Studio has the device to itself and the system's mixer is
 //! bypassed, and the low-latency shared mode of IAudioClient3, where the system's mixer runs at a shorter period on
 //! that device for every program.
 //!
@@ -42,7 +42,7 @@ use crate::audio_cfg::{RATES, SMALLEST};
 /// How a stream shares its device.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
-    /// The device to Lemon Studio alone (event-driven exclusive mode).
+    /// The device to Eros Studio alone (event-driven exclusive mode).
     Exclusive,
     /// Shared, with the system's mixer at a period shorter than the device's default (IAudioClient3).
     Small,
@@ -130,7 +130,7 @@ impl Format {
         }
     }
 
-    /// The format `w` describes, if Lemon Studio writes it.
+    /// The format `w` describes, if Eros Studio writes it.
     fn of(w: &WAVEFORMATEXTENSIBLE) -> Option<Format> {
         let f = w.Format;
         let (tag, bits) = (u32::from(f.wFormatTag), f.wBitsPerSample);
@@ -412,7 +412,7 @@ pub fn open(
     let (tx, rx) = mpsc::channel();
     let name = name.map(str::to_string);
     let thread = std::thread::Builder::new()
-        .name("lemonstudio wasapi".into())
+        .name("erosstudio wasapi".into())
         .spawn({
             let stop = stop.clone();
             move || render(name.as_deref(), mode, rate, buffer, mix, errors, &stop, tx)
@@ -679,7 +679,7 @@ mod tests {
         assert_eq!(mono, [0x00, 0x40, 0x00, 0x20]);
     }
 
-    /// The formats Lemon Studio asks for read back as themselves; formats it does not write are not taken.
+    /// The formats Eros Studio asks for read back as themselves; formats it does not write are not taken.
     #[test]
     fn a_format_reads_back() {
         for f in Format::ALL {

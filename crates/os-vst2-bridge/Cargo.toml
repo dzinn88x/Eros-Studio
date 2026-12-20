@@ -1,6 +1,6 @@
 [package]
 name = "os-vst2-bridge"
-description = "Lemon Studio's VST 2 bridge: 32-bit plugins in a helper process"
+description = "Eros Studio's VST 2 bridge: 32-bit plugins in a helper process"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,8 +12,8 @@ workspace = true
 doctest = false
 
 [[bin]]
-name = "lemonstudio-bridge32"
-path = "src/bin/lemonstudio-bridge32.rs"
+name = "erosstudio-bridge32"
+path = "src/bin/erosstudio-bridge32.rs"
 
 [target.'cfg(windows)'.dependencies]
 libloading = "0.8"
