@@ -44,11 +44,11 @@ pub fn chord_name(k: i32) -> String {
 
 /// Whether value `m` reaches the sound today: the level adjustments; polyphony, slide, porta / mono, swing and cut
 /// groups (the engine's note rules); root note, fine tuning and main pitch (the channel's pitch); "Add to key" when
-/// `v.sampler`. The others (gate, shift, full porta, tracking, arpeggiator, echo delay) are drawn greyed out.
+/// `v.sampler`. Shift delays the channel's notes by up to a step. The others (gate, full porta, tracking, arpeggiator, echo delay) are drawn greyed out.
 pub fn works(m: M, v: &MiscVals) -> bool {
     match m {
         M::LevelPan | M::LevelVol | M::LevelModX | M::LevelModY => true,
-        M::PolyMax | M::PolySlide | M::Porta | M::Mono | M::TimeSwing | M::Cut | M::CutBy => true,
+        M::PolyMax | M::PolySlide | M::Porta | M::Mono | M::TimeSwing | M::TimeShift | M::Cut | M::CutBy => true,
         M::Root | M::Fine | M::MainPitch => true,
         M::AddKey => v.sampler,
         _ => false,

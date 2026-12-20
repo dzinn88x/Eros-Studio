@@ -5319,6 +5319,11 @@ pub fn swing_delay(position: u32, ppq: u16, swing: u8, share: u16) -> u32 {
     ((f64::from(swing) * f64::from(share)) / (128.0 * 128.0) * (half - f64::from(offset))).trunc() as u32
 }
 
+/// The ticks the channel's Misc tab Shift knob (0..=1) delays its notes: up to one step, a quarter of a beat.
+fn shift_delay(project: &Project, channel: u16, ppq: u16) -> u32 {
+    project.channels.get(usize::from(channel)).map_or(0, |c| (c.misc.shift.clamp(0.0, 1.0) * f32::from(ppq / 4)).round() as u32)
+}
+
 /// The channel's share of the swing as stored (0..=128) from the Misc tab value.
 fn swing_share(project: &Project, channel: u16) -> u16 {
     project.channels.get(usize::from(channel)).map_or(128, |c| (c.misc.swing.clamp(0.0, 1.0) * 128.0).round() as u16)
@@ -5332,6 +5337,8 @@ fn swing_share(project: &Project, channel: u16) -> u16 {
 /// keeps what `Engine::set_swing` needs to move it again ([`Swung`]); its repeats keep their number.
 fn push_note(out: &mut Vec<Sched>, start: i64, n: &os_model::Note, project: &Project, swing: bool, cap: Option<u64>) {
     let ppq = project.ppq.max(1);
+    // The Misc tab's Shift: the channel's notes start up to one step (a sixteenth) late (spec: audio/channel-misc.md).
+    let start = start + i64::from(shift_delay(project, n.channel, ppq));
     let share = swing_share(project, n.channel);
     let delay = if swing { swing_delay(n.position, ppq, project.swing.unwrap_or(0), share) } else { 0 };
     let first = start + i64::from(n.position) + i64::from(delay);
@@ -5899,6 +5906,25 @@ mod tests {
         let ons: Vec<u64> = probe.lock().unwrap().log.iter().filter(|l| l.1).map(|l| l.0).collect();
         assert_eq!(ons[0], laws::tick_to_frame(36.0, 96, 130.0, 48000), "{ons:?}");
         assert_eq!(ons[1], laws::tick_to_frame(48.0, 96, 130.0, 48000), "{ons:?}");
+    }
+
+    /// The Misc tab's Shift delays a channel's notes by up to a step (a sixteenth): half of the knob, half a step.
+    #[test]
+    fn shift_delays_a_channels_notes() {
+        let mut p = project(vec![Note::step(0, 0), Note::step(0, 96)], vec![]);
+        p.channels[0].kind = ChannelKind::Plugin;
+        p.channels[0].misc.shift = 0.5;
+        let mut lib = SampleLibrary::default();
+        let mut e = Engine::new(&p, &mut lib, 48000, PlayMode::Pattern(1));
+        let probe = Arc::new(std::sync::Mutex::new(Probe { log: vec![], held: vec![], at: 0 }));
+        e.set_instrument(0, probe.clone());
+        let mut out = vec![0.0f32; 512 * 2];
+        for _ in 0..200 {
+            e.process(&mut out);
+        }
+        let ons: Vec<u64> = probe.lock().unwrap().log.iter().filter(|l| l.1).map(|l| l.0).collect();
+        assert_eq!(ons[0], laws::tick_to_frame(12.0, 96, 130.0, 48000), "half of 24 ticks: {ons:?}");
+        assert_eq!(ons[1], laws::tick_to_frame(108.0, 96, 130.0, 48000), "{ons:?}");
     }
 
     // spec: audio/song-structure.md "A note": a step has no end of its own and is released with the song.
