@@ -18,6 +18,8 @@ use crate::icons::{self, Icon};
 
 pub const SIZE: (f32, f32) = (430.0, 200.0);
 /// An automation clip's window: room for the LFO's row.
+/// What a layer channel's window adds for its settings.
+pub const LAYER_H: f32 = 86.0;
 pub const CLIP_SIZE: (f32, f32) = (430.0, 236.0);
 
 pub fn rect(s: &State) -> Rect {
@@ -26,6 +28,8 @@ pub fn rect(s: &State) -> Rect {
     // An automation clip's window adds its Target links (spec: ui/automation-targets.md §3).
     let auto = s.session.project.channels.get(s.plugin_channel).is_some_and(|c| c.kind == ChannelKind::Automation);
     let h = if auto { h + crate::auto_targets::LINKS_H } else { h };
+    let layer = s.session.project.channels.get(s.plugin_channel).is_some_and(|c| c.kind == ChannelKind::Layer);
+    let h = if layer { h + LAYER_H } else { h };
     Rect::new(s.plugin_pos.0, s.plugin_pos.1, w, h)
 }
 
@@ -72,6 +76,9 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     if crate::lemon_midi_out::is_midi_out(ch) {
         return paint_midi_out(ui, s, body);
     }
+    if ch.kind == ChannelKind::Layer {
+        paint_layer(ui, s, body);
+    }
     let lines = [
         ("Generator", kind),
         ("Sample", sample),
@@ -93,6 +100,49 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     ball_knob(ui, body.right() - 54.0, body.y + 84.0, 12.0, s.knob_at(pan, body.right() - 54.0, body.y + 84.0, 14.0));
     ui.c.text_center(Font::new(13), Rect::new(body.right() - 84.0, body.y + 48.0, 60.0, 14.0), t.text_dim, "VOL");
     ui.c.text_center(Font::new(13), Rect::new(body.right() - 84.0, body.y + 98.0, 60.0, 14.0), t.text_dim, "PAN");
+}
+
+/// A layer channel's settings below the common lines: the three switches, the crossfade position and the two children
+/// buttons.
+fn paint_layer(ui: &mut Ui, s: &State, body: Rect) {
+    use crate::misc::{get, M};
+    let t = ui.t;
+    let row = s.plugin_channel;
+    let Some(ch) = s.session.project.channels.get(row) else { return };
+    let y = body.y + 150.0;
+    ui.c.fill_rect(Rect::new(body.x + 8.0, y - 6.0, body.w - 16.0, 1.0), t.rack_inset_border);
+    let mut x = body.x + 12.0;
+    for (m, label, hint) in [
+        (M::LayerRandom, "Random", "One child per note, drawn at random"),
+        (M::LayerCrossfade, "Crossfade", "The children's volumes follow the crossfade position"),
+        (M::LayerInTurn, "In turn", "One child per note, in turn"),
+    ] {
+        let w = 24.0 + ui.c.text_width(Font::new(13), label);
+        ui.hit(Rect::new(x, y + 2.0, w, 18.0), Action::LayerFlag(row, m), hint);
+        led(ui, x + 6.0, y + 11.0, get(&ch.misc, m) >= 0.5);
+        ui.c.text(Font::new(13), x + 16.0, y + 3.0, t.text, label);
+        x += w + 10.0;
+    }
+    let fade = get(&ch.misc, M::LayerFade);
+    let on = get(&ch.misc, M::LayerCrossfade) >= 0.5;
+    let track = Rect::new(body.x + 84.0, y + 33.0, body.w - 104.0, 6.0);
+    ui.c.text(Font::new(13), body.x + 12.0, y + 28.0, t.text_dim, "Fade");
+    ui.c.fill_rect(track, t.s(0x1c1e21));
+    ui.c.fill_rect(Rect::new(track.x, track.y, track.w * fade, track.h), if on { t.led(0xa0dd48) } else { t.s(0x4a4f53) });
+    ui.c.fill_rect(Rect::new(track.x + track.w * fade - 2.0, track.y - 4.0, 4.0, track.h + 8.0), t.text);
+    ui.hit(track.outset(5.0), Action::LayerFade(row), "Crossfade position: click to set");
+    let mut bx = body.x + 12.0;
+    for (label, set, hint) in [
+        ("Set children", true, "The channels selected in the channel rack become this layer's children"),
+        ("Show children", false, "Select this layer's children in the channel rack"),
+    ] {
+        let w = ui.c.text_width(Font::new(13), label) + 16.0;
+        let b = Rect::new(bx, y + 50.0, w, 20.0);
+        let hov = ui.hit(b, Action::LayerChildren(row, set), hint);
+        ui.c.fill_rect(b, if hov { t.s(0x4a4f53) } else { t.s(0x34383b) });
+        ui.c.text_center(Font::new(13), b, t.text, label);
+        bx += w + 6.0;
+    }
 }
 
 /// A knob with its hit area, hint and caption below it.

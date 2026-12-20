@@ -25,6 +25,16 @@ fn flag(b: bool) -> f32 {
     if b { 1.0 } else { 0.0 }
 }
 
+use os_model::LayerSettings as L;
+
+fn bit(flags: &mut u32, mask: u32, v: f32) {
+    if on(v) {
+        *flags |= mask;
+    } else {
+        *flags &= !mask;
+    }
+}
+
 fn whole(v: f32) -> u32 {
     v.round().max(0.0) as u32
 }
@@ -90,6 +100,10 @@ pub fn get(misc: &ChannelMisc, m: M) -> f32 {
         M::MainPitch => flag(misc.main_pitch),
         M::AddKey => flag(misc.add_key),
         M::Fine => misc.fine as f32,
+        M::LayerRandom => flag(misc.layer.flags & L::RANDOM != 0),
+        M::LayerCrossfade => flag(misc.layer.flags & L::CROSSFADE != 0),
+        M::LayerInTurn => flag(misc.layer.flags & L::IN_TURN != 0),
+        M::LayerFade => misc.layer.crossfade as f32 / 256.0,
     }
 }
 
@@ -141,6 +155,10 @@ pub fn put(misc: &mut ChannelMisc, m: M, v: f32) {
         M::MainPitch => misc.main_pitch = on(v),
         M::AddKey => misc.add_key = on(v),
         M::Fine => misc.fine = v.round() as i32,
+        M::LayerRandom => bit(&mut misc.layer.flags, L::RANDOM, v),
+        M::LayerCrossfade => bit(&mut misc.layer.flags, L::CROSSFADE, v),
+        M::LayerInTurn => bit(&mut misc.layer.flags, L::IN_TURN, v),
+        M::LayerFade => misc.layer.crossfade = (v * 256.0).round() as i32,
     }
 }
 
@@ -221,6 +239,11 @@ pub enum M {
     MainPitch,
     AddKey,
     Fine,
+    /// A layer channel's settings (its window, not the Misc page).
+    LayerRandom,
+    LayerCrossfade,
+    LayerInTurn,
+    LayerFade,
 }
 
 impl M {
@@ -241,7 +264,7 @@ impl M {
         M::ALL.into_iter().find(|m| m.key() == key)
     }
 
-    pub const COUNT: usize = M::Fine as usize + 1;
+    pub const COUNT: usize = M::LayerFade as usize + 1;
     pub const ALL: [M; M::COUNT] = [
         M::LevelPan,
         M::LevelVol,
@@ -285,6 +308,10 @@ impl M {
         M::MainPitch,
         M::AddKey,
         M::Fine,
+        M::LayerRandom,
+        M::LayerCrossfade,
+        M::LayerInTurn,
+        M::LayerFade,
     ];
 
     /// Hint label (Lemon Studio wording).
@@ -328,6 +355,10 @@ impl M {
             M::MainPitch => "Affected by the main pitch",
             M::AddKey => "Add root note to the key",
             M::Fine => "Fine tuning",
+            M::LayerRandom => "Layer: random child",
+            M::LayerCrossfade => "Layer: crossfade",
+            M::LayerInTurn => "Layer: children in turn",
+            M::LayerFade => "Layer crossfade position",
         }
     }
 }

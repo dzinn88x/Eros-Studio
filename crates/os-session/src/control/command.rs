@@ -243,6 +243,13 @@ pub enum Command {
         values: std::collections::BTreeMap<String, f32>,
     },
 
+    /// A layer channel's children (channels' ids, in the order given; the layer itself is left out). Only a layer
+    /// channel takes it.
+    SetLayerChildren {
+        channel: u32,
+        children: Vec<u32>,
+    },
+
     // ----- The mixer
     /// A new insert track at number `at` (later ones move right), else after the last one in use. The result names
     /// its id.
@@ -1617,6 +1624,7 @@ impl Command {
             Command::LoadSample { .. } => crate::history::LOAD_SAMPLE,
             Command::LoadChannelState { .. } => "Load channel state",
             Command::SetMisc { .. } => "Channel settings",
+            Command::SetLayerChildren { .. } => "Layer children",
             Command::SetStartValue { .. } => crate::init::INITIALIZED,
             Command::AddTrack { .. } => "Insert mixer track",
             Command::DeleteTrack { .. } => "Delete mixer track",
@@ -1809,6 +1817,7 @@ impl Command {
             | Command::SetProject { .. } => Taken::Settings(Box::new(Settings::of(s))),
             Command::SetChannel { channel, .. }
             | Command::LoadSample { channel, .. }
+            | Command::SetLayerChildren { channel, .. }
             | Command::SetMisc { channel, .. } => {
                 Taken::Channel(Box::new(p.channels[channel_row(p, *channel)?].clone()))
             }
@@ -2860,6 +2869,22 @@ impl Command {
                     crate::misc::put(misc, m, *v);
                 }
                 crate::misc::sync(s, row, &ms);
+                none
+            }
+            Command::SetLayerChildren { channel, children } => {
+                let row = channel_row(&s.project, channel)?;
+                if s.project.channels[row].kind != ChannelKind::Layer {
+                    return Err("only a layer channel has children".into());
+                }
+                let own = s.project.channels[row].index;
+                let mut kids = Vec::new();
+                for &c in &children {
+                    let k = s.project.channels[channel_row(&s.project, c)?].index;
+                    if k != own && !kids.contains(&k) {
+                        kids.push(k);
+                    }
+                }
+                s.project.get_mut().channels[row].layer_children = kids;
                 none
             }
             Command::LoadChannelState { path, name } => {

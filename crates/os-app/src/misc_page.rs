@@ -119,7 +119,7 @@ fn kind(m: M) -> Kind {
         M::ArpRange | M::Echoes => Kind::Spin { dash: false },
         M::ArpChord => Kind::List,
         M::VolMid | M::KeyMid | M::Fine => Kind::Slider,
-        M::ArpDir | M::Root => Kind::Other,
+        M::ArpDir | M::Root | M::LayerRandom | M::LayerCrossfade | M::LayerInTurn | M::LayerFade => Kind::Other,
     }
 }
 

@@ -11,7 +11,11 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 
 ## 🚧 Step sequencing and patterns
 
-- Not yet: a layer channel's settings beyond volume and pan (Set and Show children, Random, Crossfade, Sequential); the
+- A layer channel's window has Random, Crossfade and In turn switches, a Fade slider (click to set the crossfade
+  position; it is not draggable yet), Set children (the rack's selection) and Show children, each one undo step
+  (`SetLayerChildren` in the control plane; the flags go through `set_misc` as `layer_random`, `layer_crossfade`,
+  `layer_in_turn`, `layer_fade`). Tested in the interface and through the .flp writer; not heard by ear.
+- Not yet: the
   Misc tab's arpeggiator, echo delay, gate, tracking and Full porta (greyed; Shift works: it delays the channel's notes by up to a
   step, set when the pattern is scheduled, so a change shows from the next pass); the graph editor's Ctrl, right
   and Alt gestures and its undo step. Filter groups exist (rack menu "Add filter group", Group selected); a new or cloned
@@ -891,6 +895,6 @@ What C/C++ is left: `guard.c` and the ASIO SDK (`crates/os-app/asiosdk`), both W
 The "Not yet" lists were checked against the code for: filter groups, clip pitch/pan/reverse, chop, merge, Make unique,
 fade and gain menus, track height, the Misc tab (gate, time shift, tracking, Full porta, arpeggiator and echo delay are
 still drawn greyed), the piano roll toolbar and the tempo tapper (Sync and Mute are still greyed). The first four were
-out of date and are corrected above. Not rechecked, so they may be stale too: the layer channel settings, the graph editor
+out of date and are corrected above. Not rechecked, so they may be stale too: the graph editor
 gestures, the event editor menus, Init song with this position, effects' extra outputs, Tesla's spectral undo mix and the
 FLEX mapping. An automated sweep of the whole list was cut short by a usage limit.

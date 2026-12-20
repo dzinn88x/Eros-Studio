@@ -301,6 +301,13 @@ pub enum Action {
     PianoOptionsMenu,
     /// The square button above the vertical scroll bar: the View entries of the Piano roll menu.
     PianoViewMenu,
+    /// The layer channel window's Random, Crossfade and In turn switches (row, value): a click flips it.
+    LayerFlag(usize, crate::misc::M),
+    /// The layer channel window's crossfade slider (row): a click puts the position under the mouse.
+    LayerFade(usize),
+    /// The layer channel window's Set children (`true`: the channels selected in the rack) and Show children (`false`:
+    /// select them in the rack).
+    LayerChildren(usize, bool),
     /// The colour tab's Slide (`true`) or Portamento toggle: the type of new notes (spec: ui/piano-note-properties.md §5).
     PianoNewType(bool),
     /// Toolbar Snap to scale: left click toggles "Snap PR notes to scale", right click its menu (spec: ui/piano-scale-snap.md §1).
@@ -9279,6 +9286,20 @@ impl App {
                 self.state.playlist.popup =
                     Some(crate::piano_tools::stamp_menu(&self.state, b.cx() - 11.0, b.cy() + 11.0));
                 self.invalidate();
+            }
+            Action::LayerFlag(row, m) => {
+                let on = s.session.project.channels.get(row).is_some_and(|c| crate::misc::get(&c.misc, m) >= 0.5);
+                crate::layer_ui::set(s, row, m, if on { 0.0 } else { 1.0 });
+            }
+            Action::LayerFade(row) => {
+                if let Some(r) = self.hits.iter().rev().find(|h| h.action == Action::LayerFade(row)).map(|h| h.rect) {
+                    crate::layer_ui::set(s, row, crate::misc::M::LayerFade, ((self.mouse.0 - r.x) / r.w).clamp(0.0, 1.0));
+                }
+            }
+            Action::LayerChildren(row, set) => {
+                if let Some(m) = crate::layer_ui::children(s, row, set) {
+                    s.message = Some(m);
+                }
             }
             Action::PianoViewMenu => {
                 let b = self.hits.iter().rev().find(|h| h.action == Action::PianoViewMenu).map_or(Rect::new(self.mouse.0, self.mouse.1, 0.0, 0.0), |h| h.rect);
@@ -23477,6 +23498,74 @@ mod tests {
         assert_eq!((app.state.bar.layout.clone(), app.state.bar.name()), (mine, "Custom".to_string()));
         THEME_DIR.with(|d| *d.borrow_mut() = None);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A layer channel's window: Random, Crossfade and In turn flip on a click, the Fade slider puts the crossfade
+    /// position under the mouse, Set children takes the rack's selection and Show children selects the children; each
+    /// is one undo step and the settings save into the project.
+    #[test]
+    fn layer_window_sets_flags_fade_and_children() {
+        use crate::misc::M;
+        use os_model::LayerSettings as L;
+        use views::menus::{item_at, ADD_MENU};
+        let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };
+        let entry = |label: &str| (0..).find(|&i| item_at(ADD_MENU, i).is_some_and(|it| it.label == label)).unwrap();
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(test_project());
+        app.state.wins.iter_mut().for_each(|w| w.maxed = false);
+        app.state.rack.select_only(1);
+        app.menu_item(ADD_MENU, entry("Layer"));
+        let row = app.state.session.project.channels.len() - 1;
+        let idx = |app: &App, r: usize| app.state.session.project.channels[r].index;
+        app.open_channel_window(row);
+        assert!(app.state.shown(Win::Plugin) && app.state.plugin_channel == row);
+        frame(&mut app, &mut c, None);
+        let layer = |app: &App| app.state.session.project.channels[row].misc.layer;
+        let kids = |app: &App| app.state.session.project.channels[row].layer_children.clone();
+        assert_eq!((layer(&app), kids(&app)), (L::default(), vec![idx(&app, 1)]));
+        let steps = app.state.session.history.done();
+
+        for (m, bit) in [(M::LayerRandom, L::RANDOM), (M::LayerCrossfade, L::CROSSFADE), (M::LayerInTurn, L::IN_TURN)] {
+            let r = hit_rect(&app, &Action::LayerFlag(row, m));
+            click(&mut app, &mut c, r);
+            assert_eq!(layer(&app).flags & bit, bit, "{m:?} on");
+        }
+        assert_eq!(layer(&app).flags, 7);
+        let r = hit_rect(&app, &Action::LayerFlag(row, M::LayerRandom));
+        click(&mut app, &mut c, r);
+        assert_eq!(layer(&app).flags, L::CROSSFADE | L::IN_TURN, "a second click turns it off");
+
+        let r = hit_rect(&app, &Action::LayerFade(row));
+        app.mouse_move(r.x + r.w * 0.75, r.cy());
+        app.mouse_down();
+        app.mouse_up();
+        frame(&mut app, &mut c, None);
+        assert_eq!(layer(&app).crossfade, 192);
+        assert_eq!(app.state.session.history.done(), steps + 5);
+
+        // Set children: the rack's selection, the layer left out.
+        app.state.rack.sel = std::collections::BTreeSet::from([0, 2, row]);
+        let r = hit_rect(&app, &Action::LayerChildren(row, true));
+        click(&mut app, &mut c, r);
+        assert_eq!(kids(&app), vec![idx(&app, 0), idx(&app, 2)]);
+        // Show children selects them in the rack.
+        app.state.rack.select_only(row);
+        let r = hit_rect(&app, &Action::LayerChildren(row, false));
+        click(&mut app, &mut c, r);
+        assert_eq!(app.state.rack.sel.iter().copied().collect::<Vec<_>>(), vec![0, 2]);
+        // Nothing selected: nothing changes.
+        app.state.rack.sel.clear();
+        let r = hit_rect(&app, &Action::LayerChildren(row, true));
+        click(&mut app, &mut c, r);
+        assert_eq!(kids(&app).len(), 2);
+
+        crate::history_ui::undo(&mut app.state);
+        assert_eq!(kids(&app), vec![idx(&app, 1)], "Set children is one undo step");
+        crate::history_ui::redo(&mut app.state);
+
+        let back = os_flp::project::load(&os_flp::project::create(&app.state.session.project).unwrap()).unwrap();
+        let saved = back.channels.iter().find(|ch| ch.kind == ChannelKind::Layer).unwrap();
+        assert_eq!((saved.misc.layer, saved.layer_children.len()), (L { flags: L::CROSSFADE | L::IN_TURN, crossfade: 192 }, 2));
     }
 
     /// An automation clip's channel window (spec: audio/automation.md "Range", "The LFO"): a new clip's range is 0..1
