@@ -442,7 +442,11 @@ and Touch controller. Kept with the program's settings, not the project. Which w
   with the knob's value there (one undo step). Mixer and toolbar knobs have a shorter menu without them
 - The event editor's Edit menu also has Deselect and Trim selection (only the selection's events stay, moved to the
   start; one undo step), and Zoom has Zoom on all events
-- Not yet in the event editor: Auto smoothing, Center, its File, View, Helpers, Snap, Target and Time markers menus,
+- The event editor's menu also has Snap (the global snap's entries), Time markers (Add one, Add two, Delete markers on
+  the pattern's markers) and View ▸ Center (the play position in the middle; Lemon Studio's design, like the piano
+  roll's). Pattern undo steps now keep the time markers, so undoing a marker edit or Detect chords takes them back
+  (it did not before); Detect chords makes no undo step when it adds nothing
+- Not yet in the event editor: Auto smoothing (its behaviour is not in the specs), its File, Helpers and Target menus,
   Turn into automation clip's Sensitivity box, a detached window
 - Not yet for clips: editing an automation clip's targets (ADD ▸ Automation clip makes a clip that can't be linked to
   anything), and an automation entry on stereo separation, slot mix, sends, main volume and main pitch

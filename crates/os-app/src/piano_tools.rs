@@ -1079,7 +1079,7 @@ pub fn add_marker(s: &mut State, tick: u32) -> String {
 }
 
 /// A time marker at `tick` (on the step grid when `name` is None, as the button does; exactly there otherwise).
-fn add_named_marker(s: &mut State, tick: u32, name: Option<&str>) -> String {
+pub(crate) fn add_named_marker(s: &mut State, tick: u32, name: Option<&str>) -> String {
     let step = u32::from(s.session.project.ppq.max(4)) / 4;
     let tick = if name.is_some() { tick } else { tick - tick % step };
     let markers = &mut piano::pattern_mut(&mut s.session).markers;
@@ -1126,13 +1126,16 @@ pub fn detect_chords(s: &mut State) -> String {
     if marks.is_empty() {
         return "Piano roll: no chords found".into();
     }
-    piano::snapshot_as(&mut s.session, "Piano roll detect chords");
-    let mut added = 0;
-    for (tick, name) in &marks {
-        let there = piano::pattern_mut(&mut s.session).markers.iter().any(|m| m.kind == 0 && m.position == *tick && m.name == *name);
-        if !there {
+    let missing: Vec<&(u32, String)> = marks
+        .iter()
+        .filter(|(tick, name)| !piano::pattern_mut(&mut s.session).markers.iter().any(|m| m.kind == 0 && m.position == *tick && m.name == *name))
+        .collect();
+    let added = missing.len();
+    // Nothing new: no undo step.
+    if added > 0 {
+        piano::snapshot_as(&mut s.session, "Piano roll detect chords");
+        for (tick, name) in missing {
             add_named_marker(s, *tick, Some(name));
-            added += 1;
         }
     }
     s.session.dirty = true;

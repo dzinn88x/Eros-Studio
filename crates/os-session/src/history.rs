@@ -68,6 +68,7 @@ pub enum Snap {
         controls: Vec<ControlPoint>,
         length: Option<u32>,
         loops: (Vec<(u16, u32)>, Option<u32>),
+        markers: Vec<os_model::TimeMarker>,
     },
     /// The playlist (`playlist::capture`).
     Playlist(Box<crate::edit::playlist::Snapshot>),
@@ -407,8 +408,12 @@ pub fn settle(s: &mut crate::session::Session) {
 /// their undo. Left as it is when a note or a loop names a channel the rack has not.
 fn pattern_to_commands(s: &mut crate::session::Session, i: usize) {
     use crate::control::command::{Command, NoteIn};
-    let Snap::Pattern { number, notes, controls, length, loops } = &s.history.steps[i].snap else { return };
+    let Snap::Pattern { number, notes, controls, length, loops, markers } = &s.history.steps[i].snap else { return };
     let Some(p) = s.project.pattern(*number) else { return };
+    // Time markers have no command: a step that changed them stays an interface step.
+    if p.markers != *markers {
+        return;
+    }
     let ids: std::collections::HashMap<u16, u32> = s.project.channels.iter().map(|c| (c.index, c.id.0)).collect();
     if p.id.is_none() || p.notes.iter().any(|n| ids.get(&n.channel).is_none_or(|&id| id == 0)) {
         return;
@@ -634,6 +639,7 @@ impl Snap {
             length: p.and_then(|p| p.length),
             // Its loops and loop mode (FL's loop edits are steps of this kind, `rack::loop_step`).
             loops: p.map_or((Vec::new(), None), |p| (p.loops.clone(), p.loop_mode)),
+            markers: p.map(|p| p.markers.clone()).unwrap_or_default(),
         }
     }
 
@@ -661,7 +667,8 @@ impl Snap {
     /// `rescale` for this.
     fn rescale(&mut self, from: u16, to: u16) {
         match self {
-            Snap::Pattern { notes, controls, length, .. } => {
+            Snap::Pattern { notes, controls, length, markers, .. } => {
+                markers.iter_mut().for_each(|m| m.rescale(from, to));
                 notes.iter_mut().for_each(|n| n.rescale(from, to));
                 controls.iter_mut().for_each(|c| c.rescale(from, to));
                 *length = length.map(|l| os_model::rescale_length(l, from, to));
@@ -681,9 +688,9 @@ impl Snap {
     /// step sequencer and a piano roll edit in one pattern, undone and redone while another was shown, kept that one).
     fn put(self, s: &mut crate::session::Session) {
         match self {
-            Snap::Pattern { number, notes, controls, length, loops } => {
+            Snap::Pattern { number, notes, controls, length, loops, markers } => {
                 let p = crate::edit::patterns::pat_mut(s, number);
-                (p.notes, p.controls, p.length) = (notes, controls, length);
+                (p.notes, p.controls, p.length, p.markers) = (notes, controls, length, markers);
                 (p.loops, p.loop_mode) = loops;
                 s.touched.notes = true;
             }

@@ -17947,6 +17947,10 @@ mod tests {
         assert!(got.contains(&(0, c.clone())) && got.contains(&(384, f.clone())), "{got:?}");
         crate::piano_tools::run(&mut app, NCmd::DetectChords);
         assert_eq!(marks(&mut app), got, "a second run adds nothing");
+        crate::history_ui::undo(&mut app.state);
+        assert!(marks(&mut app).is_empty(), "undo takes the markers back");
+        crate::history_ui::redo(&mut app.state);
+        assert_eq!(marks(&mut app), got, "redo puts them back");
         // Muted notes are left out: mute the F chord and its marker is not made again after removing it.
         piano::pattern_mut(&mut app.state.session).markers.retain(|m| m.name != f);
         for n in piano::pattern_mut(&mut app.state.session).notes.iter_mut().filter(|n| n.position == 384) {

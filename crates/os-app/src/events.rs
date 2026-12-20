@@ -83,6 +83,13 @@ pub enum EvCmd {
     Deselect,
     /// Zoom ▸ Zoom on all events: the view fits the first event to the last.
     ZoomEvents,
+    /// View ▸ Center: the view scrolls so the play position is in the middle.
+    Center,
+    /// Time markers ▸ Add one (at the selection's start, on the step grid) / Add two (at its ends) / Delete (those
+    /// inside the selection, or all). The markers are the pattern's, the piano roll's too.
+    MarkerOne,
+    MarkerTwo,
+    MarkersDelete,
 }
 
 /// The editor's state: which control, the view, the tool and the selection.
@@ -564,6 +571,13 @@ pub fn menu(s: &State, x: f32, y: f32) -> Popup {
             if any { p } else { p.off() }
         },
         PItem::new("LFO...", Cmd::Events(EvCmd::Lfo)).key("Ctrl+L"),
+        PItem::sub("Snap", crate::snap::menu(s, 0.0, 0.0).items),
+        PItem::head("Time markers"),
+        on_sel(PItem::new("Add one", Cmd::Events(EvCmd::MarkerOne))),
+        on_sel(PItem::new("Add two", Cmd::Events(EvCmd::MarkerTwo))),
+        PItem::new("Delete markers", Cmd::Events(EvCmd::MarkersDelete)),
+        PItem::head("View"),
+        PItem::new("Center", Cmd::Events(EvCmd::Center)),
         PItem::head("Zoom"),
         PItem::new("Zoom in", Cmd::Events(EvCmd::ZoomIn)).key("PgUp"),
         PItem::new("Zoom out", Cmd::Events(EvCmd::ZoomOut)).key("PgDn"),
@@ -851,6 +865,33 @@ impl App {
             EvCmd::ZoomEvents => {
                 zoom_events(s);
                 None
+            }
+            EvCmd::Center => {
+                let ppq = f64::from(s.session.project.ppq.max(4));
+                let view = f64::from(crate::views::events::graph(s).w) / f64::from(s.events.px_per_beat) * ppq;
+                s.events.scroll = (s.session.pat_pos as f64 - view / 2.0).max(0.0);
+                None
+            }
+            EvCmd::MarkerOne | EvCmd::MarkerTwo => {
+                let (a, b) = s.events.sel.filter(|(a, b)| b > a)?;
+                piano::snapshot_as(&mut s.session, "Event editor add markers");
+                if c == EvCmd::MarkerOne {
+                    crate::piano_tools::add_named_marker(s, a, None);
+                } else {
+                    crate::piano_tools::add_named_marker(s, a, Some("Start"));
+                    crate::piano_tools::add_named_marker(s, b, Some("End"));
+                }
+                Some("Time marker(s) added".into())
+            }
+            EvCmd::MarkersDelete => {
+                let range = s.events.sel.filter(|(a, b)| b > a);
+                piano::snapshot_as(&mut s.session, "Event editor delete markers");
+                let p = piano::pattern_mut(&mut s.session);
+                let before = p.markers.len();
+                p.markers.retain(|m| m.kind != 0 || range.is_some_and(|(a, b)| m.position < a || m.position >= b));
+                let n = before - p.markers.len();
+                s.session.dirty = true;
+                Some(format!("Deleted {n} time marker(s)"))
             }
         };
         self.invalidate();
@@ -1203,6 +1244,40 @@ mod tests {
         let g = crate::views::events::graph(s);
         let end = 192 + u32::from(s.session.project.ppq);
         assert!((crate::views::events::x_of(s, f64::from(end)) - (g.x + g.w)).abs() < 0.01 || s.events.px_per_beat == ZOOM.1 || s.events.px_per_beat == ZOOM.0);
+    }
+
+    /// Snap, Time markers and Center in the editor's menu: the Snap entries set the global snap, the markers go into the
+    /// pattern as one undo step, Center puts the play position in the middle of the view.
+    #[test]
+    fn snap_markers_and_center() {
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(test_project());
+        let s = &mut app.state;
+        assert!(open(s, os_model::target::channel(0, 0), "Kick - Volume", 0.5, None));
+        let m = menu(s, 0.0, 0.0);
+        let snap = m.items.iter().find(|i| i.label == "Snap").expect("Snap");
+        assert!(snap.children.iter().any(|i| i.cmd == Cmd::GlobalSnap(crate::playlist::Snap::Beat)));
+        let count = |app: &mut App| {
+            let n = app.state.session.pattern();
+            app.state.session.project.patterns.iter().find(|p| p.number == n).map_or(0, |p| p.markers.iter().filter(|m| m.kind == 0).count())
+        };
+        let before = count(&mut app);
+        assert_eq!(app.events_cmd(EvCmd::MarkerTwo), None, "needs a selection");
+        app.state.events.sel = Some((96, 192));
+        app.events_cmd(EvCmd::MarkerTwo);
+        assert_eq!(count(&mut app), before + 2);
+        crate::history_ui::undo(&mut app.state);
+        assert_eq!(count(&mut app), before, "one undo step");
+        app.events_cmd(EvCmd::MarkerTwo);
+        app.events_cmd(EvCmd::MarkersDelete);
+        assert_eq!(count(&mut app), before + 1, "the one at the start goes; the end marker sits outside the selection");
+
+        app.state.session.pat_pos = 96 * 40;
+        app.events_cmd(EvCmd::Center);
+        let s = &app.state;
+        let g = crate::views::events::graph(s);
+        let mid = crate::views::events::tick_at(s, g.x + g.w / 2.0);
+        assert!((mid - 96.0 * 40.0).abs() < 1.0);
     }
 
     /// The clip follows the events: a ramp recorded every 4 ticks becomes one straight line ending on the last event
