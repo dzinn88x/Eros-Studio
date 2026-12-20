@@ -17,8 +17,10 @@ use crate::app::App;
 pub const PROG_ID: &str = "LemonStudio.Project";
 /// The extension it registers.
 pub const EXT: &str = ".flp";
-/// Lemon Studio's own project files (spec: flp/lemon-format.md): no other program has them, so they are simply ours
+/// Eros Studio's own project files (spec: flp/lemon-format.md): no other program has them, so they are simply ours
 /// while the box is ticked.
+pub const EROS_EXT: &str = ".eros";
+/// The older `.lemon` project files, opened the same way.
 pub const LEMON_EXT: &str = ".lemon";
 /// The type's description and the open verb's name (spec).
 const DESCRIPTION: &str = "Eros Studio project";
@@ -137,6 +139,8 @@ pub fn tick(program: &str, seen: &Seen) -> Vec<Op> {
         set(format!(r"{PROG_ID}\shell\open\command"), "", format!("\"{exe}\" \"%1\"")),
         set(EXT.into(), "", PROG_ID.into()),
         Op::Set { key: format!(r"{EXT}\OpenWithProgids"), name: PROG_ID, data: String::new() },
+        set(EROS_EXT.into(), "", PROG_ID.into()),
+        Op::Set { key: format!(r"{EROS_EXT}\OpenWithProgids"), name: PROG_ID, data: String::new() },
         set(LEMON_EXT.into(), "", PROG_ID.into()),
         Op::Set { key: format!(r"{LEMON_EXT}\OpenWithProgids"), name: PROG_ID, data: String::new() },
     ]);
@@ -155,6 +159,8 @@ pub fn untick(seen: &Seen) -> Vec<Op> {
         });
     }
     ops.push(Op::DeleteValue { key: format!(r"{EXT}\OpenWithProgids"), name: PROG_ID });
+    ops.push(Op::DeleteValue { key: EROS_EXT.into(), name: "" });
+    ops.push(Op::DeleteValue { key: format!(r"{EROS_EXT}\OpenWithProgids"), name: PROG_ID });
     ops.push(Op::DeleteValue { key: LEMON_EXT.into(), name: "" });
     ops.push(Op::DeleteValue { key: format!(r"{LEMON_EXT}\OpenWithProgids"), name: PROG_ID });
     ops.push(Op::DeleteTree { key: PROG_ID.into() });
@@ -399,6 +405,8 @@ mod tests {
                 set(r"LemonStudio.Project\shell\open\command", "", &format!("\"{PROGRAM}\" \"%1\"")),
                 set(".flp", "", PROG_ID),
                 set(r".flp\OpenWithProgids", PROG_ID, ""),
+                set(".eros", "", PROG_ID),
+                set(r".eros\OpenWithProgids", PROG_ID, ""),
                 set(".lemon", "", PROG_ID),
                 set(r".lemon\OpenWithProgids", PROG_ID, ""),
             ]
@@ -412,6 +420,8 @@ mod tests {
             [
                 Op::DeleteValue { key: ".flp".into(), name: "" },
                 Op::DeleteValue { key: r".flp\OpenWithProgids".into(), name: PROG_ID },
+                Op::DeleteValue { key: ".eros".into(), name: "" },
+                Op::DeleteValue { key: r".eros\OpenWithProgids".into(), name: PROG_ID },
                 Op::DeleteValue { key: ".lemon".into(), name: "" },
                 Op::DeleteValue { key: r".lemon\OpenWithProgids".into(), name: PROG_ID },
                 Op::DeleteTree { key: PROG_ID.into() },

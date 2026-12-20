@@ -46,13 +46,16 @@ pub struct Category {
     pub templates: Vec<String>,
 }
 
-/// Template `name`'s file in category `cat`: `<name>.lemon`, else an existing `<name>.flp` (spec: flp/lemon-format.md
+/// Template `name`'s file in category `cat`: `<name>.eros`, else an existing `<name>.lemon` or `<name>.flp` (spec: flp/lemon-format.md
 /// "Templates").
 pub fn file_in(root: &Path, cat: &str, name: &str) -> PathBuf {
     let dir = root.join(cat).join(name);
-    let lemon = dir.join(format!("{name}.{}", crate::project_files::EXT));
-    let flp = dir.join(format!("{name}.flp"));
-    if !lemon.is_file() && flp.is_file() { flp } else { lemon }
+    let eros = dir.join(format!("{name}.{}", crate::project_files::EXT));
+    // An older template is still found: `<name>.lemon`, else `<name>.flp`.
+    [dir.join(format!("{name}.{}", crate::project_files::LEGACY_EXT)), dir.join(format!("{name}.flp"))]
+        .into_iter()
+        .find(|p| !eros.is_file() && p.is_file())
+        .unwrap_or(eros)
 }
 
 /// The folders in `dir`, by name, sorted without regard to case.

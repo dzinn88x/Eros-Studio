@@ -90,8 +90,8 @@ in other DAWs. The [catalogue](https://getlemonstudio.app/instruments-and-effect
 
 ### Project files
 
-Lemon Studio saves projects as `.lemon` files, its own format. It can also open `.flp` projects saved by FL Studio 10 and
-later and convert them to `.lemon`. Saving never touches the original file, and anything Lemon Studio doesn't understand
+Eros Studio saves projects as `.eros` files, its own format (the older `.lemon` files still open). It can also open `.flp` projects saved by FL Studio 10 and
+later and convert them to `.eros`. Saving never touches the original file, and anything Eros Studio doesn't understand
 yet is kept, not thrown away. This support is still young, so work on copies. See
 [Project files](https://getlemonstudio.app/wiki/reference/project-files/).
 

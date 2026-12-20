@@ -9,6 +9,19 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 
 ✅ usable · 🚧 partial · ❌ not available yet
 
+
+## Project files are `.eros` (2026-12-20)
+
+- Save, Save as, Save new version, backups, templates and the Save as form write `.eros` (the container is still an
+  FLP with Eros Studio's own chunks: `ERhd` first, `ERex` last; the saved-by text says "Eros Studio").
+- Older `.lemon` files (chunks `LMhd`/`LMex`) and `.flp` files still open, from the Open dialog, the browser, drag and
+  drop and the command line. Save on either never writes over it: it asks for a name and offers the same one with
+  `.eros`; the saving writes the new chunks. Backups and templates with the old names are still found.
+- The Windows file association registers `.eros` as well as `.lemon` and `.flp`.
+- Tested: `a_legacy_lemon_file_is_read_and_rewritten_as_eros` (os-flp), `legacy_lemon_projects_open_and_save_as_eros`
+  and the renamed save tests (os-app); os-session and os-app suites pass. Not tested: the Windows registry writes
+  (only their list), a double click from a file manager.
+
 ## 🚧 Step sequencing and patterns
 
 - A layer channel's window has Random, Crossfade and In turn switches, a Fade slider (click to set the crossfade

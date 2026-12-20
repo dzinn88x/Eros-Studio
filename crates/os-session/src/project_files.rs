@@ -68,25 +68,32 @@ fn files_under(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// The files of data folder `dir` the project does not use (`used`: the files it refers to): those in its Samples,
-/// What Save writes: Lemon Studio's own project file (spec: flp/lemon-format.md).
-pub const EXT: &str = "lemon";
+/// What Save writes: Eros Studio's own project file (spec: flp/lemon-format.md).
+pub const EXT: &str = "eros";
+/// The older name of the same format, still opened; saving one asks for an `.eros` name instead.
+pub const LEGACY_EXT: &str = "lemon";
 
-/// The project files Lemon Studio opens: its own, and the FLPs it migrates from (spec: flp/lemon-format.md).
-pub const PROJECT_EXTS: [&str; 2] = [EXT, "flp"];
+/// The project files Eros Studio opens: its own, the older `.lemon` files, and the FLPs it migrates from.
+pub const PROJECT_EXTS: [&str; 3] = [EXT, LEGACY_EXT, "flp"];
 
-/// Whether `p` is a project file by its extension (`.lemon` or `.flp`).
+/// Whether `p` is a project file by its extension (`.eros`, `.lemon` or `.flp`).
 pub fn is_project(p: &Path) -> bool {
     p.extension().is_some_and(|e| PROJECT_EXTS.iter().any(|x| e.eq_ignore_ascii_case(x)))
 }
 
-/// Whether `p` is an FLP: Save does not write over it but asks for a `.lemon` name (spec: flp/lemon-format.md
+/// Whether `p` is an FLP: Save does not write over it but asks for an `.eros` name (spec: flp/lemon-format.md
 /// "Opening and saving").
 pub fn is_flp(p: &Path) -> bool {
     p.extension().is_some_and(|e| e.eq_ignore_ascii_case("flp"))
 }
 
-/// `p` with the `.lemon` extension.
-pub fn as_lemon(p: &Path) -> PathBuf {
+/// Whether `p` is an older `.lemon` project: opened as is, never written over (Save asks for an `.eros` copy).
+pub fn is_legacy(p: &Path) -> bool {
+    p.extension().is_some_and(|e| e.eq_ignore_ascii_case(LEGACY_EXT))
+}
+
+/// `p` with the `.eros` extension.
+pub fn as_eros(p: &Path) -> PathBuf {
     p.with_extension(EXT)
 }
 

@@ -379,7 +379,7 @@ fn file_icon(name: &str) -> Icon {
     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
     match ext.as_str() {
         "mid" | "midi" => Icon::PianoRoll,
-        "flp" | "lemon" => Icon::FileProject,
+        "flp" | "eros" | "lemon" => Icon::FileProject,
         "txt" | "url" | "pdf" | "nfo" | "rtf" | "htm" | "html" | "md" => Icon::FileText,
         "fxp" | "fxb" | "fst" | "vstpreset" | "nmsv" | "spf" | "h2p" | "clap-preset" | "ospreset" | "oschannel" => Icon::FilePreset,
         "zip" | "rar" | "7z" => Icon::FileZip,
@@ -1249,7 +1249,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("os_myprojects_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Song").join("Samples")).unwrap();
-        std::fs::write(dir.join("Song").join("Song.lemon"), b"x").unwrap();
+        std::fs::write(dir.join("Song").join("Song.eros"), b"x").unwrap();
         std::fs::create_dir_all(dir.join("Backup")).unwrap();
         crate::save_form::TEST_ROOT.with(|d| *d.borrow_mut() = Some(dir.clone()));
         let mut app = crate::app::App::new(None);
@@ -1258,7 +1258,7 @@ mod tests {
         app.state.browser_open.insert(key.clone());
         app.state.browser_open.insert(format!("{key}/Song"));
         let labels: Vec<String> = rows(&app.state).into_iter().map(|r| r.label).collect();
-        for want in ["Backup", "Song", "Song.lemon"] {
+        for want in ["Backup", "Song", "Song.eros"] {
             assert!(labels.iter().any(|l| l == want), "{want} in {labels:?}");
         }
         crate::save_form::TEST_ROOT.with(|d| *d.borrow_mut() = None);

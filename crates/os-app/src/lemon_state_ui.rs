@@ -165,7 +165,7 @@ mod tests {
     #[test]
     fn state_round_trips_through_a_lemon_file() {
         let d = dir("round");
-        let path = d.join("State.lemon");
+        let path = d.join("State.eros");
         let mut app = with_state();
         app.save_to(path.clone());
         assert!(!app.unsaved());
@@ -231,7 +231,7 @@ mod tests {
     #[test]
     fn settings_round_trip_through_a_lemon_file() {
         let d = dir("settings");
-        let (lemon_path, flp_path) = (d.join("Settings.lemon"), d.join("Settings.flp"));
+        let (lemon_path, flp_path) = (d.join("Settings.eros"), d.join("Settings.flp"));
         let mut app = with_settings();
         #[cfg(any(windows, target_os = "macos"))]
         set_editor_keys(false);
@@ -279,7 +279,7 @@ mod tests {
     fn note_locks_round_trip_through_a_lemon_file() {
         use crate::rack::NoteSrc;
         let d = dir("note_locks");
-        let (lemon_path, flp_path) = (d.join("Locks.lemon"), d.join("Locks.flp"));
+        let (lemon_path, flp_path) = (d.join("Locks.eros"), d.join("Locks.flp"));
         let mut app = with_state();
         app.state.rack.note_lock[NoteSrc::Typing as usize] = Some(3);
         app.state.rack.note_lock[NoteSrc::Touch as usize] = Some(1);
@@ -348,7 +348,7 @@ mod tests {
         assert!(!app.unsaved(), "the icons are the opened state");
         // Saved as .lemon with the track 2 icon taken off: the FLP events keep the original numbers.
         crate::edit::playlist::put_icon(&mut app.state.session, IconOwner::Track(2), None);
-        let lemon_path = d.join("Icons.lemon");
+        let lemon_path = d.join("Icons.eros");
         app.save_to(lemon_path.clone());
         let saved = os_flp::project::load(&os_flp::FlpFile::parse(&std::fs::read(&lemon_path).unwrap()).unwrap()).unwrap();
         assert_eq!((saved.channels[1].rack.icon, saved.mixer[2].icon, saved.mixer[3].icon), (30, Some(75), Some(74)));
@@ -386,7 +386,7 @@ mod tests {
     #[test]
     fn features_this_version_does_not_know() {
         let d = dir("features");
-        let path = d.join("Newer.lemon");
+        let path = d.join("Newer.eros");
         let mut app = with_state();
         app.save_to(path.clone());
         let file = os_flp::FlpFile::parse(&std::fs::read(&path).unwrap()).unwrap();
@@ -414,7 +414,7 @@ mod tests {
     #[test]
     fn unknown_events_and_layouts() {
         let d = dir("unknown");
-        let path = d.join("State.lemon");
+        let path = d.join("State.eros");
         let mut app = with_state();
         app.save_to(path.clone());
         let mut file = os_flp::FlpFile::parse(&std::fs::read(&path).unwrap()).unwrap();

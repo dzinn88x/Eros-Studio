@@ -378,7 +378,7 @@ pub fn lemon_or_flp(
         os_flp::lemon::to_flp(file);
         return Ok(());
     }
-    extra.insert(0, os_flp::lemon::saved_by(&format!("Lemon Studio {}", crate::version::VERSION)));
+    extra.insert(0, os_flp::lemon::saved_by(&format!("Eros Studio {}", crate::version::VERSION)));
     os_flp::lemon::to_lemon(file, &extra).map_err(|e| e.to_string())
 }
 

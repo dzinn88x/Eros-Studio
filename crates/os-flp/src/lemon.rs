@@ -10,10 +10,22 @@
 
 use crate::{Chunk, ChunkBody, Event, EventReader, FlpFile, ReadError, Tag, Value};
 
-/// Lemon Studio's header chunk, first in a `.lemon` file.
-pub const HEADER: Tag = Tag(*b"LMhd");
-/// Lemon Studio's events, after the FLP chunks.
-pub const EXTRA: Tag = Tag(*b"LMex");
+/// Eros Studio's header chunk, first in a `.eros` file.
+pub const HEADER: Tag = Tag(*b"ERhd");
+/// Eros Studio's events, after the FLP chunks.
+pub const EXTRA: Tag = Tag(*b"ERex");
+/// The header chunk of the older `.lemon` files, still read (never written).
+pub const LEGACY_HEADER: Tag = Tag(*b"LMhd");
+/// The event chunk of the older `.lemon` files, still read (never written).
+pub const LEGACY_EXTRA: Tag = Tag(*b"LMex");
+
+fn is_header(t: Tag) -> bool {
+    t == HEADER || t == LEGACY_HEADER
+}
+
+fn is_extra(t: Tag) -> bool {
+    t == EXTRA || t == LEGACY_EXTRA
+}
 /// The format version written.
 pub const VERSION: u16 = 1;
 /// `LMex` event: the program and version that saved the file (UTF-8 text).
@@ -48,14 +60,14 @@ pub const OBJECT_IDS: u8 = 204;
 /// has no measured place for them.
 pub const CLIP_PROPS: u8 = 205;
 
-/// Whether `file` is a `.lemon` file (its first chunk is `LMhd`).
+/// Whether `file` is an `.eros` (or older `.lemon`) file: its first chunk is `ERhd` (`LMhd`).
 pub fn is_lemon(file: &FlpFile) -> bool {
-    file.chunks.first().is_some_and(|c| c.tag == HEADER)
+    file.chunks.first().is_some_and(|c| is_header(c.tag))
 }
 
 /// The `.lemon` format version, `None` for an FLP.
 pub fn version(file: &FlpFile) -> Option<u16> {
-    let c = file.chunks.first().filter(|c| c.tag == HEADER)?;
+    let c = file.chunks.first().filter(|c| is_header(c.tag))?;
     match &c.body {
         ChunkBody::Raw(raw) => Some(u16::from_le_bytes(raw.get(..2)?.try_into().ok()?)),
         _ => None,
@@ -65,7 +77,7 @@ pub fn version(file: &FlpFile) -> Option<u16> {
 /// The `LMex` events, in file order (none for an FLP or a file without them).
 pub fn events(file: &FlpFile) -> Result<Vec<Event>, ReadError> {
     let mut out = Vec::new();
-    for c in file.chunks.iter().filter(|c| c.tag == EXTRA) {
+    for c in file.chunks.iter().filter(|c| is_extra(c.tag)) {
         if let ChunkBody::Raw(raw) = &c.body {
             // Lemon events follow the ID ranges only: the FLP's size exceptions are the original's.
             for e in EventReader::new(raw, 0).ranges_only() {
@@ -90,12 +102,12 @@ pub fn to_lemon(file: &mut FlpFile, extra: &[Event]) -> Result<(), ReadError> {
     kept.retain(|e| !extra.iter().any(|x| x.id == e.id));
     kept.extend_from_slice(extra);
     let mut header = match file.chunks.first() {
-        Some(Chunk { tag, body: ChunkBody::Raw(raw) }) if *tag == HEADER => raw.clone(),
+        Some(Chunk { tag, body: ChunkBody::Raw(raw) }) if is_header(*tag) => raw.clone(),
         _ => Vec::new(),
     };
     header.resize(header.len().max(4), 0);
     header[..2].copy_from_slice(&VERSION.to_le_bytes());
-    file.chunks.retain(|c| c.tag != HEADER && c.tag != EXTRA);
+    file.chunks.retain(|c| !is_header(c.tag) && !is_extra(c.tag));
     file.chunks.insert(0, Chunk { tag: HEADER, body: ChunkBody::Raw(header) });
     let mut raw = Vec::new();
     for e in &kept {
@@ -107,7 +119,7 @@ pub fn to_lemon(file: &mut FlpFile, extra: &[Event]) -> Result<(), ReadError> {
 
 /// Makes `file` a plain FLP: Lemon Studio's chunks are dropped.
 pub fn to_flp(file: &mut FlpFile) {
-    file.chunks.retain(|c| c.tag != HEADER && c.tag != EXTRA);
+    file.chunks.retain(|c| !is_header(c.tag) && !is_extra(c.tag));
 }
 
 /// The `SAVED_BY` event for `text`.
@@ -145,7 +157,7 @@ mod tests {
         let unknown = Event::new(230, Value::var([1, 2, 3]));
         to_lemon(&mut f, &[saved_by("Lemon Studio 0.1"), unknown.clone()]).unwrap();
         let bytes = f.to_bytes().unwrap();
-        assert_eq!(&bytes[..4], b"LMhd");
+        assert_eq!(&bytes[..4], b"ERhd");
         let back = FlpFile::parse(&bytes).unwrap();
         assert!(is_lemon(&back));
         assert_eq!(version(&back), Some(VERSION));
@@ -158,5 +170,30 @@ mod tests {
         assert_eq!(again.chunks.iter().filter(|c| c.tag == EXTRA).count(), 1);
         to_flp(&mut again);
         assert_eq!(again.to_bytes().unwrap(), plain.to_bytes().unwrap());
+    }
+
+    /// An older `.lemon` file (`LMhd` ... `LMex`) still reads, and saving it again writes the new chunks only.
+    #[test]
+    fn a_legacy_lemon_file_is_read_and_rewritten_as_eros() {
+        let mut f = flp();
+        to_lemon(&mut f, &[saved_by("Lemon Studio 0.9")]).unwrap();
+        for c in &mut f.chunks {
+            c.tag = if c.tag == HEADER {
+                LEGACY_HEADER
+            } else if c.tag == EXTRA {
+                LEGACY_EXTRA
+            } else {
+                c.tag
+            };
+        }
+        let old = FlpFile::parse(&f.to_bytes().unwrap()).unwrap();
+        assert_eq!(&old.to_bytes().unwrap()[..4], b"LMhd");
+        assert!(is_lemon(&old) && version(&old) == Some(VERSION));
+        assert_eq!(saved_by_text(&old).as_deref(), Some("Lemon Studio 0.9"));
+        let mut new = old.clone();
+        to_lemon(&mut new, &[saved_by("Eros Studio 1")]).unwrap();
+        assert!(new.chunks.iter().all(|c| c.tag != LEGACY_HEADER && c.tag != LEGACY_EXTRA));
+        assert_eq!(&new.to_bytes().unwrap()[..4], b"ERhd");
+        assert_eq!(saved_by_text(&new).as_deref(), Some("Eros Studio 1"));
     }
 }

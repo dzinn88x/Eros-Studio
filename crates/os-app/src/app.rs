@@ -1938,7 +1938,7 @@ impl App {
     /// Saves the project to its file, or asks where (a project without one, or one opened from an FLP, which is never
     /// saved over: spec flp/lemon-format.md "Opening and saving"); then `next`, once it is saved.
     fn save_then(&mut self, next: Option<crate::dialog::Next>) {
-        let Some(path) = self.state.session.path.clone().filter(|p| !crate::project_files::is_flp(p)) else { return self.save_dialog(next) };
+        let Some(path) = self.state.session.path.clone().filter(|p| !crate::project_files::is_flp(p) && !crate::project_files::is_legacy(p)) else { return self.save_dialog(next) };
         self.save_to(path);
         if let Some(n) = next {
             self.go_on_if_saved(n);
@@ -1957,9 +1957,9 @@ impl App {
     /// The Save project as dialog, starting in the project's folder with its name (an FLP's with `.lemon`).
     pub fn save_file_dialog(&mut self, next: Option<crate::dialog::Next>) {
         use crate::filedlg::{FileDlg, Mode};
-        use crate::project_files::{as_lemon, EXT};
+        use crate::project_files::{as_eros, EXT};
         let path = self.state.session.path.clone();
-        let name = path.as_deref().map(as_lemon).and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).unwrap_or_else(|| format!("Untitled.{EXT}"));
+        let name = path.as_deref().map(as_eros).and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).unwrap_or_else(|| format!("Untitled.{EXT}"));
         let dlg = FileDlg::new(Mode::Save, "Save project as", "project", crate::dialog::Then::SaveProject(next))
             .filter("Eros Studio project", &[EXT])
             .start(path.as_deref().and_then(|p| p.parent()))
@@ -2498,7 +2498,7 @@ impl App {
     fn open_dialog(&mut self) {
         let start = self.state.session.path.as_ref().and_then(|p| p.parent().map(std::path::Path::to_path_buf));
         let dlg = crate::filedlg::FileDlg::new(crate::filedlg::Mode::Open, "Open project", "project", crate::dialog::Then::OpenProject)
-            .filter("Eros Studio project", &["lemon", "flp", "zip"])
+            .filter("Eros Studio project", &["eros", "lemon", "flp", "zip"])
             .start(start.as_deref());
         self.file_dialog(dlg);
     }
@@ -10496,7 +10496,7 @@ mod tests {
     // spec: plugins/lemon-drop.md "Projects"
     #[test]
     #[cfg(any())]
-    fn wave_candy_slots_open_as_lemon_drop() {
+    fn wave_candy_slots_open_as_eros_drop() {
         use crate::plugins::fx_key;
         let mut st = lemon_drop::state::State::new_default();
         st.title = b"Lemon".to_vec();
@@ -14317,13 +14317,13 @@ mod tests {
             named(&mut app, NamedKey::Enter);
             assert_eq!(app.state.dialogs.len(), 1, "Tab went round to Yes");
             let f = top_file(&app);
-            assert_eq!((f.mode, f.name.text.as_str(), f.name.all), (crate::filedlg::Mode::Save, "Untitled.lemon", true));
+            assert_eq!((f.mode, f.name.text.as_str(), f.name.all), (crate::filedlg::Mode::Save, "Untitled.eros", true));
             frame(&mut app, &mut c, None);
             let target = dir.join(format!("Tune {design:?}"));
             typed(&mut app, &target.display().to_string());
             assert!(!app.want_exit);
             named(&mut app, NamedKey::Enter);
-            let saved = dir.join(format!("Tune {design:?}.lemon"));
+            let saved = dir.join(format!("Tune {design:?}.eros"));
             assert!(saved.exists() && !app.unsaved(), "saved with the type's extension: {:?}", app.state.message);
             assert!(app.want_exit && !app.modal_open(), "then the window closes");
             // Save as onto that file: the replace question starts on No; Yes replaces.
@@ -14334,7 +14334,7 @@ mod tests {
             assert_eq!(top_file(&app).dir, dir, "the dialog starts in the project's folder");
             named(&mut app, NamedKey::Enter);
             assert_eq!(app.state.dialogs.len(), 2);
-            assert_eq!(app.top_message().unwrap().1, format!("Tune {design:?}.lemon already exists.\nDo you want to replace it?"));
+            assert_eq!(app.top_message().unwrap().1, format!("Tune {design:?}.eros already exists.\nDo you want to replace it?"));
             frame(&mut app, &mut c, None);
             named(&mut app, NamedKey::Enter);
             assert_eq!(app.state.dialogs.len(), 1, "No goes back to the dialog");
@@ -16077,10 +16077,10 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let mut app = App::new(None);
         assert!(!app.unsaved(), "a fresh project");
-        app.save_to(dir.join("Song.lemon"));
+        app.save_to(dir.join("Song.eros"));
         app.state.session.plugins = crate::plugins::Plugins::default();
         app.state.session.plugins.available = crate::plugins::builtin();
-        app.open(dir.join("Song.lemon"));
+        app.open(dir.join("Song.eros"));
         let mut canvas = Canvas::new(1920, 1080, 1.0).unwrap();
         let t0 = std::time::Instant::now();
         while app.loading() && t0.elapsed() < std::time::Duration::from_secs(20) {
@@ -16097,17 +16097,17 @@ mod tests {
         app.act(Action::MenuItem(0, views::menus::FILE_SAVE));
         assert!(!app.unsaved(), "saved");
         app.act(Action::MenuItem(0, views::menus::FILE_SAVE_VERSION));
-        assert_eq!(app.state.session.path.as_deref(), Some(dir.join("Song_2.lemon").as_path()));
+        assert_eq!(app.state.session.path.as_deref(), Some(dir.join("Song_2.eros").as_path()));
         app.act(Action::MenuItem(0, views::menus::FILE_SAVE_VERSION));
-        assert_eq!(app.state.session.path.as_deref(), Some(dir.join("Song_3.lemon").as_path()));
-        assert!(dir.join("Song_2.lemon").exists() && dir.join("Song_3.lemon").exists());
+        assert_eq!(app.state.session.path.as_deref(), Some(dir.join("Song_3.eros").as_path()));
+        assert!(dir.join("Song_2.eros").exists() && dir.join("Song_3.eros").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Projects save as .lemon files that open again; one opened from an FLP is never saved over: Save asks for a name,
-    /// offering the FLP's with .lemon, and the project then lives there (spec: flp/lemon-format.md).
+    /// Projects save as .eros files that open again; one opened from an FLP is never saved over: Save asks for a name,
+    /// offering the FLP's with .eros, and the project then lives there (spec: flp/lemon-format.md).
     #[test]
-    fn flps_migrate_to_lemon_files() {
+    fn flps_migrate_to_eros_files() {
         use crate::dialog::fake;
         let dir = std::env::temp_dir().join(format!("os_lemon_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -16123,7 +16123,7 @@ mod tests {
         app.open(flp.clone());
         assert_eq!(app.state.tempo(), 123.0);
         app.state.set_tempo(124.0);
-        let lemon = dir.join("Old.lemon");
+        let lemon = dir.join("Old.eros");
         let asked = fake::shown().1;
         fake::answer(None);
         app.act(Action::MenuItem(0, views::menus::FILE_SAVE));
@@ -16133,12 +16133,12 @@ mod tests {
         assert!(app.unsaved());
         fake::answer(Some(lemon.clone()));
         app.act(Action::MenuItem(0, views::menus::FILE_SAVE));
-        assert_eq!(app.state.session.path.as_deref(), Some(lemon.as_path()), "the project now lives in the .lemon file");
+        assert_eq!(app.state.session.path.as_deref(), Some(lemon.as_path()), "the project now lives in the .eros file");
         assert!(!app.unsaved());
         assert_eq!(std::fs::read(&flp).unwrap(), before, "the FLP is still not written");
         let file = os_flp::FlpFile::parse(&std::fs::read(&lemon).unwrap()).unwrap();
         assert_eq!(os_flp::lemon::version(&file), Some(os_flp::lemon::VERSION));
-        assert_eq!(os_flp::lemon::saved_by_text(&file), Some(format!("Lemon Studio {}", crate::version::VERSION)));
+        assert_eq!(os_flp::lemon::saved_by_text(&file), Some(format!("Eros Studio {}", crate::version::VERSION)));
         // Save again: in place, no dialog.
         app.state.set_tempo(125.0);
         app.act(Action::MenuItem(0, views::menus::FILE_SAVE));
@@ -16149,6 +16149,51 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+
+    /// An older .lemon project opens as before and is never saved over: Save asks for a name, offering the same with
+    /// .eros, and the original is left as it was (spec: flp/lemon-format.md; prompt EROS_SAVE).
+    #[test]
+    fn legacy_lemon_projects_open_and_save_as_eros() {
+        use crate::dialog::fake;
+        let dir = std::env::temp_dir().join(format!("os_legacy_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut app = App::new(None);
+        app.state.set_tempo(111.0);
+        app.save_to(dir.join("Old.eros"));
+        // An old file: the new one renamed, its chunks tagged the old way.
+        let mut f = os_flp::FlpFile::parse(&std::fs::read(dir.join("Old.eros")).unwrap()).unwrap();
+        assert_eq!(&f.to_bytes().unwrap()[..4], b"ERhd");
+        for c in &mut f.chunks {
+            if c.tag == os_flp::lemon::HEADER {
+                c.tag = os_flp::lemon::LEGACY_HEADER;
+            } else if c.tag == os_flp::lemon::EXTRA {
+                c.tag = os_flp::lemon::LEGACY_EXTRA;
+            }
+        }
+        let legacy = dir.join("Old.lemon");
+        std::fs::write(&legacy, f.to_bytes().unwrap()).unwrap();
+        let before = std::fs::read(&legacy).unwrap();
+        let mut app = App::new(None);
+        app.open(legacy.clone());
+        assert_eq!(app.state.tempo(), 111.0, "an old .lemon file opens");
+        app.state.set_tempo(112.0);
+        let asked = fake::shown().1;
+        let eros = dir.join("Old.eros");
+        std::fs::remove_file(&eros).unwrap();
+        fake::answer(Some(eros.clone()));
+        app.act(Action::MenuItem(0, views::menus::FILE_SAVE));
+        assert_eq!(fake::shown().1, asked + 1, "Save on a .lemon file asks for a name");
+        assert_eq!(std::fs::read(&legacy).unwrap(), before, "the old file is not written");
+        assert_eq!(app.state.session.path.as_deref(), Some(eros.as_path()));
+        let saved = os_flp::FlpFile::parse(&std::fs::read(&eros).unwrap()).unwrap();
+        assert_eq!(&saved.to_bytes().unwrap()[..4], b"ERhd", "the copy is written the new way");
+        let mut back = App::new(None);
+        back.open(eros);
+        assert_eq!(back.state.tempo(), 112.0);
+        assert!(crate::project_files::is_project(&legacy) && crate::project_files::is_legacy(&legacy));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// A piano roll with one note of `velocity` under the mouse, the button up.
     fn piano_with_note(velocity: u8) -> (App, Canvas) {
@@ -16622,7 +16667,7 @@ mod tests {
         app.state.session.project = crate::locked::Locked::new(test_project());
         // Something to export, so Ctrl+R gets as far as its file dialog.
         app.state.session.project.get_mut().patterns[0].notes.push(Note::step(0, 0));
-        let song = dir.join("Song.lemon");
+        let song = dir.join("Song.eros");
         app.save_to(song.clone());
         let before = std::fs::read(&song).unwrap();
         let key = |app: &mut App, k: &str, shift: bool| {
@@ -16636,7 +16681,7 @@ mod tests {
         assert_eq!(fake::shown(), (0, 1), "Save as asks where");
         assert_eq!(std::fs::read(&song).unwrap(), before, "cancelled: the open file is not written");
         assert!(app.unsaved());
-        let other = dir.join("Other.lemon");
+        let other = dir.join("Other.eros");
         fake::answer(Some(other.clone()));
         key(&mut app, "S", true);
         assert_eq!(app.state.session.path.as_deref(), Some(other.as_path()));
@@ -16655,14 +16700,14 @@ mod tests {
         escape(&mut app);
         assert_eq!(fake::shown(), (0, 2), "no open or file dialog");
         assert!(app.state.session.export.is_none());
-        assert!(!dir.join("Other_2.lemon").exists(), "no new version");
+        assert!(!dir.join("Other_2.eros").exists(), "no new version");
 
         app.state.set_tempo(100.0);
         key(&mut app, "s", false);
         assert_eq!(fake::shown(), (0, 2), "Ctrl+S does not ask");
         assert!(!app.unsaved(), "Ctrl+S saved in place");
         key(&mut app, "n", false);
-        assert!(dir.join("Other_2.lemon").exists(), "Ctrl+N still saves a new version");
+        assert!(dir.join("Other_2.eros").exists(), "Ctrl+N still saves a new version");
         key(&mut app, "o", false);
         assert_eq!(fake::shown(), (1, 2), "Ctrl+O still asks for a file");
         key(&mut app, "r", false);
@@ -22948,8 +22993,8 @@ mod tests {
         click(&mut app, &mut c, undo);
         assert_eq!(app.state.message.as_deref(), Some("Nothing to undo"));
         // Save: Save as... (the save dialog even with a file), Save new version on the right.
-        let path = std::env::temp_dir().join(format!("os_toolbar_save_{}_song.lemon", std::process::id()));
-        let next = path.with_file_name(format!("os_toolbar_save_{}_song_2.lemon", std::process::id()));
+        let path = std::env::temp_dir().join(format!("os_toolbar_save_{}_song.eros", std::process::id()));
+        let next = path.with_file_name(format!("os_toolbar_save_{}_song_2.eros", std::process::id()));
         let _ = std::fs::remove_file(&next);
         app.save_to(path.clone());
         let save = hit_rect(&app, &Action::Util(Util::Save));
