@@ -28,7 +28,7 @@ pub struct TrackState {
     pub swap: bool,
     pub slots_enabled: bool,
     pub eq: [[i32; 3]; 3],
-    pub slots: [Option<(SlotPlugin, bool, f64, PluginCpu)>; 10],
+    pub slots: Vec<Option<(SlotPlugin, bool, f64, PluginCpu)>>,
 }
 
 impl TrackState {
@@ -44,7 +44,7 @@ impl TrackState {
             swap: m.swap,
             slots_enabled: m.slots_enabled,
             eq: m.eq,
-            slots: std::array::from_fn(|k| m.slots[k].clone().map(|p| (p, m.slot_on[k], m.slot_mix[k], m.slot_cpu[k]))),
+            slots: (0..m.slots.len()).map(|k| m.slots[k].clone().map(|p| (p, m.slot_on[k], m.slot_mix[k], m.slot_cpu[k]))).collect(),
         }
     }
 
@@ -56,13 +56,17 @@ impl TrackState {
         }
         (m.volume, m.pan, m.stereo_separation) = (self.volume, self.pan, self.separation);
         (m.polarity, m.swap, m.slots_enabled, m.eq) = (self.polarity, self.swap, self.slots_enabled, self.eq);
-        for (k, s) in self.slots.iter().enumerate() {
+        // Every slot of the state, and the track's own beyond them (emptied: the state has none there).
+        m.ensure_slots(self.slots.len());
+        for k in 0..m.slots.len().max(self.slots.len()) {
+            let s = self.slots.get(k).and_then(Option::as_ref);
             let (p, on, mix, cpu) = match s {
                 Some((p, on, mix, cpu)) => (Some(SlotPlugin { id: os_model::Id::NONE, ..p.clone() }), *on, *mix, *cpu),
                 None => (None, true, 1.0, PluginCpu::default()),
             };
             (m.slots[k], m.slot_on[k], m.slot_mix[k], m.slot_cpu[k]) = (p, on, mix, cpu);
         }
+        m.trim_slots();
     }
 
     pub fn to_json(&self) -> String {
@@ -108,9 +112,12 @@ impl TrackState {
                 eq[b][i] = x.as_i64().unwrap_or(0) as i32;
             }
         }
-        let mut slots: [Option<(SlotPlugin, bool, f64, PluginCpu)>; 10] = Default::default();
+        let mut slots: Vec<Option<(SlotPlugin, bool, f64, PluginCpu)>> = vec![None; os_model::SLOTS];
         for s in v.get("slots").and_then(Value::as_array).into_iter().flatten() {
-            let k = s.get("slot").and_then(Value::as_u64).filter(|&k| k < 10)? as usize;
+            let k = s.get("slot").and_then(Value::as_u64).filter(|&k| k <= u64::from(u8::MAX))? as usize;
+            if slots.len() <= k {
+                slots.resize(k + 1, None);
+            }
             let name = s.get("plugin").and_then(Value::as_str)?.to_owned();
             let hex = s.get("state").and_then(Value::as_str).unwrap_or("");
             let state = (0..hex.len() / 2)

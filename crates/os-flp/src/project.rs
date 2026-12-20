@@ -2437,7 +2437,7 @@ fn load_mixer(events: &[Event], l: &Layout, enc: TextEnc) -> Vec<MixerTrack> {
             mute_lock,
             delay_output,
             adjust_recorded,
-            slots,
+            slots: slots.to_vec(),
             routes,
             send_levels: mixer_param_records(params)
                 .filter(|&(_, pid, k, loc, _)| is_send(k, pid) && loc == base)
@@ -2446,13 +2446,13 @@ fn load_mixer(events: &[Event], l: &Layout, enc: TextEnc) -> Vec<MixerTrack> {
             volume: param(MX_VOLUME).map(|v| f64::from(v) / 16000.0),
             pan: param(MX_PAN).map(|v| f64::from(v) / 6400.0),
             stereo_separation: param(MX_STEREO).map(|v| f64::from(v) / 64.0),
-            slot_on,
-            slot_mix,
+            slot_on: slot_on.to_vec(),
+            slot_mix: slot_mix.to_vec(),
             eq,
             latency_out,
             latency_in,
             icon: m.icon.map(|i| int(&events[i]) as u16),
-            slot_cpu,
+            slot_cpu: slot_cpu.to_vec(),
             origin: Some(index),
             ..io_of(events, m, fresh)
         });
@@ -3403,7 +3403,7 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
     // flp/events/plugins.md §2-3), and so do tracks holding plugins that came from another block (moved, deleted or
     // trimmed tracks: their slots follow them, spec: flp/events/mixer.md "Removing tracks"). A plugin that stays (or
     // moves) keeps its own events.
-    let slot_names = |t: &MixerTrack| t.slots.iter().map(|s| s.as_ref().map(|s| s.name.clone())).collect::<Vec<_>>();
+    let slot_names = |t: &MixerTrack| t.slots.iter().take(os_model::SLOTS).map(|s| s.as_ref().map(|s| s.name.clone())).collect::<Vec<_>>();
     let rewrite: Vec<bool> = project
         .mixer
         .iter()
@@ -3424,13 +3424,14 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
             .iter()
             .enumerate()
             .filter(|&(t, _)| rewrite[t])
-            .flat_map(|(_, m)| m.slots.iter().enumerate().filter_map(move |(k, s)| Some((k, m.origin.map(usize::from), s.as_ref()?))))
+            .flat_map(|(_, m)| m.slots.iter().enumerate().take(os_model::SLOTS).filter_map(move |(k, s)| Some((k, m.origin.map(usize::from), s.as_ref()?))))
             .collect();
         let mut runs = take_runs(&mut pool, &wanted).into_iter();
         for (t, m) in project.mixer.iter().enumerate().filter(|&(t, _)| rewrite[t]) {
             let area = areas[t].as_ref().expect("checked above");
             let mut block = Vec::new();
-            for (k, slot) in m.slots.iter().enumerate() {
+            // A `.flp` keeps FL's ten slots; the slots past them live in the `.eros` chunk only.
+            for (k, slot) in m.slots.iter().enumerate().take(os_model::SLOTS) {
                 if let Some(p) = slot {
                     let rt = record_track(t as u16, n);
                     block.extend(slot_plugin_events(p, m.slot_cpu[k], rt, k as u8, runs.next().flatten(), enc));
@@ -4329,7 +4330,7 @@ fn track_block_events(m: &MixerTrack, last: bool, enc: TextEnc) -> Vec<Event> {
     flags[4] = with_flags(flags[4], m, last && m.index > 0);
     flags[5] = with_flags5(flags[5], m);
     ev.push(Event::new(id::MX_FLAGS, Value::var(flags.to_vec())));
-    for (k, slot) in m.slots.iter().enumerate() {
+    for (k, slot) in m.slots.iter().enumerate().take(os_model::SLOTS) {
         if let Some(p) = slot {
             ev.extend(slot_plugin_events(p, m.slot_cpu[k], rt, k as u8, None, enc));
         }

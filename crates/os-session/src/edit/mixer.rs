@@ -105,11 +105,17 @@ pub fn set_slot_label(s: &mut crate::session::Session, t: u16, k: u8, name: Opti
     });
 }
 
+/// How many slots track `t` has (at least [`os_model::SLOTS`]).
+pub fn slot_count(s: &crate::session::Session, t: u16) -> u8 {
+    track(s, t).map_or(os_model::SLOTS, |m| m.slots.len()).min(usize::from(u8::MAX)) as u8
+}
+
 /// The effects in slots `a` and `b` of track `t` change places, with their lights, levels, names, colours and icons;
 /// the automation and remote control links on them go along, and so do the hosted instances.
 pub fn swap_slots(s: &mut crate::session::Session, t: u16, a: u8, b: u8) {
     let (x, y) = (usize::from(a), usize::from(b));
     if let Some(m) = track_mut(s, t) {
+        m.ensure_slots(x.max(y) + 1);
         m.slots.swap(x, y);
         m.slot_on.swap(x, y);
         m.slot_mix.swap(x, y);
@@ -174,6 +180,7 @@ pub fn teslas(s: &crate::session::Session) -> Vec<(u16, u8)> {
 /// Slot `k`'s settings as a new plugin finds them: on, fully wet, default CPU settings, no name, colour or icon of its
 /// own.
 pub fn reset_slot(m: &mut MixerTrack, k: usize) {
+    m.ensure_slots(k + 1);
     m.slot_on[k] = true;
     m.slot_mix[k] = 1.0;
     m.slot_cpu[k] = os_model::PluginCpu::default();
@@ -184,8 +191,10 @@ pub fn reset_slot(m: &mut MixerTrack, k: usize) {
 /// slot menu's Delete, `Command::RemoveEffect`).
 pub fn clear_slot(s: &mut crate::session::Session, t: u16, k: u8) {
     if let Some(m) = track_mut(s, t) {
+        m.ensure_slots(usize::from(k) + 1);
         m.slots[usize::from(k)] = None;
         reset_slot(m, usize::from(k));
+        m.trim_slots();
     }
     s.fx_requests.push(FxReq::Delete { track: t, slot: k });
 }
@@ -375,7 +384,7 @@ pub fn renumber(s: &mut crate::session::Session, m: &dyn Fn(u16) -> u16, from: u
     follow_places(s, &|t| Some(m(t)), &|t, k| Some((m(t), k)));
     let mut map = Vec::new();
     for t in &old {
-        for k in 0..10u8 {
+        for k in 0..t.slots.len() as u8 {
             map.push(((t.index, k), (m(t.index), k)));
         }
     }
@@ -399,7 +408,7 @@ pub fn delete_track_in(s: &mut crate::session::Session, n: u16) -> Option<String
         c.mixer_track = 0;
     }
     s.project.get_mut().remap_link_mixers(|t| (t != n).then_some(t));
-    for k in 0..10 {
+    for k in 0..slot_count(s, n) {
         s.fx_requests.push(FxReq::Delete { track: n, slot: k });
     }
     // The hidden last track stays last; the default track comes before it (spec: flp/events/mixer.md "The last track").
@@ -432,7 +441,7 @@ pub fn delete_track_in(s: &mut crate::session::Session, n: u16) -> Option<String
     follow_places(s, &|t| (t != n).then(|| m(t)), &|t, k| (t != n).then(|| (m(t), k)));
     let mut map = Vec::new();
     for t in n + 1..hidden {
-        for k in 0..10u8 {
+        for k in 0..old.iter().find(|x| x.index == t).map_or(os_model::SLOTS, |x| x.slots.len()) as u8 {
             map.push(((t, k), (t - 1, k)));
         }
     }
@@ -456,14 +465,14 @@ pub fn remove_tracks_in(s: &mut crate::session::Session, gone: &[u16]) -> std::c
     }
     let m = |t: u16| new_of.get(&t).copied();
     for &t in gone {
-        for slot in 0..10 {
+        for slot in 0..slot_count(s, t) {
             s.fx_requests.push(FxReq::Delete { track: t, slot });
         }
     }
     let mut map = Vec::new();
     for (&o, &n) in &new_of {
         if o != n {
-            map.extend((0..10u8).map(|slot| ((o, slot), (n, slot))));
+            map.extend((0..slot_count(s, o)).map(|slot| ((o, slot), (n, slot))));
         }
     }
     s.fx_requests.push(FxReq::Remap(map));

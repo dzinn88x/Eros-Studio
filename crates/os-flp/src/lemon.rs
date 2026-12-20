@@ -59,6 +59,9 @@ pub const OBJECT_IDS: u8 = 204;
 /// `LMex` event: the playlist audio clips' own pitch, pan and reverse (Clip Properties), where an FLP's clip record
 /// has no measured place for them.
 pub const CLIP_PROPS: u8 = 205;
+/// `ERex` event: the effects in mixer slots past FL's ten (a `.flp` keeps ten per track), each with its switch, mix
+/// level, CPU switches, plugin name and state.
+pub const EXTRA_SLOTS: u8 = 206;
 
 /// Whether `file` is an `.eros` (or older `.lemon`) file: its first chunk is `ERhd` (`LMhd`).
 pub fn is_lemon(file: &FlpFile) -> bool {

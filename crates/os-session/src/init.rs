@@ -174,12 +174,18 @@ fn set_in_project(p: &mut os_model::Project, c: InitControl) -> bool {
             .mixer
             .iter_mut()
             .find(|m| m.index == t)
-            .is_some_and(|m| set(&mut m.slot_on[usize::from(k).min(9)], v != 0)),
+            .is_some_and(|m| {
+                m.ensure_slots(usize::from(k) + 1);
+                set(&mut m.slot_on[usize::from(k)], v != 0)
+            }),
         Target::SlotMix(t, k) => p
             .mixer
             .iter_mut()
             .find(|m| m.index == t)
-            .is_some_and(|m| set(&mut m.slot_mix[usize::from(k).min(9)], (f / 12800.0).clamp(0.0, 1.0))),
+            .is_some_and(|m| {
+                m.ensure_slots(usize::from(k) + 1);
+                set(&mut m.slot_mix[usize::from(k)], (f / 12800.0).clamp(0.0, 1.0))
+            }),
         _ => false,
     }
 }

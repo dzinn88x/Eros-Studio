@@ -363,7 +363,7 @@ pub enum Command {
         #[serde(default)]
         width: Option<i32>,
     },
-    /// Effect `plugin` (its name as the plugin menu lists it) into the track's slot `slot` (0..=9), else its first
+    /// Effect `plugin` (its name as the plugin menu lists it) into the track's slot `slot` (0..=254), else its first
     /// empty one. The result names the slot's id.
     AddEffect {
         track: u32,
@@ -2973,13 +2973,17 @@ impl Command {
             Command::AddEffect { track, slot, plugin } => {
                 let place = track_place(&s.project, track)?;
                 let m = &s.project.mixer[place];
+                // Without a slot: the first empty one, else a new one below the last (a track has as many as it needs).
                 let k = match slot {
-                    Some(k) if k < 10 => usize::from(k),
-                    Some(k) => return Err(format!("slots are 0..=9, not {k}")),
-                    None => m.slots.iter().position(Option::is_none).ok_or("the track has no empty slot")?,
+                    Some(k) => usize::from(k),
+                    None => m.slots.iter().position(Option::is_none).unwrap_or(m.slots.len()),
                 };
+                if k > usize::from(u8::MAX) {
+                    return Err("the track has no more slots (255 is the most)".into());
+                }
                 let container = plugin == crate::container::CONTAINER;
                 let m = &mut s.project.get_mut().mixer[place];
+                m.ensure_slots(k + 1);
                 m.slots[k] = Some(crate::plugins::new_slot(&plugin));
                 // A container plays its members from the next tick (`sync_containers`): nothing to host.
                 if container {
@@ -3006,9 +3010,6 @@ impl Command {
                 none
             }
             Command::MoveEffect { track, slot, to } => {
-                if slot > 9 || to > 9 {
-                    return Err(format!("slots are 0..=9, not {}", slot.max(to)));
-                }
                 let t = track_number(&s.project, track)?;
                 crate::edit::mixer::swap_slots(s, t, slot, to);
                 none
@@ -3016,11 +3017,9 @@ impl Command {
             Command::SetSlot { track, slot, enabled, mix, name, color, sidechain, auto_bypass, threaded } => {
                 let mix = mix.map(|v| unit("mix", v, 0.0, 1.0)).transpose()?;
                 let color = color.map(|c| parse_color(&c)).transpose()?;
-                if slot > 9 {
-                    return Err(format!("slots are 0..=9, not {slot}"));
-                }
                 let place = track_place(&s.project, track)?;
                 let m = &mut s.project.get_mut().mixer[place];
+                m.ensure_slots(usize::from(slot) + 1);
                 if let Some(v) = enabled {
                     m.slot_on[usize::from(slot)] = v;
                 }
@@ -3741,9 +3740,6 @@ impl Command {
                 none
             }
             Command::WrapEffects { track, slot, all } => {
-                if slot > 9 {
-                    return Err(format!("slots are 0..=9, not {slot}"));
-                }
                 let t = track_number(&s.project, track)?;
                 let msg = crate::edit::container::wrap_slot_in(s, t, slot, all)?;
                 s.control.settle(s.project.get_mut());

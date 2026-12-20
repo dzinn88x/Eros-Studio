@@ -984,6 +984,8 @@ pub enum Drag {
     LimitKeys,
     LimitEnd { high: bool },
     LimitScroll { dx: f32 },
+    /// The mixer's effect slot scroll-bar: a press puts the list's top under the mouse, a drag follows.
+    SlotScroll { bar: Rect },
     /// A plain press on a mixer strip, held: the strip under the cursor is selected as it slides across, to preview
     /// tracks one after another.
     MixSelect,
@@ -5811,7 +5813,7 @@ impl App {
                 crate::mixer::track(&s.session, t)?;
                 let tgt = match k {
                     crate::knobs::KnobId::Send(_, d) => target::send(t, d),
-                    crate::knobs::KnobId::SlotMix(_, slot) => target::slot(t, slot.min(9), target::SLOT_MIX),
+                    crate::knobs::KnobId::SlotMix(_, slot) => target::slot(t, slot, target::SLOT_MIX),
                     _ => target::mixer(t, target::MIXER_SEPARATION),
                 };
                 (tgt, crate::init_ui::name(s, tgt), f64::from(s.knob(k)))
@@ -6226,6 +6228,7 @@ impl App {
                     self.invalidate();
                 }
                 Drag::LimitScroll { dx } => self.limit_scroll_handle(x - dx),
+                Drag::SlotScroll { bar } => crate::mixer::scroll_slots_to(&mut self.state, bar, y),
                 Drag::EqGraph { track, band, g } => {
                     crate::mixer::eq_graph_drag(&mut self.state, track, band, g, (x, y));
                     self.hint = Cow::Owned(crate::mixer::eq_graph_hint(&self.state, g, x));
@@ -7986,12 +7989,22 @@ impl App {
             return None;
         }
         // The wheel over a mixer effect slot moves its effect up or down the track's chain (spec: ui/mixer.md §7).
-        if let Some(Action::Mix(crate::mixer::MHit::SlotName(k) | crate::mixer::MHit::SlotArrow(k))) = area
+        // A track with more slots than fit scrolls its list instead (Ctrl+wheel moves the effect then).
+        if let Some(Action::Mix(crate::mixer::MHit::SlotName(_) | crate::mixer::MHit::SlotArrow(_) | crate::mixer::MHit::SlotScroll)) = area
             && dy + dx != 0.0
         {
+            let s = &self.state;
+            let long = crate::mixer::slot_rows(&s.session.project, s.selected_mixer) > crate::mixer::SLOTS_SHOWN;
             let notches = self.notches(area.as_ref(), dy + dx);
-            if notches != 0 {
-                crate::mixer::slot_wheel(self, k, notches);
+            if notches == 0 {
+                return None;
+            }
+            match area {
+                Some(Action::Mix(crate::mixer::MHit::SlotName(k) | crate::mixer::MHit::SlotArrow(k))) if !long || ctrl => {
+                    crate::mixer::slot_wheel(self, k, notches);
+                }
+                _ if long => crate::mixer::scroll_slots(&mut self.state, -notches),
+                _ => {}
             }
             return None;
         }
@@ -9198,6 +9211,12 @@ impl App {
                 let at = crate::patterns::box_at_mouse(self.mouse);
                 crate::patterns::run(s, crate::patterns::Cmd::FindFirst, at);
                 s.playlist.source = None;
+            }
+            Action::Mix(crate::mixer::MHit::SlotScroll) => {
+                if let Some(bar) = self.top_hit(self.mouse.0, self.mouse.1).map(|h| h.rect) {
+                    crate::mixer::scroll_slots_to(&mut self.state, bar, self.mouse.1);
+                    self.drag = Some(Drag::SlotScroll { bar });
+                }
             }
             Action::Mix(crate::mixer::MHit::EqGraph) => {
                 if let Some(g) = self.top_hit(self.mouse.0, self.mouse.1).map(|h| h.rect) {
@@ -16773,6 +16792,107 @@ mod tests {
         app.mouse_move(r.cx(), r.cy());
         app.wheel(0.0, 3.0, false, false);
         assert_eq!(slots(&app)[..4], ["FX B", "", "", "FX A"], "up, and no further than the first slot");
+    }
+
+    /// A track's effect slots are not limited to ten: the list scrolls with the wheel and its bar, one empty slot always
+    /// follows the last effect, and Ctrl+wheel still moves an effect (EROS_SLOTS).
+    #[test]
+    fn mixer_slots_past_ten_scroll_and_take_effects() {
+        use crate::mixer::{run, scroll_slots, slot_rows, slot_top, MCmd, MHit};
+        use crate::edit::mixer::slot_name;
+        let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(test_project());
+        app.state.session.plugins.effects = vec![crate::plugin_db::fake("FX A", os_host::Kind::Effect)];
+        app.state.z = vec![Win::Mixer];
+        let t = app.state.selected_mixer;
+        let rows = |app: &App| slot_rows(&app.state.session.project, t);
+        assert_eq!(rows(&app), 10, "ten slots to begin with, and no scroll-bar");
+        frame(&mut app, &mut c, None);
+        assert!(app.hits.iter().all(|h| h.action != Action::Mix(MHit::SlotScroll)));
+        for k in 0..10 {
+            run(&mut app, MCmd::AddEffect(k, 0));
+        }
+        assert_eq!(rows(&app), 11, "a full list grows by one empty slot");
+        run(&mut app, MCmd::AddEffect(10, 0));
+        assert_eq!(slot_name(&app.state.session, t, 10).as_deref(), Some("FX A"), "an eleventh effect");
+        assert_eq!(rows(&app), 12);
+        crate::history_ui::undo(&mut app.state);
+        assert_eq!((slot_name(&app.state.session, t, 10), rows(&app)), (None, 11), "undo takes it out");
+        crate::history_ui::redo(&mut app.state);
+        assert_eq!(slot_name(&app.state.session, t, 10).as_deref(), Some("FX A"), "and redo brings it back");
+        frame(&mut app, &mut c, None);
+        let bar = hit_rect(&app, &Action::Mix(MHit::SlotScroll));
+        assert_eq!(slot_top(&app.state), 0);
+        // The wheel over the slots scrolls the list by a row a notch, down and back up, and stops at the ends.
+        let r = hit_rect(&app, &Action::Mix(MHit::SlotName(3)));
+        app.mouse_move(r.cx(), r.cy());
+        app.wheel(0.0, -1.0, false, false);
+        assert_eq!(slot_top(&app.state), 1, "down a row");
+        app.wheel(0.0, -5.0, false, false);
+        assert_eq!(slot_top(&app.state), 2, "no further than the last slot");
+        app.wheel(0.0, 1.0, false, false);
+        assert_eq!(slot_top(&app.state), 1);
+        assert_eq!(slot_name(&app.state.session, t, 3).as_deref(), Some("FX A"), "the wheel moved no effect");
+        // The scroll-bar: a press puts the list's top under the mouse and a drag follows.
+        app.mouse_move(bar.cx(), bar.y + 2.0);
+        app.mouse_down();
+        assert_eq!(slot_top(&app.state), 0);
+        app.mouse_move(bar.cx(), bar.bottom() - 2.0);
+        assert_eq!(slot_top(&app.state), 2);
+        app.mouse_up();
+        // The slots past the tenth are drawn and can be filled and emptied like the others.
+        frame(&mut app, &mut c, None);
+        let r = hit_rect(&app, &Action::Mix(MHit::SlotName(11)));
+        assert!(r.h > 0.0, "slot 12 is on show");
+        run(&mut app, MCmd::SlotDelete(10));
+        assert_eq!(slot_name(&app.state.session, t, 10), None);
+        assert_eq!(rows(&app), 11, "the tenth effect still has an empty slot after it");
+        run(&mut app, MCmd::SlotDelete(9));
+        assert_eq!(rows(&app), 10, "back to ten with nothing past them");
+        scroll_slots(&mut app.state, 5);
+        assert_eq!(slot_top(&app.state), 0);
+    }
+
+    /// Effects past the tenth slot are saved in an `.eros` file with their switches and come back; an `.flp` keeps
+    /// FL's ten slots and still opens (EROS_SLOTS).
+    #[test]
+    fn slots_past_ten_are_kept_in_eros_files_and_dropped_from_flps() {
+        let dir = std::env::temp_dir().join(format!("os_slots_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut app = App::new(None);
+        let slot = |name: &str, state: u8| os_model::SlotPlugin { id: os_model::Id::NONE, name: name.into(), state: vec![state] };
+        {
+            let p = app.state.session.project.get_mut();
+            let m = p.mixer.iter_mut().find(|m| m.index == 1).unwrap();
+            m.ensure_slots(13);
+            m.slots[2] = Some(slot("Eros Limiter", 2));
+            m.slots[10] = Some(slot("Eros Reverb", 10));
+            m.slots[12] = Some(slot("Eros Delay", 12));
+            m.slot_on[12] = false;
+            m.slot_mix[12] = 0.25;
+            m.slot_names[11] = Some("Empty but named".into());
+            m.slot_colors[12] = Some(os_model::Rgb::new(1, 2, 3));
+        }
+        app.save_to(dir.join("Long.eros"));
+        let mut back = App::new(None);
+        back.open(dir.join("Long.eros"));
+        let m = back.state.session.project.mixer.iter().find(|m| m.index == 1).unwrap();
+        assert_eq!(m.slots.len(), 13);
+        assert_eq!(m.slots[10].as_ref().map(|p| (p.name.as_str(), p.state.clone())), Some(("Eros Reverb", vec![10])));
+        assert_eq!(m.slots[12].as_ref().map(|p| p.name.as_str()), Some("Eros Delay"));
+        assert_eq!((m.slot_on[12], m.slot_mix[12], m.slot_colors[12]), (false, 0.25, Some(os_model::Rgb::new(1, 2, 3))));
+        assert_eq!(m.slot_names[11].as_deref(), Some("Empty but named"));
+        assert_eq!(m.slots[2].as_ref().map(|p| p.name.as_str()), Some("Eros Limiter"));
+        // An FLP keeps FL's ten and opens again.
+        app.save_to(dir.join("Short.flp"));
+        let mut flp = App::new(None);
+        flp.open(dir.join("Short.flp"));
+        let m = flp.state.session.project.mixer.iter().find(|m| m.index == 1).unwrap();
+        assert_eq!(m.slots.len(), 10, "ten slots in an FLP");
+        assert_eq!(m.slots[2].as_ref().map(|p| p.name.as_str()), Some("Eros Limiter"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The piano roll's scroll-bar arrows step their axis (spec: ui/piano-roll.md §1a).

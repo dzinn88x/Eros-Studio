@@ -102,6 +102,8 @@ pub enum MHit {
     /// The title bar's View waveforms and Extra volume / stereo properties buttons (Options ▸ View ▸).
     Waveforms,
     Extra,
+    /// The scroll-bar of the effect slot list (shown when the track has more slots than fit).
+    SlotScroll,
     /// Effect slot `n` of the current track: name, ▸ arrow, LED.
     SlotName(u8),
     SlotArrow(u8),
@@ -297,6 +299,8 @@ pub struct MixerUi {
     pub solo: Option<(Vec<u32>, Vec<(u32, bool)>)>,
     /// The track and effect slot the wheel last moved, and where the mouse was then (`slot_wheel`).
     pub wheel_grab: Option<(u16, u8, (f32, f32))>,
+    /// The first effect slot the selected track's slot list shows (the list shows ten at a time).
+    pub slot_scroll: usize,
     /// View ▸ Waveforms (Eros Studio's design, saved in `.lemon` files, `lemon_state`): each strip's meter shows its recent peaks as a waveform
     /// scrolling up, newest at the bottom; `waves` holds them per track (L, R, linear), newest last.
     pub waveforms: bool,
@@ -369,7 +373,7 @@ pub const WAVE_LEN: usize = 600;
 impl Default for MixerUi {
     fn default() -> Self {
         MixerUi { sel: Vec::new(), layout: saved_layout(), meters: Vec::new(),
-            meter_cfg: Default::default(), meter_at: None, solo: None, wheel_grab: None, waveforms: false, waves: Vec::new(), extra: true,
+            meter_cfg: Default::default(), meter_at: None, solo: None, wheel_grab: None, slot_scroll: 0, waveforms: false, waves: Vec::new(), extra: true,
             faders: FaderGroup::default(), move_grab: None, submix: None }
     }
 }
@@ -627,7 +631,7 @@ pub fn hit(app: &mut App, h: MHit) -> Option<String> {
             s.playlist.popup = Some(latency_menu(&s.session, s.selected_mixer, false, at.0, at.1 + 10.0));
             None
         }
-        MHit::Scale | MHit::EqGraph => None,
+        MHit::Scale | MHit::EqGraph | MHit::SlotScroll => None,
     }
 }
 
@@ -805,8 +809,8 @@ pub fn right(app: &mut App, h: MHit) -> bool {
             let t = s.selected_mixer;
             track_ids(s);
             if let (Some(m), Some(id)) = (track(&s.session, t), id_of(s, t)) {
-                let only = (0..10).all(|k| m.slot_on[k] == (k == usize::from(i)));
-                let c = (0..10u8).map(|k| Command::SetSlot { track: id, slot: k, enabled: Some(only || k == i), mix: None, name: None, color: None, sidechain: None, auto_bypass: None, threaded: None }).collect();
+                let only = m.slot_on.iter().enumerate().all(|(k, &on)| on == (k == usize::from(i)));
+                let c = (0..m.slot_on.len().min(usize::from(u8::MAX)) as u8).map(|k| Command::SetSlot { track: id, slot: k, enabled: Some(only || k == i), mix: None, name: None, color: None, sidechain: None, auto_bypass: None, threaded: None }).collect();
                 if let Some(e) = apply(s, SLOT, c) {
                     s.message = Some(e);
                 }
@@ -840,6 +844,35 @@ pub fn middle(app: &mut App, h: MHit) -> bool {
 /// The wheel over effect slot `slot` of the current track (§7): what the slot holds, an effect or nothing, trades places
 /// with its neighbour, one slot per notch, up for `notches` > 0. While the mouse stays still, more notches move the
 /// same slot, which has left the cursor.
+/// Effect slots every track shows at a time.
+pub const SLOTS_SHOWN: usize = os_model::SLOTS;
+
+/// How many slot rows track `t` lists: the ten every track has, and past them as many as hold effects plus one empty
+/// one, so there is always a slot to fill next.
+pub fn slot_rows(p: &os_model::Project, t: u16) -> usize {
+    let filled = p.mixer.iter().find(|m| m.index == t).and_then(|m| m.slots.iter().rposition(Option::is_some));
+    filled.map_or(0, |k| (k + 2).min(usize::from(u8::MAX) + 1)).max(SLOTS_SHOWN)
+}
+
+/// The first slot shown for the selected track: the stored scroll kept inside the list.
+pub fn slot_top(s: &State) -> usize {
+    s.mixer.slot_scroll.min(slot_rows(&s.session.project, s.selected_mixer) - SLOTS_SHOWN)
+}
+
+/// Scrolls the slot list by `rows` (up when negative), inside its ends.
+pub fn scroll_slots(s: &mut State, rows: i32) {
+    let top = slot_top(s) as i32 + rows;
+    let max = (slot_rows(&s.session.project, s.selected_mixer) - SLOTS_SHOWN) as i32;
+    s.mixer.slot_scroll = top.clamp(0, max) as usize;
+}
+
+/// Puts the slot list's top where a press at height `y` of the scroll-bar `bar` stands for.
+pub fn scroll_slots_to(s: &mut State, bar: os_ui::Rect, y: f32) {
+    let rows = slot_rows(&s.session.project, s.selected_mixer);
+    let at = ((y - bar.y) / bar.h.max(1.0) * rows as f32 - SLOTS_SHOWN as f32 / 2.0).round();
+    s.mixer.slot_scroll = (at.max(0.0) as usize).min(rows - SLOTS_SHOWN);
+}
+
 pub fn slot_wheel(app: &mut App, slot: u8, notches: i32) {
     let at = app.mouse;
     let t = app.state.selected_mixer;
@@ -848,9 +881,10 @@ pub fn slot_wheel(app: &mut App, slot: u8, notches: i32) {
         _ => slot,
     };
     let d: i8 = if notches > 0 { -1 } else { 1 };
+    let rows = slot_rows(&app.state.session.project, t) as i32;
     for _ in 0..notches.unsigned_abs() {
         let to = i32::from(slot) + i32::from(d);
-        if !(0..10).contains(&to) {
+        if !(0..rows).contains(&to) {
             break;
         }
         run(app, MCmd::SlotMove(slot, d));
@@ -1618,7 +1652,7 @@ fn commands_of(s: &State, c: &MCmd) -> Option<(&'static str, Vec<Command>)> {
         MCmd::SlotDelete(k) => ("Remove effect", vec![Command::RemoveEffect { track: id_of(s, s.selected_mixer)?, slot: k }]),
         MCmd::SlotMove(k, d) => {
             let o = i32::from(k) + i32::from(d);
-            let c = (0..10).contains(&o).then(|| id_of(s, s.selected_mixer).map(|track| Command::MoveEffect { track, slot: k, to: o as u8 })).flatten();
+            let c = (0..slot_rows(&s.session.project, s.selected_mixer) as i32).contains(&o).then(|| id_of(s, s.selected_mixer).map(|track| Command::MoveEffect { track, slot: k, to: o as u8 })).flatten();
             ("Move effect", c.into_iter().collect())
         }
         MCmd::SlotColor(k, col) => ("Effect slot color", vec![slot_color_cmd(s, k, col)?]),

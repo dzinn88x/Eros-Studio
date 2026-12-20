@@ -169,10 +169,10 @@ pub(super) struct Pdc {
     /// What the pads were last worked out with, for the automation waits: per track `leaving`, per slot `arriving`
     /// plus the delays of the slots above it that ran; and per track whether a slot was on (the master always counts).
     leaving: Vec<i64>,
-    slot_late: Vec<[i64; 10]>,
+    slot_late: Vec<Vec<i64>>,
     any_on: Vec<bool>,
     /// Slots that were off when the project was loaded: values for them never wait.
-    off_at_load: Vec<[bool; 10]>,
+    off_at_load: Vec<Vec<bool>>,
     /// The longest a sound takes through the pads, and the frames a live engine still plays after its last sound.
     reach: u64,
     pub drain: u64,
@@ -212,11 +212,11 @@ pub(super) struct Pdc {
 
 impl Pdc {
     /// For an engine with `channels` channels whose tracks have `slot_on` switches as loaded.
-    pub fn new(channels: usize, slot_on: impl Iterator<Item = [bool; 10]>) -> Pdc {
+    pub fn new(channels: usize, slot_on: impl Iterator<Item = Vec<bool>>) -> Pdc {
         Pdc {
             chan_delay: vec![0; channels],
             chan_pad: vec![Pad::default(); channels],
-            off_at_load: slot_on.map(|s| s.map(|on| !on)).collect(),
+            off_at_load: slot_on.map(|s| s.into_iter().map(|on| !on).collect()).collect(),
             first: true,
             fresh: true,
             ..Pdc::default()
@@ -367,7 +367,7 @@ impl Engine {
         let l = lateness(&ins, &self.order, self.rate);
         let runs: Vec<bool> = (0..n).map(|t| self.slots_run(t) && !self.pdc.manual).collect();
         let on: Vec<bool> = (0..n).map(|t| self.slots_on(t)).collect();
-        self.pdc.slot_late = vec![[0; 10]; n];
+        self.pdc.slot_late = self.tracks.iter().map(|m| vec![0; m.slot_count()]).collect();
         for (t, m) in self.tracks.iter_mut().enumerate() {
             // What the engine plays into the track itself (sampler voices, the metronome) reports no delay.
             m.pad.set_len(l.channel_pad(t, 0));
@@ -384,7 +384,7 @@ impl Engine {
                 fx.dry_pad.set_len(fx.delay as usize);
             }
             let mut late = l.arriving[t];
-            for k in 0..10 {
+            for k in 0..m.slot_count() {
                 self.pdc.slot_late[t][k] = late;
                 if runs[t] {
                     late += m.effects.iter().filter(|f| f.slot == k && f.on).map(|f| i64::from(f.delay)).sum::<i64>();
@@ -747,6 +747,32 @@ mod tests {
         off.mixer[1].slot_on[0] = false;
         let late = export(&off, vec![(1, 0, Late::new(100))]);
         assert!(late == export(&off, vec![(1, 0, Late::new(0))]));
+    }
+
+    /// A track's effect slots are not limited to ten: the delays of slots past the tenth add up like the others', and
+    /// a slot past it switched off at load counts nothing.
+    #[test]
+    fn slots_past_the_tenth_count_in_the_delay_compensation() {
+        let p = project(&[1, 2], 3);
+        let reference = export(&p, vec![(1, 0, Late::new(0))]);
+        let lag = |fx: Vec<(usize, usize, Late)>, p: &Project| {
+            let mut e = engine(p, fx, false);
+            e.next_tick();
+            e.pdc.lag
+        };
+        let near = lag(vec![(1, 0, Late::new(60)), (1, 3, Late::new(40))], &p);
+        let far = lag(vec![(1, 0, Late::new(60)), (1, 12, Late::new(40))], &p);
+        assert_eq!(far, near, "slot 13 adds its delay like slot 4");
+        assert!(far > 0);
+        let late = export(&p, vec![(1, 0, Late::new(60)), (1, 12, Late::new(40))]);
+        assert!(late == reference, "every sample in place");
+        let mut off = p.clone();
+        off.mixer[1].ensure_slots(13);
+        off.mixer[1].slot_on[12] = false;
+        assert_eq!(lag(vec![(1, 12, Late::new(100))], &off), 0, "a slot switched off at load counts nothing");
+        let mut on = p.clone();
+        on.mixer[1].ensure_slots(13);
+        assert_eq!(lag(vec![(1, 12, Late::new(100))], &on), 100);
     }
 
     /// spec: "Automatic": with Plugin delay compensation ▸ Automatic unticked a late slot is heard late (its track is

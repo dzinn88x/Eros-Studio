@@ -1516,8 +1516,9 @@ pub struct MixerTrack {
     pub name: Option<String>,
     pub color: Option<Rgb>,
     pub enabled: bool,
-    /// Effects by slot (0..10); `None` = empty slot.
-    pub slots: [Option<SlotPlugin>; 10],
+    /// Effects by slot; `None` = empty slot. At least [`SLOTS`] long (the slots every track shows); more are added
+    /// with [`MixerTrack::ensure_slots`] as the user fills them. A `.flp` file keeps only the first [`SLOTS`].
+    pub slots: Vec<Option<SlotPlugin>>,
     /// Destination tracks this track sends to.
     pub routes: Vec<u16>,
     /// Explicit send levels `(destination, level 0..=1)`; routes without an entry send at unity
@@ -1545,8 +1546,8 @@ pub struct MixerTrack {
     /// is (spec: ui/mixer-selection.md §4).
     pub mute_lock: bool,
     /// Per slot: enabled (the slot LED) and mix level 0..=1 (spec: ui/mixer.md §7).
-    pub slot_on: [bool; 10],
-    pub slot_mix: [f64; 10],
+    pub slot_on: Vec<bool>,
+    pub slot_mix: Vec<f64>,
     /// The three-band equaliser as stored, per band `[gain, frequency, width]`: gain -1800..=1800 in 0.01 dB,
     /// frequency and width 0..=65536 (spec: audio/mixer.md "Equaliser"). Band 1 low shelf, 2 peaking, 3 high shelf.
     pub eq: [[i32; 3]; 3],
@@ -1574,12 +1575,12 @@ pub struct MixerTrack {
     pub rec_source: u8,
     pub monitor: u8,
     /// Per slot: the slot plugin's CPU switches (event 212 flags; they follow the plugin when it moves).
-    pub slot_cpu: [PluginCpu; 10],
+    pub slot_cpu: Vec<PluginCpu>,
     /// Eros Studio's own per slot: a name typed for it, its colour and its icon (by name), kept in `.lemon` (FL's file
     /// has none); they follow the slot's track when it moves.
-    pub slot_names: [Option<String>; 10],
-    pub slot_colors: [Option<Rgb>; 10],
-    pub slot_icons: [Option<String>; 10],
+    pub slot_names: Vec<Option<String>>,
+    pub slot_colors: Vec<Option<Rgb>>,
+    pub slot_icons: Vec<Option<String>>,
     /// Eros Studio's icon for the track (by name), kept in `.lemon`; FL's own is [`MixerTrack::icon`].
     pub lemon_icon: Option<String>,
     /// Armed for disk recording (the strip's record button). Not saved, and not part of the track: tracks that differ
@@ -1689,7 +1690,47 @@ pub const EQ_DEFAULT: [[i32; 3]; 3] = [[0, 5777, 17500], [0, 33145, 17500], [0, 
 /// The range a track's latency setting takes, in ms, either sign (spec: audio/delay-compensation.md "Settings").
 pub const LATENCY_MAX_MS: f64 = 1000.0;
 
+/// The effect slots every mixer track shows (and the most a `.flp` file keeps); a track can grow past it.
+pub const SLOTS: usize = 10;
+
 impl MixerTrack {
+    /// Grows every per-slot list so that slot `n - 1` exists (never shrinks; new slots are empty, on, full mix).
+    pub fn ensure_slots(&mut self, n: usize) {
+        if self.slots.len() < n {
+            self.slots.resize_with(n, || None);
+        }
+        if self.slot_on.len() < n {
+            self.slot_on.resize(n, true);
+        }
+        if self.slot_mix.len() < n {
+            self.slot_mix.resize(n, 1.0);
+        }
+        if self.slot_cpu.len() < n {
+            self.slot_cpu.resize(n, PluginCpu::default());
+        }
+        if self.slot_names.len() < n {
+            self.slot_names.resize(n, None);
+        }
+        if self.slot_colors.len() < n {
+            self.slot_colors.resize(n, None);
+        }
+        if self.slot_icons.len() < n {
+            self.slot_icons.resize(n, None);
+        }
+    }
+
+    /// Drops empty slots from the end, down to [`SLOTS`] or the last slot that holds anything.
+    pub fn trim_slots(&mut self) {
+        let keep = self.slots.iter().rposition(|s| s.is_some()).map_or(0, |k| k + 1).max(SLOTS);
+        self.slots.truncate(keep);
+        self.slot_on.truncate(keep);
+        self.slot_mix.truncate(keep);
+        self.slot_cpu.truncate(keep);
+        self.slot_names.truncate(keep);
+        self.slot_colors.truncate(keep);
+        self.slot_icons.truncate(keep);
+    }
+
     /// The output and input latency settings in their range: a file can hold any value (an infinite one, a NaN), and
     /// the delay compensation counts in samples with them.
     pub fn latency(&self) -> (f32, f32) {
@@ -1706,7 +1747,7 @@ impl MixerTrack {
             name: None,
             color: None,
             enabled: true,
-            slots: Default::default(),
+            slots: vec![None; SLOTS],
             routes: if index == 0 { Vec::new() } else { vec![0] },
             send_levels: Vec::new(),
             volume: Some(0.8),
@@ -1719,8 +1760,8 @@ impl MixerTrack {
             dock: if index == 0 { DOCK_LEFT } else { DOCK_MIDDLE },
             threaded: true,
             mute_lock: false,
-            slot_on: [true; 10],
-            slot_mix: [1.0; 10],
+            slot_on: vec![true; SLOTS],
+            slot_mix: vec![1.0; SLOTS],
             eq: EQ_DEFAULT,
             latency_out: 0.0,
             latency_in: 0.0,
@@ -1731,10 +1772,10 @@ impl MixerTrack {
             audio_out: if index == 0 { 0 } else { -1 },
             rec_source: REC_POST_EQ,
             monitor: MONITOR_ARMED,
-            slot_cpu: [PluginCpu::default(); 10],
-            slot_names: Default::default(),
-            slot_colors: Default::default(),
-            slot_icons: Default::default(),
+            slot_cpu: vec![PluginCpu::default(); SLOTS],
+            slot_names: vec![None; SLOTS],
+            slot_colors: vec![None; SLOTS],
+            slot_icons: vec![None; SLOTS],
             lemon_icon: None,
             armed: false,
             origin: None,

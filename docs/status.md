@@ -11,6 +11,12 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 
 
 
+## Mixer: unlimited effect slots (2026-12-20)
+
+A mixer track has as many effect slots as it needs (the per-slot lists in the model and engine are `Vec`s of at least `os_model::SLOTS` = 10; the slot number is a `u8` in commands, automation targets and links, so 255 is the real top). The slot list shows ten at a time, with a scroll-bar (press or drag) and the mouse wheel over it; one empty slot always follows the last effect, so there is one to fill next. When a track has more slots than fit, Ctrl+wheel moves an effect (the wheel alone does that on a ten-slot track, as before). Delay compensation sums every slot; effects past the tenth are saved in an `.eros` file (`ERex` event 206 with their switch, mix, CPU switches, name and state), while an `.flp` keeps FL's ten per track (the others are left out of the `.flp`). Hosted plugin windows, edits, undo, track presets, the control plane (`add_effect`, `set_slot`, `move_effect`, `wrap_effects`) take any slot.
+
+Tested: `mixer_slots_past_ten_scroll_and_take_effects`, `slots_past_ten_are_kept_in_eros_files_and_dropped_from_flps` (os-app), `slots_past_the_tenth_count_in_the_delay_compensation` (os-engine), and the other suites of os-app, os-session, os-engine, os-flp, os-model, notices, watermark; clippy on the workspace. Not tested: real VST3/CLAP effects in slots past the tenth, FL Studio opening an `.flp` written from such a project, the strip layouts other than the wide one (the narrow strip layouts show no slot list), by-eye GUI, the wheel's smoothness (one row per notch, no easing), and a project with hundreds of slots.
+
 ## Rebrand: names, crate, binary, headers (2026-12-20)
 
 - The program crate is `crates/erosstudio` (binary `erosstudio`, the bridge `erosstudio-bridge32`), its icons, desktop

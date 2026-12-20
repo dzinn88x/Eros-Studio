@@ -143,6 +143,7 @@ pub fn events_in(s: &crate::session::Session, plugins: &Plugins, looks: &Looks) 
     v.push(crate::clip_reverse::event(&s.project));
     v.push(note_locks(looks));
     v.push(features(s));
+    v.extend(extra_slots(s));
     v.push(object_ids(s));
     v
 }
@@ -167,6 +168,10 @@ pub fn apply_session(s: &mut crate::session::Session, file: &FlpFile) {
         return;
     }
     let read = |id| lemon::data(file, id).filter(|d| d.first() == Some(&LAYOUT));
+    // The effects past FL's ten slots first: names, colours and ids below refer to them.
+    if let Some(d) = read(lemon::EXTRA_SLOTS) {
+        read_extra_slots(s, &d[1..]);
+    }
     // Restore stable object ids first so downstream UI state and control-plane clients keep their references.
     if let Some(d) = read(lemon::OBJECT_IDS) {
         read_object_ids(s, &d[1..]);
@@ -221,7 +226,10 @@ pub fn apply_session(s: &mut crate::session::Session, file: &FlpFile) {
                 .mixer
                 .iter_mut()
                 .find(|m| m.index == t)
-                .and_then(|m| m.slot_names.get_mut(usize::from(k)))
+                .and_then(|m| {
+                    m.ensure_slots(usize::from(k) + 1);
+                    m.slot_names.get_mut(usize::from(k))
+                })
             {
                 *v = Some(String::from_utf8_lossy(text).into_owned());
             }
@@ -237,7 +245,10 @@ pub fn apply_session(s: &mut crate::session::Session, file: &FlpFile) {
                 .mixer
                 .iter_mut()
                 .find(|m| m.index == t)
-                .and_then(|m| m.slot_colors.get_mut(usize::from(k)))
+                .and_then(|m| {
+                    m.ensure_slots(usize::from(k) + 1);
+                    m.slot_colors.get_mut(usize::from(k))
+                })
             {
                 *v = Some(os_model::Rgb::new(c[0], c[1], c[2]));
             }
@@ -316,6 +327,61 @@ fn read_icons(s: &mut crate::session::Session, d: &[u8]) {
         };
         if let Some(to) = to {
             *to = Some(name.to_string());
+        }
+    }
+}
+
+/// [`lemon::EXTRA_SLOTS`]: a u32 count, then per effect past slot 10 its mixer track (u16), slot (u8), switch (u8),
+/// mix level (f64), CPU flags (u8: 1 threaded, 2 auto-bypass), plugin name (u16 length, UTF-8) and state (u32 length).
+/// `None` when no track has one, so projects that keep to ten slots save as before.
+fn extra_slots(s: &crate::session::Session) -> Option<Event> {
+    let mut n = 0usize;
+    let mut body = Vec::new();
+    for m in &s.project.mixer {
+        for (k, slot) in m.slots.iter().enumerate().skip(os_model::SLOTS) {
+            let Some(p) = slot else { continue };
+            let Ok(k) = u8::try_from(k) else { continue };
+            let name = &p.name.as_bytes()[..p.name.len().min(usize::from(u16::MAX))];
+            body.extend_from_slice(&m.index.to_le_bytes());
+            body.push(k);
+            body.push(u8::from(m.slot_on[usize::from(k)]));
+            body.extend_from_slice(&m.slot_mix[usize::from(k)].to_le_bytes());
+            let cpu = m.slot_cpu[usize::from(k)];
+            body.push(u8::from(cpu.threaded) | u8::from(cpu.smart_disable) << 1);
+            body.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            body.extend_from_slice(name);
+            body.extend_from_slice(&(p.state.len() as u32).to_le_bytes());
+            body.extend_from_slice(&p.state);
+            n += 1;
+        }
+    }
+    if n == 0 {
+        return None;
+    }
+    let mut b = start(n);
+    b.extend(body);
+    Some(Event::new(lemon::EXTRA_SLOTS, Value::var(b)))
+}
+
+/// Puts the effects [`extra_slots`] wrote back into their slots (a cut entry and the ones after it are left out).
+fn read_extra_slots(s: &mut crate::session::Session, data: &[u8]) {
+    let mut r = Reader(data);
+    for _ in 0..r.u32().unwrap_or(0) {
+        let (Some(t), Some(k), Some(on), Some(mix), Some(cpu), Some(len)) =
+            (r.u16(), r.u8(), r.u8(), r.take(8), r.u8(), r.u16())
+        else {
+            break;
+        };
+        let Some(name) = r.take(usize::from(len)).map(|b| String::from_utf8_lossy(b).into_owned()) else { break };
+        let Some(state) = r.u32().and_then(|n| r.take(n as usize)).map(<[u8]>::to_vec) else { break };
+        let mix = f64::from_le_bytes(mix.try_into().unwrap_or_default());
+        if let Some(m) = s.project.get_mut().mixer.iter_mut().find(|m| m.index == t) {
+            let k = usize::from(k);
+            m.ensure_slots(k + 1);
+            m.slots[k] = Some(os_model::SlotPlugin { id: os_model::Id::NONE, name, state });
+            m.slot_on[k] = on != 0;
+            m.slot_mix[k] = if mix.is_finite() { mix.clamp(0.0, 1.0) } else { 1.0 };
+            m.slot_cpu[k] = os_model::PluginCpu { threaded: cpu & 1 != 0, smart_disable: cpu & 2 != 0 };
         }
     }
 }

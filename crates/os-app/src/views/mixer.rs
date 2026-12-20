@@ -942,9 +942,21 @@ fn slot_panel(ui: &mut Ui, s: &State, r: Rect) {
     let ink = ui.hover_ink(hov, clock, if lat != 0.0 { ui.t.h(0xf09a28) } else { ui.t.tx(0xd4dade) }, ui.t.tx(0xffffff));
     ui.c.glyph(ink, &g);
 
-    // Ten effect slots.
-    for i in 0..10 {
-        let row = Rect::new(r.x + 1.0, r.y + 61.0 + 33.0 * kp * i as f32, r.w - 2.0, 28.0 * kp);
+    // Ten effect slots at a time; a track with more has a scroll-bar and the wheel scrolls the list (one empty slot
+    // always follows the last effect, so there is one to fill next).
+    let rows = mx::slot_rows(&s.session.project, n);
+    let top = mx::slot_top(s);
+    let bar = (rows > mx::SLOTS_SHOWN).then(|| Rect::new(r.right() - 7.0, r.y + 61.0, 6.0, 325.0 * kp));
+    if let Some(b) = bar {
+        ui.hit(b, Action::Mix(MHit::SlotScroll), "Scroll the effect slots (mouse wheel over them; Ctrl+wheel moves an effect)");
+        ui.c.fill_rect(b, ui.t.s(0x1f2224));
+        let thumb_h = (b.h * mx::SLOTS_SHOWN as f32 / rows as f32).max(16.0).min(b.h);
+        let thumb_y = b.y + (b.h - thumb_h) * top as f32 / (rows - mx::SLOTS_SHOWN) as f32;
+        ui.c.fill_rrect(Rect::new(b.x + 1.0, thumb_y, b.w - 2.0, thumb_h), 2.0, ui.t.s(0x5a6266));
+    }
+    let row_w = r.w - 2.0 - if bar.is_some() { 7.0 } else { 0.0 };
+    for i in top..top + mx::SLOTS_SHOWN {
+        let row = Rect::new(r.x + 1.0, r.y + 61.0 + 33.0 * kp * (i - top) as f32, row_w, 28.0 * kp);
         let k = i as u8;
         let plugin = mx::slot_name(&s.session, n, k);
         let fs = (18.0 * kp.max(0.62)).round() as u16;
@@ -995,7 +1007,7 @@ fn slot_panel(ui: &mut Ui, s: &State, r: Rect) {
         mixer_knob(ui, row.right() - 33.0, row.cy(), 10.5 * q, 12.0 * q, s.knob_at(mix, row.right() - 33.0, row.cy(), 13.0 * q), Some(false));
         ui.c.stroke_circle(row.right() - 33.0, row.cy(), 11.8 * q, 1.5, ui.t.s(0x55595c));
         ui.hit(Rect::new(row.right() - 18.0, row.y, 18.0, row.h), Action::Mix(MHit::SlotLed(k)), "Mute / solo  (ctrl)0..9");
-        led(ui, row.right() - 10.0, row.cy(), track.is_none_or(|m| m.slot_on[i]));
+        led(ui, row.right() - 10.0, row.cy(), track.is_none_or(|m| m.slot_on.get(i).copied().unwrap_or(true)));
     }
     let sep = r.y + 61.0 + 330.0 * kp;
     ui.c.fill_rect(Rect::new(r.x, sep, r.w, 1.0), ui.t.s(0x1f2224));
