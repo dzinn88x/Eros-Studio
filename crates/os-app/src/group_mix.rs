@@ -36,12 +36,10 @@ pub fn groups(s: &State) -> Vec<Group> {
             if let Some(bus) = bus {
                 v.push(Group { track: t, bus, members: Vec::new(), collapsed: info.collapsed });
             }
-        } else if let (Some(lead), Some(m)) = (crate::playlist::group_track(&s.session, t), info.link.audio_mixer()) {
-            if let Some(g) = v.iter_mut().find(|g| g.track == lead) {
-                if m != 0 && m != g.bus && !g.members.contains(&m) {
-                    g.members.push(m);
-                }
-            }
+        } else if let (Some(lead), Some(m)) = (crate::playlist::group_track(&s.session, t), info.link.audio_mixer())
+            && let Some(g) = v.iter_mut().find(|g| g.track == lead).filter(|g| m != 0 && m != g.bus && !g.members.contains(&m))
+        {
+            g.members.push(m);
         }
     }
     v
@@ -91,10 +89,8 @@ pub fn route(s: &mut State, track: u16) -> Option<String> {
         }
     }
     let no_exit = crate::mixer::track(&s.session, g.bus).is_some_and(|b| b.routes.is_empty());
-    if no_exit {
-        if let (Some(from), Some(to)) = (crate::mixer::id_of(s, g.bus), crate::mixer::id_of(s, 0)) {
-            c.push(Command::SetSend { from, to, level: Some(0.8) });
-        }
+    if let (true, Some(from), Some(to)) = (no_exit, crate::mixer::id_of(s, g.bus), crate::mixer::id_of(s, 0)) {
+        c.push(Command::SetSend { from, to, level: Some(0.8) });
     }
     let e = crate::control_ui::command(s, "Route group to its bus", None, c).err();
     e.or_else(|| (!skipped.is_empty()).then(|| format!("Route group: {} would make a loop, left as it was", skipped.join(", "))))
