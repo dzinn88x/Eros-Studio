@@ -18,7 +18,7 @@ use crate::rack::{self as rk, FillHit, FillType, Tab};
 pub const ROW_H: f32 = 30.0;
 pub const STEP_W: f32 = 16.0;
 /// Default outer size (§1): 16 steps, FL's 499 px plus Eros Studio's wider name button (§17).
-pub const DEFAULT_SIZE: (f32, f32) = (499.0 + rk::NAME_W - rk::FL_NAME_W, 246.0);
+pub const DEFAULT_SIZE: (f32, f32) = (499.0 + rk::NAME_W - rk::FL_NAME_W + rk::PITCH_W, 246.0);
 /// Smallest height: one row (§5).
 pub const MIN_H: f32 = 96.0 + ROW_H;
 /// Space above the first row and below the last one inside the rows panel.
@@ -51,8 +51,8 @@ pub struct Cols {
 pub fn cols(s: &State) -> Cols {
     let mix_off = if s.rack.show_mixer { 0.0 } else { rk::MIX_W };
     let name_w = (rk::NAME_W * s.rack.name_pct as f32 / 100.0).round();
-    let dx = name_w - rk::FL_NAME_W - mix_off;
-    Cols { name_x: 108.0 - mix_off, name_w, dx, slot_x: 200.0 + dx, step_x: 217.0 + dx, loop_w: if rk::loop_boxes(s) { rk::LOOP_W } else { 0.0 } }
+    let dx = name_w - rk::FL_NAME_W - mix_off + rk::PITCH_W;
+    Cols { name_x: 108.0 + rk::PITCH_W - mix_off, name_w, dx, slot_x: 200.0 + dx, step_x: 217.0 + dx, loop_w: if rk::loop_boxes(s) { rk::LOOP_W } else { 0.0 } }
 }
 
 /// Width of a window showing one step (§5: W = 259 + 16·(n − 1) in the default layout).
@@ -338,8 +338,14 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo) {
         row_knob(ui, x + 34.5, ry + 13.0, s.knob_at(KnobId::ChanPan(i), x + 34.5, ry + 13.0, 8.5));
         ui.hit(Rect::new(x + 44.0, ry + 5.0, 15.0, 16.0), Action::Knob(KnobId::ChanVol(i)), s.knob_text(KnobId::ChanVol(i)));
         row_knob(ui, x + 51.5, ry + 13.0, s.knob_at(KnobId::ChanVol(i), x + 51.5, ry + 13.0, 8.5));
+        // Pitch knob (Eros Studio's design): the channel's pitch over its range, between the volume knob and the mixer box.
+        if !s.is_clip_row(i) {
+            ui.hit(Rect::new(x + 61.0, ry + 5.0, 15.0, 16.0), Action::Knob(KnobId::ChanPitch(i)), s.knob_text(KnobId::ChanPitch(i)));
+            row_knob(ui, x + 68.5, ry + 13.0, s.knob_at(KnobId::ChanPitch(i), x + 68.5, ry + 13.0, 8.5));
+        }
         // Mixer track box (§12).
         if s.rack.show_mixer {
+            let x = x + rk::PITCH_W;
             let mb = Rect::span(x + 66.0, x + 99.0, ry + 1.0, ry + 25.0);
             let mhov = ui.hit(mb, Action::RackMixer(i), format!("Target mixer track: {}  (double-click)", insert_name(ch.mixer_track)));
             let face = match (s.rack.colorful, ch.color) {

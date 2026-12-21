@@ -144,6 +144,7 @@ pub fn events_in(s: &crate::session::Session, plugins: &Plugins, looks: &Looks) 
     v.push(note_locks(looks));
     v.push(features(s));
     v.extend(extra_slots(s));
+    v.extend(pitch_ranges(s));
     v.push(object_ids(s));
     v
 }
@@ -168,6 +169,15 @@ pub fn apply_session(s: &mut crate::session::Session, file: &FlpFile) {
         return;
     }
     let read = |id| lemon::data(file, id).filter(|d| d.first() == Some(&LAYOUT));
+    if let Some(d) = read(lemon::PITCH_RANGES) {
+        let mut r = Reader(&d[1..]);
+        for _ in 0..r.u32().unwrap_or(0) {
+            let (Some(n), Some(range)) = (r.u16(), r.u8()) else { break };
+            if let Some(c) = s.project.get_mut().channels.get_mut(usize::from(n)) {
+                c.misc.pitch_range = range.clamp(1, 48);
+            }
+        }
+    }
     // The effects past FL's ten slots first: names, colours and ids below refer to them.
     if let Some(d) = read(lemon::EXTRA_SLOTS) {
         read_extra_slots(s, &d[1..]);
@@ -329,6 +339,28 @@ fn read_icons(s: &mut crate::session::Session, d: &[u8]) {
             *to = Some(name.to_string());
         }
     }
+}
+
+/// [`lemon::PITCH_RANGES`]: a u32 count, then per channel with a range other than 2 its place (u16) and range (u8).
+/// `None` when every channel has the default, so such projects save as before.
+fn pitch_ranges(s: &crate::session::Session) -> Option<Event> {
+    let v: Vec<(u16, u8)> = s
+        .project
+        .channels
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.misc.pitch_range != 2)
+        .map(|(n, c)| (n as u16, c.misc.pitch_range))
+        .collect();
+    if v.is_empty() {
+        return None;
+    }
+    let mut b = start(v.len());
+    for (n, r) in v {
+        b.extend_from_slice(&n.to_le_bytes());
+        b.push(r);
+    }
+    Some(Event::new(lemon::PITCH_RANGES, Value::var(b)))
 }
 
 /// [`lemon::EXTRA_SLOTS`]: a u32 count, then per effect past slot 10 its mixer track (u16), slot (u8), switch (u8),

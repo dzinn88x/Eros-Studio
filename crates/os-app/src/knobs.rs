@@ -252,6 +252,13 @@ impl State {
             KnobId::ChanPan(row) if self.is_clip_row(row) => format!("Minimum: {:.0}%", n * 100.0),
             KnobId::ChanVol(row) if self.is_clip_row(row) => format!("Maximum: {:.0}%", n * 100.0),
             KnobId::ChanPan(_) => format!("Channel panning: {}", pan_text(bipolar)),
+            // "+3 st (+00 cents)": the semitones and the cents past them, both signed.
+            KnobId::ChanPitch(row) => {
+                let lim = self.session.project.channels.get(row).map_or(2, |c| i32::from(c.misc.pitch_range)) * 100;
+                let c = (bipolar * lim as f32).round() as i32;
+                let sign = if c < 0 { '-' } else { '+' };
+                format!("Channel pitch: {sign}{} st ({sign}{:02} cents)", c.abs() / 100, c.abs() % 100)
+            }
             KnobId::MixSep(_) => crate::mixer::sep_text(f64::from(bipolar)),
             KnobId::Send(_, b) => crate::mixer::level_text(&format!("To {}", crate::edit::mixer::name(&self.session, b)), f64::from(n)),
             KnobId::SlotMix(..) => format!("Mix level: {:.0}%", n * 100.0),

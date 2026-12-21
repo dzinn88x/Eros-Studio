@@ -22,6 +22,9 @@ pub enum KnobId {
     /// Channel rack row / plugin window (model).
     ChanVol(usize),
     ChanPan(usize),
+    /// Channel rack row's pitch knob: the channel's pitch (model `pitch_cents`) over its range (`misc.pitch_range`
+    /// semitones either way), the knob centred on 0.
+    ChanPitch(usize),
     /// Channel rack main swing, 0..100 % (spec: ui/channel-rack.md §7; playback: flp/events/project-info.md).
     Swing,
     /// Mixer track `.0`'s equaliser: band `.1` (0 low shelf, 1 peaking, 2 high shelf), setting `.2` (0 gain, the
@@ -308,6 +311,14 @@ impl KnobId {
             KnobId::Send(a, b) => Some(Command::SetSend { from: track(a)?, to: track(b)?, level: Some(f64::from(v)) }),
             KnobId::ChanVol(row) => set_channel(row, Some(f64::from(v)), None),
             KnobId::ChanPan(row) => set_channel(row, None, Some(bipolar)),
+            KnobId::ChanPitch(row) => {
+                let lim = f64::from(s.project.channels.get(row)?.misc.pitch_range) * 100.0;
+                let mut c = Command::set_channel(channel(row)?);
+                if let Command::SetChannel { pitch, .. } = &mut c {
+                    *pitch = Some((f64::from(v * 2.0 - 1.0) * lim).round() as i32);
+                }
+                Some(c)
+            }
             KnobId::Eq(t, b, f) => {
                 let stored =
                     if f == 0 { ((v * 2.0 - 1.0) * 1800.0).round() as i32 } else { (v * 65536.0).round() as i32 };
@@ -396,6 +407,10 @@ impl crate::session::Session {
                 .map_or(1.0, |m| m.slot_mix.get(usize::from(k)).copied().unwrap_or(1.0) as f32),
             KnobId::Send(a, b) => crate::edit::mixer::send(self, a, b).unwrap_or(0.8) as f32,
             KnobId::ChanVol(i) => self.project.channels.get(i).map_or(0.8, |c| c.volume as f32).clamp(0.0, 1.0),
+            KnobId::ChanPitch(i) => self.project.channels.get(i).map_or(0.5, |c| {
+                let lim = f32::from(c.misc.pitch_range.max(1)) * 100.0;
+                (0.5 + c.pitch_cents as f32 / (2.0 * lim)).clamp(0.0, 1.0)
+            }),
             KnobId::ChanPan(i) => {
                 self.project.channels.get(i).map_or(0.5, |c| 0.5 + c.pan as f32 / 2.0).clamp(0.0, 1.0)
             }

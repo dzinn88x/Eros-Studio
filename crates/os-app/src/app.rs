@@ -5801,6 +5801,10 @@ impl App {
             Action::Knob(crate::knobs::KnobId::ChanPan(row)) => {
                 (target::channel(chan(row)?.index, target::CHANNEL_PAN), format!("{} - Channel panning", chan_name(row)), 0.5 + chan(row)?.pan / 2.0)
             }
+            Action::Knob(crate::knobs::KnobId::ChanPitch(row)) => {
+                // The clip's range is the target's own, ±4800 cents (`Target::ChannelPitch`), not the knob's.
+                (target::channel(chan(row)?.index, target::CHANNEL_PITCH), format!("{} - Channel pitch", chan_name(row)), (f64::from(chan(row)?.pitch_cents) + 4800.0) / 9600.0)
+            }
             Action::Knob(crate::knobs::KnobId::MixPan(t)) => {
                 let pan = s.session.project.mixer.iter().find(|m| m.index == t).and_then(|m| m.pan).unwrap_or(0.0);
                 (target::mixer(t, target::MIXER_PAN), format!("{} - Pan", mix_name(t)), 0.5 + pan / 2.0)
@@ -6204,7 +6208,15 @@ impl App {
                     self.damage_band(HINT_RECT);
                 }
                 Drag::Knob { id, y0, v0 } => {
-                    self.state.set_knob(id, v0 - (y - y0) * id.drag_rate());
+                    // Shift or Ctrl on the pitch knob: a cent a pixel (a semitone a pixel is 100 times that).
+                    let rate = match id {
+                        crate::knobs::KnobId::ChanPitch(row) if self.shift || self.ctrl => {
+                            let range = self.state.session.project.channels.get(row).map_or(2, |c| c.misc.pitch_range.max(1));
+                            1.0 / (200.0 * f32::from(range))
+                        }
+                        _ => id.drag_rate(),
+                    };
+                    self.state.set_knob(id, v0 - (y - y0) * rate);
                     self.record_knob(id);
                     self.multilink_knob(id.target());
                     self.hint = Cow::Owned(self.state.knob_text(id));
@@ -9760,7 +9772,7 @@ impl App {
             Action::ChannelSelect(i) => rk::channel_menu(s, i, x, y),
             Action::ChannelEnable(i) => rk::led_menu(s, i, self.automation_target(a), x, y),
             Action::RackMixer(i) => rk::mixer_menu(s, i, self.automation_target(a), x, y),
-            Action::Knob(k @ (KnobId::ChanVol(_) | KnobId::ChanPan(_) | KnobId::Swing)) => rk::knob_menu(s, k, self.automation_target(a), x, y),
+            Action::Knob(k @ (KnobId::ChanVol(_) | KnobId::ChanPan(_) | KnobId::ChanPitch(_) | KnobId::Swing)) => rk::knob_menu(s, k, self.automation_target(a), x, y),
             Action::RackFilter => rk::filter_edit_menu(&s.session, x, y),
             Action::RackLen => rk::length_menu(&s.session, x, y),
             Action::RackLoop => rk::loop_menu(s, x, y),
@@ -16895,6 +16907,55 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// The Channel Rack row's pitch knob (EROS_RACK): it sets the channel's pitch over its range, shows semitones and
+    /// cents, resets, moves by octaves, changes its range from the menu and keeps the range in an `.eros` file.
+    #[test]
+    fn rack_pitch_knob_sets_pitch_range_and_saves() {
+        use crate::knobs::KnobId;
+        let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(test_project());
+        app.state.z = vec![Win::ChannelRack];
+        frame(&mut app, &mut c, None);
+        let pitch = KnobId::ChanPitch(0);
+        assert!(app.hits.iter().any(|h| h.action == Action::Knob(pitch)), "a pitch knob on the row");
+        let cents = |app: &App| app.state.session.project.channels[0].pitch_cents;
+        assert_eq!((cents(&app), app.state.knob(pitch)), (0, 0.5));
+        // Range 12: the knob's top is +12 st, a quarter of the way up -6 st.
+        app.state.session.project.get_mut().channels[0].misc.pitch_range = 12;
+        app.state.set_knob(pitch, 1.0);
+        assert_eq!(cents(&app), 1200);
+        app.state.set_knob(pitch, 0.25);
+        assert_eq!(cents(&app), -600);
+        assert_eq!(app.state.knob_text(pitch), "Channel pitch: -6 st (-00 cents)");
+        app.state.set_knob(pitch, 0.5 + 15.0 / 2400.0);
+        assert_eq!(app.state.knob_text(pitch), "Channel pitch: +0 st (+15 cents)");
+        app.state.set_knob(pitch, 0.5 + 303.0 / 2400.0);
+        assert_eq!(app.state.knob_text(pitch), "Channel pitch: +3 st (+03 cents)");
+        // Reset, then the menu: octaves, kept inside the range, and the range.
+        app.state.reset_knob(pitch);
+        assert_eq!(cents(&app), 0);
+        let menu = crate::rack::knob_menu(&app.state, pitch, None, 0.0, 0.0);
+        let labels: Vec<_> = menu.items.iter().map(|i| i.label.to_string()).collect();
+        assert!(labels.iter().any(|l| l.starts_with("Up one octave")) && labels.iter().any(|l| l == "Range"), "{labels:?}");
+        crate::rack::run(&mut app, crate::rack::RCmd::PitchShift(0, 1200));
+        crate::rack::run(&mut app, crate::rack::RCmd::PitchShift(0, 1200));
+        assert_eq!(cents(&app), 1200, "no further than the range");
+        crate::rack::run(&mut app, crate::rack::RCmd::PitchRange(0, 24));
+        crate::rack::run(&mut app, crate::rack::RCmd::PitchShift(0, -1200));
+        assert_eq!((cents(&app), app.state.session.project.channels[0].misc.pitch_range), (0, 24));
+        // The range is saved in an `.eros` file.
+        let dir = std::env::temp_dir().join(format!("os_pitch_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        app.save_to(dir.join("P.eros"));
+        let mut back = App::new(None);
+        back.open(dir.join("P.eros"));
+        assert_eq!(back.state.session.project.channels[0].misc.pitch_range, 24);
+        assert_eq!(back.state.session.project.channels[1].misc.pitch_range, 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// The piano roll's scroll-bar arrows step their axis (spec: ui/piano-roll.md §1a).
     #[test]
     fn piano_scroll_arrows_step() {
@@ -17430,7 +17491,7 @@ mod tests {
 
         // Sizes snap to whole steps / rows (FL's widths plus the wider name button), down to four beats of the
         // project's signature but never under 16 steps (the title bar's buttons would collide), and one row.
-        let d = crate::rack::NAME_W - crate::rack::FL_NAME_W;
+        let d = crate::rack::NAME_W - crate::rack::FL_NAME_W + crate::rack::PITCH_W;
         assert_eq!(views::rack::snap_size(&app.state, 822.0 + d, 300.0), (819.0 + d, 306.0));
         assert_eq!(views::rack::snap_size(&app.state, 10.0, 10.0), (499.0 + d, 126.0));
         let keep = app.state.rack_size;

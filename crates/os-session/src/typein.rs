@@ -107,6 +107,7 @@ pub fn unit(t: Target) -> Unit {
         Target::Knob(KnobId::Send(..) | KnobId::MixVol(_)) | Target::Fader(_) => Unit::Db(Law::Fader),
         Target::Knob(KnobId::Swing | KnobId::SlotMix(..) | KnobId::Member(..)) | Target::Member(..) => Unit::Percent,
         Target::Knob(KnobId::MasterPitch) => Unit::Hz,
+        Target::Knob(KnobId::ChanPitch(_)) => Unit::Plain,
         // The equaliser's settings take the plain 0..1 position for now.
         Target::Param(..)
         | Target::MemberParam(..)

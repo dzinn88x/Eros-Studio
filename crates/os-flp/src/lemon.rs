@@ -62,6 +62,9 @@ pub const CLIP_PROPS: u8 = 205;
 /// `ERex` event: the effects in mixer slots past FL's ten (a `.flp` keeps ten per track), each with its switch, mix
 /// level, CPU switches, plugin name and state.
 pub const EXTRA_SLOTS: u8 = 206;
+/// `ERex` event: the pitch range of the channels whose knob does not have FL's default of 2 semitones (a channel's
+/// place and the semitones either way, 1..=48), where an FLP keeps none.
+pub const PITCH_RANGES: u8 = 207;
 
 /// Whether `file` is an `.eros` (or older `.lemon`) file: its first chunk is `ERhd` (`LMhd`).
 pub fn is_lemon(file: &FlpFile) -> bool {

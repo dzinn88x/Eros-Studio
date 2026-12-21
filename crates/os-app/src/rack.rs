@@ -218,6 +218,8 @@ pub const NAME_W: f32 = 94.0;
 pub const FL_NAME_W: f32 = 82.0;
 /// Width of the mixer-box column (§17: Alt+M moves everything right of it ≈ 41 px).
 pub const MIX_W: f32 = 41.0;
+/// The pitch knob's column, between the volume knob and the mixer box (Eros Studio's design; FL's row has none).
+pub const PITCH_W: f32 = 17.0;
 /// Extra width of loop mode (§15).
 pub const LOOP_W: f32 = 40.0;
 /// The channel button widths the dots drag and Custom give, in percent of [`NAME_W`] (§17).
@@ -1351,6 +1353,10 @@ pub fn open_box(s: &mut State, b: RBox, at: (f32, f32)) {
 /// Commands of the rack's popup menus.
 #[derive(Debug, Clone, PartialEq)]
 pub enum RCmd {
+    /// A channel's pitch knob: its pitch moved by this many cents (the octave items), kept inside its range.
+    PitchShift(usize, i32),
+    /// A channel's pitch knob range in semitones either way (12, 24 or 48; the plugin window's RANGE box too).
+    PitchRange(usize, u8),
     // Channel menu (§18), on a row.
     PianoRoll(usize),
     Graph(usize),
@@ -1914,6 +1920,16 @@ fn set_items(s: &State, k: KnobId) -> Vec<PItem> {
 /// Right click on a knob (§19): Reset, then the shared groups.
 pub fn knob_menu(s: &State, k: KnobId, auto: Option<(u32, String, f64)>, x: f32, y: f32) -> Popup {
     let mut items = vec![it("Reset", RCmd::Reset(k))];
+    // The pitch knob's own items: an octave either way and its range (FL's Pitch range).
+    if let KnobId::ChanPitch(r) = k {
+        let range = s.session.project.channels.get(r).map_or(2, |c| c.misc.pitch_range);
+        items.push(it("Up one octave (+12 st)", RCmd::PitchShift(r, 1200)));
+        items.push(it("Down one octave (-12 st)", RCmd::PitchShift(r, -1200)));
+        items.push(PItem::sub(
+            "Range",
+            [12u8, 24, 48].map(|n| it(format!("\u{b1}{n} st"), RCmd::PitchRange(r, n)).mark(Mark::Radio(range == n))).to_vec(),
+        ));
+    }
     items.extend(value_groups(s, Some(k), None, auto));
     Popup { x, y, items, sub: None, scroll: [0; 2] }
 }
@@ -2132,6 +2148,24 @@ fn run_now(app: &mut App, c: RCmd) -> Option<String> {
         RCmd::Reset(k) => {
             s.reset_knob(k);
             None
+        }
+        RCmd::PitchShift(row, cents) => {
+            crate::mixer::track_ids(s);
+            let now = s.session.project.channels.get(row).map(|c| (c.id.0, c.pitch_cents, 100 * i32::from(c.misc.pitch_range)))?;
+            let mut c = crate::control::command::Command::set_channel(now.0);
+            if let crate::control::command::Command::SetChannel { pitch, .. } = &mut c {
+                *pitch = Some((now.1 + cents).clamp(-now.2, now.2));
+            }
+            crate::control_ui::command(s, "Channel pitch", None, vec![c]).err()
+        }
+        RCmd::PitchRange(row, n) => {
+            crate::mixer::track_ids(s);
+            let id = s.session.project.channels.get(row).map(|c| c.id.0)?;
+            let mut c = crate::control::command::Command::set_channel(id);
+            if let crate::control::command::Command::SetChannel { pitch_range, .. } = &mut c {
+                *pitch_range = Some(n);
+            }
+            crate::control_ui::command(s, "Channel pitch range", None, vec![c]).err()
         }
         RCmd::CopyValue(k) => {
             s.value_clip = Some(f64::from(s.knob(k)));
