@@ -240,6 +240,7 @@ pub use os_session::record;
 pub mod record_ui;
 pub mod recent;
 pub mod theme_adjust;
+pub mod eskin;
 pub mod theme_library;
 pub mod templates;
 pub mod text_clipboard;

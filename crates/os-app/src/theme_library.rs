@@ -21,19 +21,41 @@ pub fn user_dir() -> Option<PathBuf> {
     crate::user_dir::theme_dir().map(|d| d.join("themes"))
 }
 
-/// The user's themes: (name, text) of each `.flstheme` in `user_dir`, by name.
+/// The user's themes: (name, text) of each `.flstheme` and `.ethemes` in `user_dir`, by name; an `.ethemes` file is
+/// kept as its `.flstheme` text, and one that does not read is left out.
 pub fn user_themes() -> Vec<(String, String)> {
     let Some(d) = user_dir() else { return Vec::new() };
     let Ok(rd) = std::fs::read_dir(&d) else { return Vec::new() };
     let mut v: Vec<_> = rd
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("flstheme")))
-        // Picture names relative to the theme file are this folder's (`wallpaper::absolute_names`).
-        .filter_map(|p| Some((p.file_stem()?.to_string_lossy().into_owned(), crate::wallpaper::absolute_names(&String::from_utf8_lossy(&std::fs::read(&p).ok()?), &d))))
+        .filter_map(|p| {
+            let ext = p.extension()?.to_string_lossy().to_lowercase();
+            let stem = p.file_stem()?.to_string_lossy().into_owned();
+            let text = String::from_utf8_lossy(&std::fs::read(&p).ok()?).into_owned();
+            let (name, text) = match ext.as_str() {
+                "flstheme" => (stem, text),
+                "ethemes" => {
+                    let (n, t) = os_theme::FlTheme::from_ethemes(&text, &stem).ok()?;
+                    (n, t.to_flstheme())
+                }
+                _ => return None,
+            };
+            // Picture names relative to the theme file are this folder's (`wallpaper::absolute_names`).
+            Some((name, crate::wallpaper::absolute_names(&text, &d)))
+        })
         .collect();
     v.sort_by_key(|(n, _)| n.to_lowercase());
     v
+}
+
+/// Writes the applied theme as `<user_dir>/<name>.ethemes`; the path, or why not.
+pub fn export_ethemes(name: &str, text: &str, dir: &std::path::Path) -> Result<PathBuf, String> {
+    let name = clean_name(name).ok_or("the theme needs a name")?;
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let path = dir.join(format!("{name}.ethemes"));
+    std::fs::write(&path, os_theme::FlTheme::parse(text).to_ethemes(&name)).map_err(|e| e.to_string())?;
+    Ok(path)
 }
 
 /// A typed name made a file name: characters Windows does not allow in one dropped, spaces and dots trimmed at the
@@ -303,6 +325,21 @@ impl App {
         }
     }
 
+    /// Export .ethemes: the applied theme (a `.flstheme` too) written as `<name>.ethemes` in the themes folder, where it
+    /// shows as a tile like the others and can be copied elsewhere.
+    pub fn theme_export(&mut self) {
+        let name = clean_name(&self.theme.name).unwrap_or_else(|| "Eros theme".into());
+        let text = self.theme_text();
+        self.state.message = Some(match user_dir().ok_or_else(|| "no user folder".to_string()).and_then(|d| export_ethemes(&name, &text, &d)) {
+            Ok(p) => {
+                self.reload_themes();
+                format!("Theme written to {}", p.display())
+            }
+            Err(e) => format!("Could not write the theme: {e}"),
+        });
+        self.invalidate();
+    }
+
     // ---- Saved themes ----
 
     /// Save preset...: the name panel above the button, with a free name.
@@ -553,5 +590,20 @@ mod tests {
                 assert!(r >= READABLE, "{name} on {}: {r}", d.name());
             }
         }
+    }
+
+    /// A theme exported as `.ethemes` comes back the same, and a hand-written file with few keys is read.
+    #[test]
+    fn ethemes_export_and_read_back() {
+        let dir = std::env::temp_dir().join(format!("eros-ethemes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let text = os_theme::presets::text("Eros Obsidian").unwrap();
+        let path = export_ethemes("Eros: Obsidian?", text, &dir).unwrap();
+        assert_eq!(path.file_name().unwrap(), "Eros Obsidian.ethemes");
+        let (name, th) = FlTheme::from_ethemes(&std::fs::read_to_string(&path).unwrap(), "x").unwrap();
+        assert_eq!(name, "Eros Obsidian");
+        assert_eq!(th, FlTheme::parse(text));
+        assert!(export_ethemes(" .. ", text, &dir).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

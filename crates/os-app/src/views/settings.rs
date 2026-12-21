@@ -284,6 +284,7 @@ pub const LIVE: &[&str] = &[
     SHOW_INFO_CHECK,
     NOTE_COLORS_CHECK,
     SAVE_PRESET,
+    EXPORT_ETHEMES,
     THEME_UNDO,
     THEME_REDO,
     FIX_TEXT,
@@ -411,6 +412,8 @@ pub const NOTE_COLORS_CHECK: &str = "Audio and automation clips use note colors"
 /// Theme: save the applied theme under a name, undo / redo theme changes, and the readability warning's fix
 /// (`crate::theme_library`).
 pub const SAVE_PRESET: &str = "Save preset...";
+/// Theme: write the applied theme as an Eros `.ethemes` file in the themes folder (`App::theme_export`).
+pub const EXPORT_ETHEMES: &str = "Export .ethemes";
 pub const THEME_UNDO: &str = "Undo";
 pub const THEME_REDO: &str = "Redo";
 pub const FIX_TEXT: &str = "Fix text";
@@ -892,7 +895,7 @@ pub fn page(tab: usize, s: &State) -> Vec<Group> {
                 g("Options", vec![Check(NOTE_COLORS_CHECK, s.fl_theme().override_clips)]),
                 g(
                     "",
-                    vec![Buttons(vec![("Load theme...", 110.0), ("Reset", 64.0), (SAVE_PRESET, 100.0), (THEME_UNDO, 64.0), (THEME_REDO, 64.0)])],
+                    vec![Buttons(vec![("Load theme...", 110.0), ("Reset", 64.0), (SAVE_PRESET, 100.0), (EXPORT_ETHEMES, 116.0), (THEME_UNDO, 64.0), (THEME_REDO, 64.0)])],
                 ),
             ])
             .collect()

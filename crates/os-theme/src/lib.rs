@@ -18,6 +18,7 @@
 use std::fmt;
 
 pub mod design;
+pub mod ethemes;
 pub mod fl;
 pub mod presets;
 pub mod waves;

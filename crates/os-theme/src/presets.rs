@@ -16,6 +16,8 @@ macro_rules! presets {
 }
 
 presets!(
+    "Eros Obsidian",
+    "Eros Midnight Violet",
     "Graphite",
     "Frost",
     "Persimmon",
@@ -39,7 +41,16 @@ presets!(
     "Raspberry",
     "Kiwi",
     "Apricot",
+    "Eros Titanium",
 );
+
+/// The theme a new installation starts with: Eros Studio's own, dark with carmine, magenta and violet accents.
+pub const DEFAULT: &str = "Eros Obsidian";
+
+/// The text of the built-in theme `name`.
+pub fn text(name: &str) -> Option<&'static str> {
+    PRESETS.iter().find(|(n, _)| *n == name).map(|(_, t)| *t)
+}
 
 #[cfg(test)]
 mod tests {
@@ -49,7 +60,8 @@ mod tests {
     /// Every built-in theme parses, none is the stock Dark theme (each is its own colours), and all differ.
     #[test]
     fn presets_parse_and_differ() {
-        assert_eq!(PRESETS.len(), 23);
+        assert_eq!(PRESETS.len(), 26);
+        assert!(text(DEFAULT).is_some());
         let themes: Vec<FlTheme> = PRESETS.iter().map(|(_, t)| FlTheme::parse(t)).collect();
         for (th, (name, _)) in themes.iter().zip(PRESETS) {
             assert!(th.selected.is_some() && th.highlight.is_some() && th.text_color.is_some(), "{name}");

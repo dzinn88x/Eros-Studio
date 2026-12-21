@@ -4822,7 +4822,7 @@ impl App {
         if path.is_dir() {
             return self.add_browser_folder(path);
         }
-        if ext == "flstheme" || ext == "txt" && path.file_name().is_some_and(|n| n == "theme.txt") {
+        if ext == "flstheme" || ext == "ethemes" || ext == "eskin" || ext == "txt" && path.file_name().is_some_and(|n| n == "theme.txt") {
             self.load_theme_file(&path);
             return;
         }
@@ -5092,10 +5092,29 @@ impl App {
     /// `load_theme_file`; `remember` = keep it for the next start. A `.flstheme` colours the skin in use; a `theme.txt`
     /// sets Citrus's tokens, so it switches to Citrus.
     pub fn load_theme_file_ex(&mut self, path: &std::path::Path, remember: bool) {
-        let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-        let fl = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("flstheme"));
+        let mut name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let e = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let fl = e == "flstheme" || e == "ethemes" || e == "eskin";
         let loaded = if fl {
-            std::fs::read(path).map(|b| String::from_utf8_lossy(&b).into_owned()).map_err(|e| e.to_string()).map(|text| {
+            let read = std::fs::read(path).map(|b| String::from_utf8_lossy(&b).into_owned()).map_err(|e| e.to_string());
+            // A `.ethemes` file is read into the same theme and kept as its `.flstheme` text (spec: ui/ethemes.md).
+            let read = match read {
+                // A `.eskin` is a zip: read it from the file itself (`crate::eskin`).
+                _ if e == "eskin" => theme_dir()
+                    .map(|d| d.join("skins"))
+                    .ok_or_else(|| "no user folder".to_string())
+                    .and_then(|d| crate::eskin::read(path, &d))
+                    .map(|(n, t)| {
+                        name = n;
+                        t
+                    }),
+                Ok(text) if e == "ethemes" => os_theme::FlTheme::from_ethemes(&text, &name).map(|(n, t)| {
+                    name = n;
+                    t.to_flstheme()
+                }),
+                other => other,
+            };
+            read.map(|text| {
                 // A picture named relative to the theme file stays found once the theme is kept elsewhere
                 // (`wallpaper::absolute_names`).
                 let dir = std::path::absolute(path).ok().and_then(|p| p.parent().map(std::path::Path::to_path_buf));
@@ -5456,7 +5475,7 @@ impl App {
     fn theme_dialog(&mut self) {
         let fl = std::path::Path::new(r"C:\Program Files\Image-Line\FL Studio 2026\Artwork\Themes");
         let dlg = crate::filedlg::FileDlg::new(crate::filedlg::Mode::Open, "Load theme", "theme", crate::dialog::Then::LoadTheme)
-            .filter("Theme", &["flstheme", "txt"])
+            .filter("Theme", &["flstheme", "ethemes", "eskin", "txt"])
             .start(Some(fl));
         self.file_dialog(dlg);
     }
@@ -5622,6 +5641,7 @@ impl App {
             SAct::NameOk => return self.name_ok(),
             SAct::NameCancel => return self.name_close(),
             SAct::Button(views::settings::SAVE_PRESET) => return self.theme_save_open(),
+            SAct::Button(views::settings::EXPORT_ETHEMES) => return self.theme_export(),
             SAct::Button(views::settings::THEME_UNDO) => self.state.message = Some(self.theme_undo(false)),
             SAct::Button(views::settings::THEME_REDO) => self.state.message = Some(self.theme_undo(true)),
             SAct::Button(views::settings::FIX_TEXT) => self.theme_fix_text(),
@@ -10456,7 +10476,12 @@ fn saved_fl_text() -> Option<String> {
     if dir.join("theme.txt").exists() {
         return None;
     }
-    std::fs::read(dir.join("current.flstheme")).ok().map(|b| String::from_utf8_lossy(&b).into_owned())
+    match std::fs::read(dir.join("current.flstheme")) {
+        Ok(b) => Some(String::from_utf8_lossy(&b).into_owned()),
+        // A new installation (nothing saved yet) starts in Eros Obsidian; Lemon and Citrus stay in the theme list.
+        Err(_) if !cfg!(test) => os_theme::presets::text(os_theme::presets::DEFAULT).map(str::to_string),
+        Err(_) => None,
+    }
 }
 
 fn load_theme_inner() -> Theme {
@@ -10878,6 +10903,8 @@ mod tests {
         assert_eq!(app.theme.base, os_theme::fl::palette(&FlTheme::parse(&lit)));
         if let Ok(mut c) = Canvas::new(1920, 1080, 1.0) {
             app.open_settings(THEME);
+            // The page is longer than the window now (28 theme tiles): scrolled to where the options are.
+            app.state.settings.scroll = 1.0e6;
             frame(&mut app, &mut c, None);
             assert!(!app.hits.iter().any(|h| h.action == Action::Settings(SAct::Check("Light mode"))));
             let r = hit_rect(&app, &Action::Settings(SAct::Check(NOTE_COLORS_CHECK)));

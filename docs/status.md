@@ -11,6 +11,24 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 
 
 
+## Eros themes: Eros Obsidian, `.ethemes`, `.eskin` (2026-12-21)
+
+- A new install starts in **Eros Obsidian** (dark, accents #FF2E4C / #D92682 / #7C4DFF). Also built in: Eros Midnight
+  Violet and Eros Titanium (light). Lemon and Citrus stay as skins and the old themes stay listed. The surface
+  Hue/Saturation/Lightness/Contrast of Obsidian were fitted numerically so the panel greys land on #1C202A / #0E1015.
+- `.ethemes` (TOML, `format = 1`; `os_theme::ethemes`): the whole `.flstheme` (surface, key colours, meters, waves, clip
+  note colours, grids, background, skin) in readable form. Read with a named error per bad key, unknown keys ignored,
+  newer `format` refused. Settings ▸ Theme: **Export .ethemes** writes the applied theme (a loaded `.flstheme` too) to the
+  themes folder; Load theme..., a file drop and the themes folder read `.ethemes`.
+- `.eskin` (zip: `skin.toml` = an `.ethemes` file, `assets/` texture; `crate::eskin`): colours plus a wallpaper texture.
+  Unsafe paths (`..`, absolute, drive, backslash), more than 512 entries, `skin.toml` > 256 KB, a texture > 16 MB or a
+  non-image texture are refused.
+- Tested: os-theme 27, os-app 1110 (incl. round trip of all 26 built-in themes, export/read-back, `.eskin` open and the
+  refusals), os-session 197, watermark 4, clippy workspace clean.
+- Not done: the shared `eros-ui-theme` crate and the Host Bridge (no Eros FX / instruments exist to use them), sprites /
+  knob skins / fonts in a `.eskin`, async asset loading, double-click or drag from the side Browser (only Load theme...
+  and drops on the window), a live-preview pane. Not tested by eye: the new theme's look, the new button's layout.
+
 ## Playlist track groups mirrored in the mixer (2026-12-21)
 
 The playlist already had groups (Group with above track, Collapse group). Now a group track linked to a mixer track (Track mode ▸ Audio track) is that group's bus, and the mixer tracks its grouped audio tracks are linked to are its members (`group_mix.rs`). The track menu's "Route group to its mixer track" (on the group track or any member) sends every member to the bus alone and the bus to the master when it goes nowhere, as one undo step; a member that would make a loop (the mixer's own check) is left as it was and named in the message. In the mixer a bar sits under the numbers of the bus and its members, and the bus has a collapse button (▾/▸); it is the playlist's own collapse switch, so either side shows or hides the members' strips (the strips are hidden, not removed: they keep playing and keep their routing and effects).
@@ -41,8 +59,8 @@ Tested: `mixer_slots_past_ten_scroll_and_take_effects`, `slots_past_ten_are_kept
   VST3 class ids and factory presets (changing them would break saved projects and presets), the `LEMON_*` build
   variables, the `os_flp::lemon` and `lemon_state` module names, and the `getlemonstudio.app` help links (the fork
   has no site of its own yet).
-- Not done from the prompts: Eros Obsidian theme (`.ethemes`/`.eskin`), the Eros FX / Instruments suite, Eros Server /
-  Connect / Spec / Live, unlimited mixer slots, channel pitch knob, track groups, `.eaudio` and the other formats.
+- Not done from the prompts: the Eros FX / Instruments suite, Eros Server / Connect / Spec / Live, `.eaudio` and the
+  other formats (the theme, slots, pitch knob and track groups are in the sections above).
 - Tested: `cargo check`/`clippy --workspace --all-targets` clean; os-app 1103, os-session 197, os-engine 398, os-flp 124,
   watermark, notices and packaging tests pass. Not run: a full `cargo test --workspace`, a release build, the CI
   workflows themselves.
