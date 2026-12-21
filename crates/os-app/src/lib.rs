@@ -180,6 +180,7 @@ pub use os_session::project_io;
 pub use os_session::edit;
 pub mod follow;
 pub use os_session::preview_track;
+pub mod group_mix;
 pub mod preview_track_ui;
 pub use os_session::project_files;
 pub mod project_files_ui;

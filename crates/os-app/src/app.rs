@@ -6426,7 +6426,7 @@ impl App {
             Action::Mix(MHit::SlotName(i)) => crate::edit::mixer::slot_name(&self.state.session, self.state.selected_mixer, *i).is_some(),
             Action::Mix(h) => matches!(
                 h,
-                MHit::Led(_) | MHit::Polarity(_) | MHit::Swap(_) | MHit::Route(_) | MHit::Unroute(_) | MHit::Add | MHit::AddAfter | MHit::SlotLed(_)
+                MHit::Led(_) | MHit::Polarity(_) | MHit::Swap(_) | MHit::Route(_) | MHit::Unroute(_) | MHit::Add | MHit::AddAfter | MHit::SlotLed(_) | MHit::GroupToggle(_)
             ),
             Action::Dlg(h) => matches!(
                 h,
@@ -16954,6 +16954,75 @@ mod tests {
         assert_eq!(back.state.session.project.channels[0].misc.pitch_range, 24);
         assert_eq!(back.state.session.project.channels[1].misc.pitch_range, 2);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A playlist group mirrored in the mixer (EROS_GROUP): its members go to the group's bus and the bus to the master,
+    /// a loop is refused, collapsing hides the members' strips (from either side), and undo takes the routing back.
+    #[test]
+    fn playlist_group_routes_through_its_mixer_bus_and_collapses() {
+        use crate::group_mix as gm;
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(test_project());
+        crate::mixer::track_ids(&mut app.state);
+        let (bus, a, b) = (5u16, 6u16, 7u16);
+        {
+            let arr = crate::playlist::arr_mut(&mut app.state.session);
+            arr.tracks[1].link = os_model::TrackLink::audio(bus);
+            arr.tracks[2].grouped = true;
+            arr.tracks[2].link = os_model::TrackLink::audio(a);
+            arr.tracks[3].grouped = true;
+            arr.tracks[3].link = os_model::TrackLink::audio(b);
+        }
+        let routes = |app: &App, t: u16| crate::mixer::track(&app.state.session, t).map(|m| m.routes.clone()).unwrap_or_default();
+        let g = gm::groups(&app.state);
+        assert_eq!(g.len(), 1);
+        assert_eq!((g[0].track, g[0].bus, g[0].members.clone(), g[0].collapsed), (1, bus, vec![a, b], false));
+        assert_eq!(gm::of_strip(&app.state, a).map(|x| x.1), Some(false));
+        assert_eq!(gm::of_strip(&app.state, bus).map(|x| x.1), Some(true));
+        assert_eq!(gm::of_strip(&app.state, 9), None);
+        // Route: the members to the bus alone, the bus to the master.
+        assert_eq!(crate::playlist::run(&mut app, crate::playlist::Cmd::GroupRoute(2)), None, "from a member's menu too");
+        assert_eq!((routes(&app, a), routes(&app, b)), (vec![bus], vec![bus]));
+        assert!(routes(&app, bus).contains(&0), "the bus reaches the master");
+        // Undo puts the old routing back.
+        crate::history_ui::undo(&mut app.state);
+        assert!(routes(&app, a) != vec![bus]);
+        crate::history_ui::redo(&mut app.state);
+        // A loop is refused, the others still go: the bus feeding `b` keeps b off the bus.
+        crate::playlist::run(&mut app, crate::playlist::Cmd::GroupRoute(1));
+        let mut app2 = App::new(None);
+        app2.state.session.project = crate::locked::Locked::new(test_project());
+        crate::mixer::track_ids(&mut app2.state);
+        {
+            let arr = crate::playlist::arr_mut(&mut app2.state.session);
+            arr.tracks[1].link = os_model::TrackLink::audio(bus);
+            arr.tracks[2].grouped = true;
+            arr.tracks[2].link = os_model::TrackLink::audio(a);
+        }
+        let cmd = {
+            let s = &app2.state;
+            vec![os_session::control::command::Command::SetSend {
+                from: crate::mixer::id_of(s, bus).unwrap(),
+                to: crate::mixer::id_of(s, a).unwrap(),
+                level: Some(0.8),
+            }]
+        };
+        crate::control_ui::command(&mut app2.state, "test", None, cmd).unwrap();
+        let msg = crate::playlist::run(&mut app2, crate::playlist::Cmd::GroupRoute(1));
+        assert!(msg.is_some_and(|m| m.contains("loop")), "refused");
+        assert!(!routes(&app2, a).contains(&bus));
+        // Collapse: from the playlist and from the mixer's button, one switch.
+        assert!(gm::hidden(&app.state).is_empty());
+        assert!(gm::toggle(&mut app.state, bus));
+        assert_eq!(gm::hidden(&app.state), vec![a, b]);
+        let d = crate::views::mixer::docks(&app.state);
+        assert!(d.place(a).is_none() && d.place(b).is_none() && d.place(bus).is_some(), "members hidden, the bus shown");
+        crate::playlist::run(&mut app, crate::playlist::Cmd::GroupCollapse(1));
+        assert!(gm::hidden(&app.state).is_empty());
+        assert!(crate::views::mixer::docks(&app.state).place(a).is_some());
+        // Without a bus nothing routes and the message says why.
+        crate::playlist::arr_mut(&mut app.state.session).tracks[1].link = os_model::TrackLink::NONE;
+        assert!(crate::playlist::run(&mut app, crate::playlist::Cmd::GroupRoute(1)).is_some_and(|m| m.contains("not linked")));
     }
 
     /// The piano roll's scroll-bar arrows step their axis (spec: ui/piano-roll.md §1a).

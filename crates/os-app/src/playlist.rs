@@ -510,6 +510,8 @@ pub enum Cmd {
     StretchMode,
     /// Collapse / expand the group the track leads or belongs to (§6a).
     GroupCollapse(u16),
+    /// Route the group's mixer tracks through the group track's mixer track (`crate::group_mix::route`).
+    GroupRoute(u16),
     TrackUp(u16),
     TrackDown(u16),
     TrackInsert(u16),
@@ -2422,6 +2424,7 @@ pub fn track_menu(s: &State, t: u16, x: f32, y: f32) -> Popup {
         PItem::new("Group with above track", Cmd::TrackGroup(t)).mark(Mark::Check(track_info(&s.session, t).is_some_and(|x| x.grouped))),
         PItem::new("Collapse group", Cmd::GroupCollapse(t))
             .mark(Mark::Check(group_track(&s.session, t).or(Some(t)).and_then(|g| track_info(&s.session, g)).is_some_and(|x| x.collapsed))),
+        PItem::new("Route group to its mixer track", Cmd::GroupRoute(t)),
         PItem::new("Merge pattern clips", Cmd::MergeTrack(t)),
         PItem::sep(),
         PItem::new("Insert one", Cmd::TrackInsert(t)),
@@ -4596,6 +4599,7 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
             toggle_collapse(&mut s.session, t);
             None
         }
+        Cmd::GroupRoute(t) => crate::group_mix::route(s, group_track(&s.session, t).unwrap_or(t)),
         Cmd::ArrSelect(n) => {
             show_arrangement(s, n);
             None

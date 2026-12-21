@@ -69,7 +69,11 @@ pub struct Docks {
 
 pub fn docks(s: &State) -> Docks {
     let mut d = Docks { parts: Default::default(), widths: [0.0; 3], w: strip_w(s) };
+    let hidden = crate::group_mix::hidden(s);
     for n in 1..=mx::inserts(&s.session) {
+        if hidden.contains(&n) {
+            continue;
+        }
         let (dock, sep) = mx::track(&s.session, n).map_or((os_model::DOCK_MIDDLE, false), |m| (m.dock.min(os_model::DOCK_RIGHT), m.separator));
         let p = usize::from(dock);
         let gap = sep && !d.parts[p].is_empty();
@@ -611,6 +615,23 @@ fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, w: f32, bottom: f32, f: &Fra
             ui.t.s(0x6d7275).mix(ui.t.tx(0x9aa1a5), lit)
         };
         ui.c.text_center(Font::new(17), number, c, &n.to_string());
+        // A playlist group mirrored here (`crate::group_mix`): a bar under the bus's and its members' numbers, and on the
+        // bus a button that shows or hides the members (the playlist's collapse switch).
+        if let Some((g, bus)) = crate::group_mix::of_strip(s, n) {
+            let accent = ui.t.h(0xf09a28);
+            ui.c.fill_rect(Rect::new(hr.x, hr.bottom() - 3.0, hr.w, 3.0), if bus { accent } else { accent.shade(-0.35) });
+            if bus {
+                let b = Rect::new(hr.x + 3.0, hr.y + 3.0, 14.0, 14.0);
+                let hov = ui.hit(b, Action::Mix(MHit::GroupToggle(n)), if g.collapsed { "Show the group's tracks" } else { "Hide the group's tracks" });
+                let col = if hov { ui.t.h(0xffffff) } else { accent };
+                let (cx, cy) = (b.cx(), b.cy());
+                if g.collapsed {
+                    ui.c.fill_polygon(&[(cx - 2.5, cy - 4.0), (cx + 3.5, cy), (cx - 2.5, cy + 4.0)], col);
+                } else {
+                    ui.c.fill_polygon(&[(cx - 4.0, cy - 2.5), (cx + 4.0, cy - 2.5), (cx, cy + 3.5)], col);
+                }
+            }
+        }
     }
 
     // Dark head panel (name, LED, pan) with a rounded bottom.

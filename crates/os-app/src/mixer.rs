@@ -35,7 +35,7 @@ pub fn track_ids(s: &mut State) {
 }
 
 /// Track `t`'s id, for a command.
-fn id_of(s: &State, t: u16) -> Option<u32> {
+pub(crate) fn id_of(s: &State, t: u16) -> Option<u32> {
     track(&s.session, t).map(|m| m.id.0)
 }
 
@@ -71,7 +71,7 @@ fn apply_quietly(s: &mut State, commands: Vec<Command>) {
 }
 
 /// The commands that route track `from` to `to` only: its other routes and sends go.
-fn unroute_all(s: &State, from: u16, keep: Option<u16>) -> Vec<Command> {
+pub(crate) fn unroute_all(s: &State, from: u16, keep: Option<u16>) -> Vec<Command> {
     let Some(m) = track(&s.session, from) else { return Vec::new() };
     let mut dests: Vec<u16> = m.routes.iter().copied().chain(m.send_levels.iter().map(|l| l.0)).filter(|&d| Some(d) != keep).collect();
     dests.sort_unstable();
@@ -92,6 +92,8 @@ pub enum MHit {
     Swap(u16),
     /// The ▲ "route to this track" button.
     Route(u16),
+    /// The collapse button of a group's bus strip: shows or hides the strips of the group's members.
+    GroupToggle(u16),
     /// The small green "^" above a send knob (removes that route).
     Unroute(u16),
     /// "+" after the last strip; title-bar "+" (after the selected track).
@@ -541,6 +543,10 @@ pub fn hit(app: &mut App, h: MHit) -> Option<String> {
         }
         MHit::Led(n) => {
             selection::led_click(s, n, ctrl, shift, app.alt)
+        }
+        MHit::GroupToggle(n) => {
+            crate::group_mix::toggle(s, n);
+            None
         }
         MHit::Polarity(n) => {
             select(s, n, ctrl);
