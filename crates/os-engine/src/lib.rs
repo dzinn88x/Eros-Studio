@@ -28,6 +28,7 @@ pub mod laws;
 pub mod metronome;
 pub mod parallel;
 pub mod sample;
+pub mod spectral;
 pub mod voices;
 pub mod wav;
 

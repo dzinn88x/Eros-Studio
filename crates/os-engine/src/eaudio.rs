@@ -6,12 +6,16 @@
 //!
 //! A sample compiled once from any audio file: a small header with the name, the rate, the channels, the frames, the
 //! root note (only when something knows it: never a made-up default, a sample keeps whatever pitch it has), the tempo
-//! (BPM) and the key found by `os_dsp::analysis` when the file is compiled, then the audio as raw binary: 32-bit floats, little-endian, left and right interleaved. Nothing is
-//! rounded or compressed, so what comes out is exactly the decoded source (and the file is as large as that audio).
-//! (The prompt's idea of a sinusoidal + noise model was not built: it loses sound and is a project of its own.)
+//! (BPM) and the key found by `os_dsp::analysis` when the file is compiled, then the audio.
+//!
+//! The audio is **spectrally compressed** by default (codec `mdct1`, `crate::spectral`): an MDCT, one flat quantiser step
+//! (`2^-13`, noise about -89 dBFS) and a Rice code, so a file is much smaller than the sound it holds and what comes
+//! out differs from the source by that noise. `Codec::Raw` (`f32le`) keeps the decoded source exactly: 32-bit floats,
+//! little-endian, left and right interleaved. A file says which it is in its header (`codec=`).
+//! (The prompt's sinusoidal + noise model was not built: it is a project of its own.)
 //!
 //! ```text
-//! "EAUD"  version u8 (1)  header_len u32 LE  header (UTF-8 lines `key=value`)  frames x 2 x f32 LE
+//! "EAUD"  version u8 (1)  header_len u32 LE  header (UTF-8 lines `key=value`)  audio (by `codec`)
 //! ```
 
 use crate::sample::{Sample, SampleError};
@@ -49,13 +53,37 @@ pub fn is_eaudio(bytes: &[u8]) -> bool {
     bytes.starts_with(MAGIC)
 }
 
-/// `s` as an `.eaudio` file with `meta` (its rate and frames are taken from `s`).
+/// How the audio is stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Codec {
+    /// 32-bit floats, exactly as decoded.
+    Raw,
+    /// Spectral compression with a step of `2^-step_exp` (`crate::spectral`).
+    Spectral { step_exp: u8 },
+}
+
+impl Default for Codec {
+    fn default() -> Codec {
+        Codec::Spectral { step_exp: 13 }
+    }
+}
+
+/// `s` as an `.eaudio` file with `meta` (its rate and frames are taken from `s`), spectrally compressed.
 pub fn encode(s: &Sample, meta: &Meta) -> Result<Vec<u8>, String> {
+    encode_with(s, meta, Codec::default())
+}
+
+/// `encode`, with the audio stored as `codec` says.
+pub fn encode_with(s: &Sample, meta: &Meta, codec: Codec) -> Result<Vec<u8>, String> {
     if s.frames() == 0 {
         return Err("the sample is empty".into());
     }
     let name: String = meta.name.chars().filter(|c| !c.is_control()).collect();
-    let mut header = format!("name={name}\nrate={}\nchannels=2\nframes={}\ncodec=f32le\n", s.rate, s.frames());
+    let mut header = format!("name={name}\nrate={}\nchannels=2\nframes={}\n", s.rate, s.frames());
+    match codec {
+        Codec::Raw => header.push_str("codec=f32le\n"),
+        Codec::Spectral { step_exp } => header.push_str(&format!("codec=mdct1\nstep={step_exp}\n")),
+    }
     if let Some(n) = meta.root_note {
         header.push_str(&format!("root={n}\n"));
     }
@@ -65,20 +93,28 @@ pub fn encode(s: &Sample, meta: &Meta) -> Result<Vec<u8>, String> {
     if let Some(k) = meta.key {
         header.push_str(&format!("key={} {}\n", k.root % 12, if k.minor { "minor" } else { "major" }));
     }
-    let mut out = Vec::with_capacity(9 + header.len() + s.frames() * 8);
+    let audio = match codec {
+        Codec::Raw => {
+            let mut a = Vec::with_capacity(s.frames() * 8);
+            for (l, r) in s.left.iter().zip(&s.right) {
+                a.extend_from_slice(&l.to_le_bytes());
+                a.extend_from_slice(&r.to_le_bytes());
+            }
+            a
+        }
+        Codec::Spectral { step_exp } => crate::spectral::encode(&s.left, &s.right, step_exp),
+    };
+    let mut out = Vec::with_capacity(9 + header.len() + audio.len());
     out.extend_from_slice(MAGIC);
     out.push(VERSION);
     out.extend_from_slice(&(header.len() as u32).to_le_bytes());
     out.extend_from_slice(header.as_bytes());
-    for (l, r) in s.left.iter().zip(&s.right) {
-        out.extend_from_slice(&l.to_le_bytes());
-        out.extend_from_slice(&r.to_le_bytes());
-    }
+    out.extend_from_slice(&audio);
     Ok(out)
 }
 
 /// The header of an `.eaudio` file and where its audio starts.
-fn header(bytes: &[u8]) -> Result<(Meta, usize), String> {
+fn header(bytes: &[u8]) -> Result<(Meta, usize, Codec), String> {
     if !is_eaudio(bytes) {
         return Err("not an .eaudio file".into());
     }
@@ -93,6 +129,7 @@ fn header(bytes: &[u8]) -> Result<(Meta, usize), String> {
     }
     let text = std::str::from_utf8(bytes.get(9..9 + len).ok_or("the .eaudio file is cut short")?).map_err(|_| "the .eaudio header is not text")?;
     let mut m = Meta { name: String::new(), rate: 0, frames: 0, root_note: None, bpm: None, key: None };
+    let (mut codec, mut step) = ("f32le", 13u8);
     for line in text.lines() {
         let Some((k, v)) = line.split_once('=') else { continue };
         match k {
@@ -100,7 +137,11 @@ fn header(bytes: &[u8]) -> Result<(Meta, usize), String> {
             "rate" => m.rate = v.parse().map_err(|_| "rate is not a number")?,
             "frames" => m.frames = v.parse().map_err(|_| "frames is not a number")?,
             "root" => m.root_note = Some(v.parse::<u8>().ok().filter(|&n| n < 128).ok_or("root is not a note")?),
-            "codec" if v != "f32le" => return Err(format!("the .eaudio codec {v:?} is not known to this build")),
+            "codec" => match v {
+                "f32le" | "mdct1" => codec = if v == "mdct1" { "mdct1" } else { "f32le" },
+                _ => return Err(format!("the .eaudio codec {v:?} is not known to this build")),
+            },
+            "step" => step = v.parse::<u8>().ok().filter(|&n| (1..=30).contains(&n)).ok_or("step is not a number from 1 to 30")?,
             "key" => {
                 m.key = v.split_once(' ').and_then(|(r, mode)| {
                     let root = r.parse::<u8>().ok().filter(|&r| r < 12)?;
@@ -114,7 +155,8 @@ fn header(bytes: &[u8]) -> Result<(Meta, usize), String> {
     if m.rate == 0 || m.frames == 0 {
         return Err("the .eaudio header has no rate or length".into());
     }
-    Ok((m, 9 + len))
+    let codec = if codec == "mdct1" { Codec::Spectral { step_exp: step } } else { Codec::Raw };
+    Ok((m, 9 + len, codec))
 }
 
 /// The header of the `.eaudio` file in `bytes`, without decoding the audio.
@@ -124,16 +166,22 @@ pub fn meta(bytes: &[u8]) -> Result<Meta, String> {
 
 /// The sample and the header of the `.eaudio` file in `bytes`.
 pub fn decode(bytes: &[u8]) -> Result<(Sample, Meta), String> {
-    let (m, at) = header(bytes)?;
+    let (m, at, codec) = header(bytes)?;
     let data = &bytes[at..];
-    if m.frames.checked_mul(8) != Some(data.len()) {
-        return Err(format!("the audio holds {} bytes, the header names {} frames", data.len(), m.frames));
-    }
-    let (mut left, mut right) = (Vec::with_capacity(m.frames), Vec::with_capacity(m.frames));
-    for f in data.chunks_exact(8) {
-        left.push(f32::from_le_bytes([f[0], f[1], f[2], f[3]]));
-        right.push(f32::from_le_bytes([f[4], f[5], f[6], f[7]]));
-    }
+    let (left, right) = match codec {
+        Codec::Raw => {
+            if m.frames.checked_mul(8) != Some(data.len()) {
+                return Err(format!("the audio holds {} bytes, the header names {} frames", data.len(), m.frames));
+            }
+            let (mut left, mut right) = (Vec::with_capacity(m.frames), Vec::with_capacity(m.frames));
+            for f in data.chunks_exact(8) {
+                left.push(f32::from_le_bytes([f[0], f[1], f[2], f[3]]));
+                right.push(f32::from_le_bytes([f[4], f[5], f[6], f[7]]));
+            }
+            (left, right)
+        }
+        Codec::Spectral { step_exp } => crate::spectral::decode(data, m.frames, step_exp)?,
+    };
     Ok((Sample { rate: m.rate, left, right }, m))
 }
 
@@ -180,7 +228,7 @@ mod tests {
         m.key = Some(os_dsp::analysis::Key { root: 6, minor: true });
         let with_root = Meta { root_note: Some(57), ..m.clone() };
         assert_eq!(meta(&encode(&s, &with_root).unwrap()).unwrap().root_note, Some(57));
-        let bytes = encode(&s, &m).unwrap();
+        let bytes = encode_with(&s, &m, Codec::Raw).unwrap();
         assert!(is_eaudio(&bytes) && bytes.len() > s.frames() * 8);
         let (back, bm) = decode(&bytes).unwrap();
         assert_eq!(bm, m);
@@ -189,6 +237,22 @@ mod tests {
         assert_eq!(back.left, s.left);
         assert_eq!(back.right, s.right);
         assert_eq!(meta(&bytes).unwrap().name, "Piano_Chord_Cm");
+    }
+
+    /// The default coding: smaller than the raw file, the sound within the noise of the step, the header kept.
+    #[test]
+    fn spectral_is_the_default_and_smaller() {
+        let s = tone(200_000);
+        let mut m = Meta::new("Loop", 44100, s.frames());
+        m.bpm = Some(100.0);
+        let (spectral, raw) = (encode(&s, &m).unwrap(), encode_with(&s, &m, Codec::Raw).unwrap());
+        assert!(spectral.len() * 3 < raw.len(), "{} against {}", spectral.len(), raw.len());
+        let (back, bm) = decode(&spectral).unwrap();
+        assert_eq!((bm.bpm, bm.name.as_str(), back.frames()), (Some(100.0), "Loop", 200_000));
+        let n = (2 * s.frames()) as f64;
+        let sq: f64 = s.left.iter().zip(&back.left).chain(s.right.iter().zip(&back.right)).map(|(a, b)| f64::from(a - b).powi(2)).sum();
+        let rms = (sq / n).sqrt();
+        assert!(rms < 6.0e-5 && rms > 0.0, "noise {rms} rms (-{} dBFS)", -20.0 * rms.log10());
     }
 
     #[test]
@@ -200,7 +264,7 @@ mod tests {
         assert!(decode(&newer).unwrap_err().contains("newer"));
         assert!(decode(&good[..good.len() / 2]).is_err());
         let mut codec = good.clone();
-        let at = codec.windows(5).position(|w| w == b"f32le").unwrap();
+        let at = codec.windows(5).position(|w| w == b"mdct1").unwrap();
         codec[at..at + 5].copy_from_slice(b"flacx");
         assert!(decode(&codec).unwrap_err().contains("codec"));
         let mut huge = good.clone();
