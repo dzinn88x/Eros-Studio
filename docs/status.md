@@ -11,6 +11,18 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 
 
 
+## Eros logo and icons (2026-12-21)
+
+- `tools/logo/eros_icons.py` cuts the rounded tile out of `assets/icon/eros-studio-logo.png` and writes the app icon
+  (`erosstudio.ico` 16-256 px, `erosstudio.png` 256 px, `erosstudio.icns` up to 1024 px) plus nightly copies, Linux
+  hicolor PNGs 16-512 px, and document icons for `.eros` and `.eaudio` (`assets/icons/hicolor/*/mimetypes/`). The window,
+  taskbar, exe resource and desktop entry already read those file names, so they now show the Eros logo.
+- Done as committed files made by a script, not by a `build.rs` (no new build dependency; run the script when the logo changes).
+- Tested: the script runs; icons checked by eye (app icon and both document icons); `cargo check -p erosstudio` builds.
+- Not done: the `.car` macOS asset catalogs (need Xcode) are still the old art; the startup splash and About box still draw
+  the old vector mark (`os-session/src/logo.rs`); the document icons and a MIME definition are not installed by the
+  packaging yet, so `.eros` files do not get the icon in a file manager; not seen in a real window on any OS.
+
 ## Eros themes: Eros Obsidian, `.ethemes`, `.eskin` (2026-12-21)
 
 - A new install starts in **Eros Obsidian** (dark, accents #FF2E4C / #D92682 / #7C4DFF). Also built in: Eros Midnight
