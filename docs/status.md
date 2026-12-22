@@ -13,20 +13,28 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 
 ## Eros Sampler: `.eaudio` files (2026-12-22)
 
-- `.eaudio` (`os_engine::eaudio`): header (name, rate, frames, optional root note, the BPM and the key found by `os_dsp::analysis` when compiled) + the audio as raw binary, 32-bit
-  float little-endian, stereo interleaved. Exact (nothing rounded or compressed) but as large as the audio. `codec=` in
-  the header leaves room for a compressed coding later. Read by `sample::load` by its first bytes, so every place that
-  loads a sample (sampler, rack, library) opens it; the file dialogs and the browser list `.eaudio`.
-- **No root note is invented.** The prompt asked for C5 on every file; that was dropped on the owner's word, since a
-  sample in another note would lose its pitch. `root` is written only when something knows it (nothing does yet); the
-  sampler's own Root note setting is unchanged.
-- The Sampler compiles each file it loads to `<user folder>/eaudio/<name>.eaudio` on a background thread, once per file and
-  session (kept when already there and not older). The sampler still plays from the original file.
-- Tested: os-engine 402 (round trip exact, bad and truncated files, unknown codec, WAV compiled and loaded back, file kept
-  on a second compile), lemon-sampler 82, browser tests, clippy workspace clean.
-- Not done from the prompt: the sinusoidal + noise model (f0, partials, transient) and re-synthesis, dropping the PCM
-  from RAM, playing from the `.eaudio` object, embedding it in `.eros`, formant shift / math time-stretch, progress bar,
-  the `[ .EAUDIO CORE | ROOT ]` badge, export button, `.emodule` input. Not tested by ear or with a real sampler window.
+- `.eaudio` (`os_engine::eaudio`): header (name, rate, frames, the BPM and key found by `os_dsp::analysis` when
+  compiled, a root note only when something knows it) + the audio. Default coding **`mdct1`, spectral compression**
+  (`os_engine::spectral`, written for Eros Studio): mid/side, 2048-sample sine-window MDCT blocks, one flat quantiser
+  step of 2^-13 (noise about -89 dBFS rms, whatever the sound), Rice coding in bands of 16 (empty bands cost 5 bits). It is
+  lossy: the tests measure noise under 6e-5 rms and a file under a third of the raw size for a tone with a little noise;
+  real music was not measured. `codec=f32le` (raw 32-bit float, exact) is still readable and writable (`Codec::Raw`).
+- **No root note is invented** (the prompt's forced C5 was dropped on the owner's word). `root` is written only when known.
+- Every sample the Sampler loads is compiled in the background to `<user folder>/eaudio/<name>.eaudio` (once per file and
+  session). The Sampler still plays from the original file.
+- **Inside the `.eros`:** saving an `.eros` writes the samples the channels use as `.eaudio` files in an `ERex` event
+  (`EMBEDDED_AUDIO` = 208; an FLP keeps paths only). Opening takes them into `<user folder>/embedded/<hash>.eaudio` and the
+  sample loader (`sample::load`, `SampleLibrary::resolve`) uses that copy for a path whose own file is not there. The
+  original file wins when it exists, so a project on its own machine plays the original, not the compressed copy.
+  Samples are encoded once per file and kept in memory, so a second save is quick; the first save of a project with many
+  long samples takes as long as encoding them.
+- Tested: os-engine (spectral round trip at a fine step > 120 dB, default step, silence/clicks/1..3000 frame sounds,
+  corrupted and cut data give errors, no panics; eaudio exact raw round trip, bad headers, WAV compile); os-session: an
+  `.eros` with a sample, original deleted, the copy loads through `sample::load` and `SampleLibrary`; clippy clean.
+- Not done from the prompt: the sinusoidal + noise model and re-synthesis, playing from the `.eaudio` object instead of the
+  file, dropping the PCM from RAM, formant shift and math time-stretch, progress bar, the `[ .EAUDIO CORE ]` badge, export
+  button, `.emodule` input. Samples that live only in a plugin's own state (not in a channel's path) are not embedded.
+  The Sampler's analysis of a missing-original project was not tried in a real window; no listening test of the codec.
 
 ## Eros logo and icons (2026-12-21)
 

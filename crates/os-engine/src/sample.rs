@@ -99,9 +99,45 @@ pub fn load_shared(path: &Path) -> Result<Arc<Sample>, SampleError> {
     Ok(s)
 }
 
+fn embedded_map() -> &'static std::sync::Mutex<HashMap<String, PathBuf>> {
+    static MAP: OnceLock<std::sync::Mutex<HashMap<String, PathBuf>>> = OnceLock::new();
+    MAP.get_or_init(Default::default)
+}
+
+fn embedded_key(project_path: &str) -> String {
+    project_path.replace('\\', "/").to_lowercase()
+}
+
+/// The project being open keeps `project_path`'s sample inside itself, as the `.eaudio` file `file`: used when the path's
+/// own file is not there (`load`, `SampleLibrary::resolve`).
+pub fn set_embedded(project_path: &str, file: PathBuf) {
+    if let Ok(mut m) = embedded_map().lock() {
+        m.insert(embedded_key(project_path), file);
+    }
+}
+
+/// Forgets the samples of the project that was open (a project is opening).
+pub fn clear_embedded() {
+    if let Ok(mut m) = embedded_map().lock() {
+        m.clear();
+    }
+}
+
+/// The `.eaudio` file that stands for the project's sample `project_path`, when the open project holds one.
+pub fn embedded(project_path: &str) -> Option<PathBuf> {
+    embedded_map().lock().ok()?.get(&embedded_key(project_path)).cloned()
+}
+
 /// Decodes a WAV (PCM or Vorbis-in-WAV) / FLAC / Ogg Vorbis / WavPack / MP3 / AIFF / M4A (AAC or ALAC) file.
 pub fn load(path: &Path) -> Result<Sample, SampleError> {
-    let bytes = std::fs::read(path).map_err(|source| SampleError::Io { path: path.to_owned(), source })?;
+    // A file that is not there is read from the project's own copy of it, when the open project holds one.
+    let bytes = match std::fs::read(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => match embedded(&path.to_string_lossy()).and_then(|f| std::fs::read(f).ok()) {
+            Some(b) => b,
+            None => return Err(SampleError::Io { path: path.to_owned(), source: e }),
+        },
+        other => other.map_err(|source| SampleError::Io { path: path.to_owned(), source })?,
+    };
     let decode_err = |message: String| SampleError::Decode { path: path.to_owned(), message };
     // An `.eaudio` file (`crate::eaudio`), by its first bytes.
     if crate::eaudio::is_eaudio(&bytes) {
@@ -744,13 +780,14 @@ impl SampleLibrary {
         } else {
             Self::local_path(&expand_env(project_path))
         };
+        let own = |p: PathBuf| embedded(project_path).filter(|_| !p.exists()).unwrap_or(p);
         if !reachable(&path) {
-            return Some(by_name(&path).unwrap_or(path));
+            return Some(own(by_name(&path).unwrap_or(path)));
         }
         if path.exists() {
             return Some(path);
         }
-        Some(match_case(&path).or_else(|| by_name(&path)).unwrap_or(path))
+        Some(own(match_case(&path).or_else(|| by_name(&path)).unwrap_or(path)))
     }
 
     /// Whether a project's sample path starts with one of the install folder's placeholders (in any case).

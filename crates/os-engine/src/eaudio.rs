@@ -185,6 +185,42 @@ pub fn decode(bytes: &[u8]) -> Result<(Sample, Meta), String> {
     Ok((Sample { rate: m.rate, left, right }, m))
 }
 
+/// The `.eaudio` bytes of the audio file at `path` (no tempo or key search: only for keeping the audio inside a project),
+/// made once per file and kept while the file is unchanged.
+pub fn embed_bytes(path: &Path) -> Result<std::sync::Arc<Vec<u8>>, String> {
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex, OnceLock};
+    type Memo = Mutex<HashMap<PathBuf, ((u64, Option<std::time::SystemTime>), Arc<Vec<u8>>)>>;
+    static MEMO: OnceLock<Memo> = OnceLock::new();
+    let memo = MEMO.get_or_init(Default::default);
+    let stamp = std::fs::metadata(path).map(|m| (m.len(), m.modified().ok())).map_err(|e| e.to_string())?;
+    if let Some(b) = memo.lock().ok().and_then(|m| m.get(path).filter(|(s, _)| *s == stamp).map(|(_, b)| b.clone())) {
+        return Ok(b);
+    }
+    let s = crate::sample::load(path).map_err(|e| e.to_string())?;
+    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let bytes = Arc::new(encode(&s, &Meta::new(&stem, s.rate, s.frames()))?);
+    if let Ok(mut m) = memo.lock() {
+        m.insert(path.to_owned(), (stamp, bytes.clone()));
+    }
+    Ok(bytes)
+}
+
+/// Writes the `.eaudio` file `bytes` into `dir` under a name made from its content (the same bytes, the same file),
+/// unless it is there; its path. The bytes must be a readable `.eaudio` file.
+pub fn extract(bytes: &[u8], dir: &Path) -> Result<PathBuf, String> {
+    meta(bytes)?;
+    let hash = bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
+    let dest = dir.join(format!("{hash:016x}.eaudio"));
+    if dest.metadata().is_ok_and(|m| m.len() == bytes.len() as u64) {
+        return Ok(dest);
+    }
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let tmp = dir.join(format!("{hash:016x}.part"));
+    std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, &dest)).map_err(|e| e.to_string())?;
+    Ok(dest)
+}
+
 /// Compiles the audio file `src` into `<dir>/<name>.eaudio` (the file's own name; kept when it is there already and not
 /// older than `src`), with no root note; the new file's path. A `.eaudio` source is returned as it is.
 pub fn compile(src: &Path, dir: &Path) -> Result<PathBuf, SampleError> {

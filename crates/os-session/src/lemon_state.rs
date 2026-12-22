@@ -145,6 +145,7 @@ pub fn events_in(s: &crate::session::Session, plugins: &Plugins, looks: &Looks) 
     v.push(features(s));
     v.extend(extra_slots(s));
     v.extend(pitch_ranges(s));
+    v.extend(embedded_audio(s));
     v.push(object_ids(s));
     v
 }
@@ -152,7 +153,7 @@ pub fn events_in(s: &crate::session::Session, plugins: &Plugins, looks: &Looks) 
 /// `saved_form` on the session, with the interface's choices `looks`.
 pub fn saved_form_in(s: &crate::session::Session, plugins: &Plugins, looks: &Looks) -> Vec<u8> {
     let mut b = Vec::new();
-    for e in events_in(s, plugins, looks).into_iter().filter(|e| e.id != lemon::KEY_FOCUS && e.id != lemon::OBJECT_IDS)
+    for e in events_in(s, plugins, looks).into_iter().filter(|e| e.id != lemon::KEY_FOCUS && e.id != lemon::OBJECT_IDS && e.id != lemon::EMBEDDED_AUDIO)
     {
         b.push(e.id);
         b.extend_from_slice(e.data().unwrap_or_default());
@@ -177,6 +178,13 @@ pub fn apply_session(s: &mut crate::session::Session, file: &FlpFile) {
                 c.misc.pitch_range = range.clamp(1, 48);
             }
         }
+    }
+    // The project's own copies of its samples, before anything loads them.
+    os_engine::sample::clear_embedded();
+    if let Some(d) = read(lemon::EMBEDDED_AUDIO)
+        && let Some(dir) = os_paths::user_dir().map(|u| u.join("embedded"))
+    {
+        read_embedded_audio(&d[1..], &dir);
     }
     // The effects past FL's ten slots first: names, colours and ids below refer to them.
     if let Some(d) = read(lemon::EXTRA_SLOTS) {
@@ -337,6 +345,54 @@ fn read_icons(s: &mut crate::session::Session, d: &[u8]) {
         };
         if let Some(to) = to {
             *to = Some(name.to_string());
+        }
+    }
+}
+
+/// [`lemon::EMBEDDED_AUDIO`]: a u32 count, then per sample its path (u16 length, bytes) as the project names it and its
+/// `.eaudio` file (u32 length, bytes). The samples the channels use that can be read; `None` when there are none.
+fn embedded_audio(s: &crate::session::Session) -> Option<Event> {
+    let mut seen = std::collections::HashSet::new();
+    let mut entries: Vec<(&str, std::sync::Arc<Vec<u8>>)> = Vec::new();
+    for path in s.project.channels.iter().filter_map(|c| c.sample_path.as_deref()).filter(|p| !p.trim().is_empty()) {
+        if !seen.insert(path) || path.len() > usize::from(u16::MAX) {
+            continue;
+        }
+        let file = crate::plugins::resolve_sample(&s.settings, path);
+        // A sample that is only in this project's own copy is kept as that copy.
+        let bytes = match os_engine::eaudio::embed_bytes(std::path::Path::new(&file)) {
+            Ok(b) => b,
+            Err(_) => match os_engine::sample::embedded(path).and_then(|f| std::fs::read(f).ok()) {
+                Some(b) => std::sync::Arc::new(b),
+                None => continue,
+            },
+        };
+        entries.push((path, bytes));
+    }
+    if entries.is_empty() {
+        return None;
+    }
+    let mut b = start(entries.len());
+    for (path, bytes) in entries {
+        b.extend_from_slice(&(path.len() as u16).to_le_bytes());
+        b.extend_from_slice(path.as_bytes());
+        b.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+        b.extend_from_slice(&bytes);
+    }
+    Some(Event::new(lemon::EMBEDDED_AUDIO, Value::var(b)))
+}
+
+/// Takes the samples out of a [`lemon::EMBEDDED_AUDIO`] payload into `dir` (the user folder's `embedded`) (a file made
+/// from its content, written once) and tells the sample loader which path each stands for.
+fn read_embedded_audio(d: &[u8], dir: &std::path::Path) {
+    let mut r = Reader(d);
+    for _ in 0..r.u32().unwrap_or(0) {
+        let Some(n) = r.u16() else { break };
+        let Some(path) = r.take(usize::from(n)).and_then(|b| std::str::from_utf8(b).ok()) else { break };
+        let Some(len) = r.u32() else { break };
+        let Some(bytes) = r.take(len as usize) else { break };
+        if let Ok(file) = os_engine::eaudio::extract(bytes, dir) {
+            os_engine::sample::set_embedded(path, file);
         }
     }
 }
@@ -817,6 +873,42 @@ mod tests {
         // Newly allocated ids after reopen must sit strictly above all restored ids.
         assert!(reopened.control.ids.fresh().0 > 456);
         assert!(reopened.control.ids.part().0 > crate::control::ids::PARTS + 99);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A project keeps its samples inside itself: after the original files are gone, the paths still load, from the copies.
+    #[test]
+    fn samples_are_kept_inside_the_eros_file() {
+        let d = dir("embedded_audio");
+        let wav = d.join("Pluck_Note.wav");
+        let pcm: Vec<f32> = (0..20_000).flat_map(|i| [(i as f32 * 0.07).sin() * 0.5, (i as f32 * 0.04).cos() * 0.3]).collect();
+        os_engine::wav::write_f32_stereo(&mut std::fs::File::create(&wav).unwrap(), 44100, &pcm).unwrap();
+        let st = crate::settings_file::SettingsStore::memory();
+        let mut s = crate::session::Session::new(crate::projects::default_project(&st), crate::transport::Transport::new(None), st);
+        let path = wav.to_string_lossy().into_owned();
+        let tpl = crate::projects::test_project().channels[0].clone();
+        s.project.get_mut().channels.extend([tpl.clone(), tpl]);
+        s.project.get_mut().channels[0].sample_path = Some(path.clone());
+        s.project.get_mut().channels[1].sample_path = Some(d.join("gone.wav").to_string_lossy().into_owned());
+        let file = d.join("song.eros");
+        let (res, msg) = crate::project_io::save(&mut s, &file);
+        assert!(res.is_ok(), "{msg}");
+        let (read, _, _) = crate::project_io::read(&file).unwrap();
+        let payload = os_flp::lemon::data(&read, os_flp::lemon::EMBEDDED_AUDIO).expect("the samples are in the file");
+        // One sample only: the second path names no file.
+        assert_eq!(u32::from_le_bytes(payload[1..5].try_into().unwrap()), 1);
+        let raw = std::fs::metadata(&wav).unwrap().len();
+        assert!(payload.len() as u64 * 2 < raw, "{} kept for {raw} of audio", payload.len());
+        // The original goes; the project's copy stands in for it.
+        std::fs::remove_file(&wav).unwrap();
+        os_engine::sample::clear_embedded();
+        assert!(os_engine::sample::load(&wav).is_err());
+        super::read_embedded_audio(&payload[1..], &d.join("embedded"));
+        let back = os_engine::sample::load(&wav).expect("the embedded copy loads");
+        assert_eq!(back.frames(), 20_000);
+        let mut lib = os_engine::SampleLibrary::new(None);
+        assert_eq!(lib.get(&path).map(|s| s.frames()), Some(20_000));
+        os_engine::sample::clear_embedded();
         let _ = std::fs::remove_dir_all(&d);
     }
 }

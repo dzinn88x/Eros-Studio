@@ -65,6 +65,9 @@ pub const EXTRA_SLOTS: u8 = 206;
 /// `ERex` event: the pitch range of the channels whose knob does not have FL's default of 2 semitones (a channel's
 /// place and the semitones either way, 1..=48), where an FLP keeps none.
 pub const PITCH_RANGES: u8 = 207;
+/// `ERex` event: the samples the channels use, each as an `.eaudio` file (spectrally compressed) with the path the project
+/// names it by, so the project plays where the original files are missing (an `.eros` only; an FLP keeps paths).
+pub const EMBEDDED_AUDIO: u8 = 208;
 
 /// Whether `file` is an `.eros` (or older `.lemon`) file: its first chunk is `ERhd` (`LMhd`).
 pub fn is_lemon(file: &FlpFile) -> bool {
