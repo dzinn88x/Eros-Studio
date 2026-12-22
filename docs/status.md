@@ -116,6 +116,10 @@ Plugin names: every built-in "Lemon <plugin>" is now "Eros <plugin>" (display na
   drop and the command line. Save on either never writes over it: it asks for a name and offers the same one with
   `.eros`; the saving writes the new chunks. Backups and templates with the old names are still found.
 - The Windows file association registers `.eros` as well as `.lemon` and `.flp`.
+- (2026-12-22, EROS_SAVE check) The Open dialog offers "All supported projects" (the default, `.eros` first in its label), "Eros Studio project (*.eros)",
+  the old `.lemon` format and FL Studio's `.flp`. A typed name without an extension is saved as `.eros`. Tests added:
+  `a_project_name_without_an_extension_gets_eros`, `an_eros_path_on_the_command_line_and_a_drop_open_the_project`.
+  A drop with unsaved changes asks first (`ask_discard`, existing; not covered by a new test).
 - Tested: `a_legacy_lemon_file_is_read_and_rewritten_as_eros` (os-flp), `legacy_lemon_projects_open_and_save_as_eros`
   and the renamed save tests (os-app); os-session and os-app suites pass. Not tested: the Windows registry writes
   (only their list), a double click from a file manager.

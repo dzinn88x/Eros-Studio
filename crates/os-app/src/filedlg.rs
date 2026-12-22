@@ -764,6 +764,19 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    /// A project name typed without an extension is saved as `.eros`; one typed with `.flp` or `.lemon` is not changed.
+    #[test]
+    fn a_project_name_without_an_extension_gets_eros() {
+        let d = tmp("save-eros");
+        let mut f = FileDlg::new(Mode::Save, "Save", "test-save-eros", Then::Nothing).filter("Eros Studio project", &["eros"]).start(Some(&d)).name("Untitled.eros").opened();
+        f.name.set("MeuBeat");
+        assert_eq!(f.accept(), Outcome::Done(d.join("MeuBeat.eros")));
+        f.name.set("MeuBeat.EROS");
+        assert_eq!(f.accept(), Outcome::Done(d.join("MeuBeat.EROS")));
+        f.name.set("Old.lemon");
+        assert_eq!(f.accept(), Outcome::Done(d.join("Old.lemon.eros")));
+    }
+
     #[test]
     fn save_adds_the_extension_and_asks_before_replacing() {
         let d = tmp("save");

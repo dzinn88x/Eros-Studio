@@ -1956,7 +1956,7 @@ impl App {
         self.save_file_dialog(next);
     }
 
-    /// The Save project as dialog, starting in the project's folder with its name (an FLP's with `.lemon`).
+    /// The Save project as dialog, starting in the project's folder with its name (an FLP's or an old `.lemon` one's with `.eros`).
     pub fn save_file_dialog(&mut self, next: Option<crate::dialog::Next>) {
         use crate::filedlg::{FileDlg, Mode};
         use crate::project_files::{as_eros, EXT};
@@ -2500,12 +2500,15 @@ impl App {
     fn open_dialog(&mut self) {
         let start = self.state.session.path.as_ref().and_then(|p| p.parent().map(std::path::Path::to_path_buf));
         let dlg = crate::filedlg::FileDlg::new(crate::filedlg::Mode::Open, "Open project", "project", crate::dialog::Then::OpenProject)
-            .filter("Eros Studio project", &["eros", "lemon", "flp", "zip"])
+            .filter("All supported projects", &["eros", "lemon", "flp", "zip"])
+            .filter("Eros Studio project", &["eros"])
+            .filter("Eros Studio project, old format", &["lemon"])
+            .filter("FL Studio project", &["flp"])
             .start(start.as_deref());
         self.file_dialog(dlg);
     }
 
-    /// FILE > Save new version (Ctrl+N): saves next to the project as "name_2.lemon", "name_3.lemon", ... (the first
+    /// FILE > Save new version (Ctrl+N): saves next to the project as "name_2.eros", "name_3.eros", ... (the first
     /// free number; an FLP's versions too), which becomes the project's file. A project without a file asks for a name.
     fn save_new_version(&mut self) {
         let Some(path) = self.state.session.path.clone() else { return self.save(true) };
@@ -14460,7 +14463,8 @@ mod tests {
             let r = hit_rect(&app, &Action::Dlg(DHit::Filter));
             click(&mut app, &mut c, r);
             assert!(top_file(&app).filter_open);
-            let r = hit_rect(&app, &Action::Dlg(DHit::FilterItem(1)));
+            // The Open dialog's types come first (all supported, `.eros`, old `.lemon`, `.flp`), then "All files".
+            let r = hit_rect(&app, &Action::Dlg(DHit::FilterItem(4)));
             click(&mut app, &mut c, r);
             assert_eq!(top_file(&app).entries.len(), 42);
             // Typing a name that is not there is refused in the status; Backspace edits.
@@ -16210,6 +16214,26 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+
+    /// The program started with an `.eros` path (what a double click or `erosstudio song.eros` does) opens it, and a
+    /// drop of one with no unsaved change opens it at once (prompt EROS_SAVE).
+    #[test]
+    fn an_eros_path_on_the_command_line_and_a_drop_open_the_project() {
+        let dir = std::env::temp_dir().join(format!("os_eros_cli_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut app = App::new(None);
+        app.state.set_tempo(97.0);
+        app.save_to(dir.join("Beat.eros"));
+        let started = App::new(Some(dir.join("Beat.eros")));
+        assert_eq!(started.state.tempo(), 97.0);
+        assert_eq!(started.state.session.path.as_deref(), Some(dir.join("Beat.eros").as_path()));
+        let mut other = App::new(None);
+        assert!(!other.unsaved());
+        other.drop_file(dir.join("Beat.eros"));
+        assert_eq!(other.state.tempo(), 97.0, "a dropped .eros opens");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// An older .lemon project opens as before and is never saved over: Save asks for a name, offering the same with
     /// .eros, and the original is left as it was (spec: flp/lemon-format.md; prompt EROS_SAVE).
