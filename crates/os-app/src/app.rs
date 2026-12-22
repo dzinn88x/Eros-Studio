@@ -4236,6 +4236,9 @@ impl App {
         if crate::note_props::follow(s) {
             self.invalidate();
         }
+        if crate::browser_detect::changed() {
+            self.invalidate();
+        }
         self.control_tick();
         self.plugin_tick();
         // Playback loops over the time selection, as it is now (spec: ui/recording.md §5).

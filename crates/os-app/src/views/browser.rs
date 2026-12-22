@@ -807,6 +807,19 @@ fn paint_wave(ui: &mut Ui, s: &State, sample: &str, slot: Rect, list: Rect) {
     } else {
         ui.c.fill_polygon(&[(cx - 2.5, cy - 3.0), (cx + 2.5, cy), (cx - 2.5, cy + 3.0)], t.s(0x000000));
     }
+    // The tempo and key found for this file (`crate::browser_detect`), as badges beside the button; while they are being
+    // found nothing is drawn.
+    if let Some(crate::browser_detect::State::Done(found)) = crate::browser_detect::get(Path::new(&file)) {
+        let f = os_ui::Font::new(12);
+        let mut x = b.right() + 6.0;
+        for text in crate::browser_detect::badges(&found) {
+            let w = ui.c.text_width(f, &text) + 10.0;
+            let r = Rect::new(x, b.y, w, b.h);
+            ui.c.fill_rrect(r, 3.0, t.s(0x0f1519));
+            ui.c.text_center(f, r, t.text, &text);
+            x += w + 4.0;
+        }
+    }
     // The rate and bit depth (and the tempo an `acid` chunk gives), bottom right.
     if let Some(w) = &wave {
         let mut info = crate::wav_facts::rate_text(w.rate);
@@ -864,10 +877,25 @@ fn paint_info(ui: &mut Ui, s: &State, path: &Path, r: Rect) {
     let date = md.and_then(|m| m.modified().ok()).map(date_text).unwrap_or_default();
     let f = os_ui::Font::new(13);
     let (lx, vx, lh) = (r.x + 5.0, r.x + 40.0, 15.0);
-    let vw = r.right() - vx - 4.0;
+    let mut vw = r.right() - vx - 4.0;
+    let mut size_line = size_text(size);
+    // A PNG or JPEG (or a folder's cover) shows its picture at the right (`crate::browser_image`, decoded on a thread of its own) and its size in pixels.
+    // A folder with a cover picture in it (`cover.png`, `folder.jpg`, ...) shows that.
+    let pic = if dir { crate::browser_image::cover_of(path) } else { Some(path.to_path_buf()).filter(|p| crate::browser_image::is_picture(p)) };
+    if let Some(pic) = pic {
+        let (thumb, _) = crate::browser_image::get(&pic);
+        let slot = Rect::new(r.right() - 84.0, r.y + 4.0, 80.0, r.h - 8.0);
+        vw -= 84.0;
+        if let Some(t) = thumb {
+            let k = (slot.w / t.w as f32).min(slot.h / t.h as f32).min(1.0);
+            let (dw, dh) = (t.w as f32 * k, t.h as f32 * k);
+            ui.c.image(Rect::new(slot.x + (slot.w - dw) / 2.0, slot.y + (slot.h - dh) / 2.0, dw, dh), t.w, t.h, &t.px);
+            size_line += &format!(", {} x {} px", t.full.0, t.full.1);
+        }
+    }
     let mut y = r.y + 3.0;
     let title = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
-    for (k, v) in [("Title", title), ("Date", date), ("Size", size_text(size))] {
+    for (k, v) in [("Title", title), ("Date", date), ("Size", size_line)] {
         ui.c.text(f, lx, y, t.text_dim, k);
         ui.c.text_clip(f, vx, y, vw, t.text, &v);
         y += lh;

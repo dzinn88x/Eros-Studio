@@ -11,6 +11,27 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 
 
 
+## Browser: tempo and key badges, picture thumbnails (2026-12-22)
+
+- Selecting a sample in the browser shows its tempo and key as badges beside the play button of the waveform panel ("128 BPM"
+  or "One-Shot", "F# Minor"). They are found on a background thread (`crate::browser_detect`): an `.eaudio` file's header
+  gives them, any other file is decoded and analysed with `os_dsp::analysis`; a sound under 2 s is a one-shot (no tempo).
+  Results are kept in memory and in `browser-analysis.txt` in the user folder (up to 4000 files), keyed by path, length and
+  modification time (not a content hash: hashing every file would cost more than it saves), so a file seen before shows
+  its badges at once. Detecting a file in the `.eaudio` library also writes the result into its header.
+- Selecting a PNG or JPEG shows its thumbnail, pixel size and file size in the info panel; a folder with `cover`, `folder`
+  or `artwork` (PNG or JPEG) shows that picture (`crate::browser_image`: decoded on a thread, thumbnails up to 160 px, the last
+  24 kept).
+- `.eaudio` was already listed and drags like other samples.
+- Tested: detection on a short A tone (one-shot, key A), a 120 BPM click track (tempo 120 or its half), `.eaudio` header
+  reading, cache line round trips and bad lines, thumbnails of a PNG and of a file that is not a picture, folder cover
+  finding; os-app browser tests; clippy clean. Not seen on screen: the badges' look, the thumbnail's place in the panel.
+- Not done from the prompt: WebP, GIF and SVG pictures; "set as project cover", "use as wallpaper" and "use as pack cover"
+  actions; the tabs (All, Projects, Audio, ...) and favourites for files (the browser keeps its own tabs and the plugin
+  favourites); icons for formats that do not exist in this program (`.esynth`, `.ebass`, `.edrumkit`, `.evoice`, `.erythm`,
+  `.emp`, `.esbundle`, `.emodule`, the Eros FX presets); a LRU texture cache beyond the thumbnails; a separate preview
+  channel in the mixer beyond the existing preview track.
+
 ## Eros Sampler: `.eaudio` files (2026-12-22)
 
 - `.eaudio` (`os_engine::eaudio`): header (name, rate, frames, the BPM and key found by `os_dsp::analysis` when
