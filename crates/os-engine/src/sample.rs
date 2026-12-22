@@ -103,6 +103,10 @@ pub fn load_shared(path: &Path) -> Result<Arc<Sample>, SampleError> {
 pub fn load(path: &Path) -> Result<Sample, SampleError> {
     let bytes = std::fs::read(path).map_err(|source| SampleError::Io { path: path.to_owned(), source })?;
     let decode_err = |message: String| SampleError::Decode { path: path.to_owned(), message };
+    // An `.eaudio` file (`crate::eaudio`), by its first bytes.
+    if crate::eaudio::is_eaudio(&bytes) {
+        return crate::eaudio::decode(&bytes).map(|(s, _)| s).map_err(decode_err);
+    }
     if let Some(vw) = vorbis_in_wav(&bytes) {
         let mut s = decode(vw.ogg.to_vec(), Some("ogg")).map_err(decode_err)?;
         if let Some(frames) = vw.fact_frames {

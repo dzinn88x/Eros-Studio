@@ -175,6 +175,27 @@ impl Default for Shared {
     }
 }
 
+/// Compiles the audio file just loaded into the user's `.eaudio` library (`<user folder>/eaudio/<name>.eaudio`, see
+/// `os_engine::eaudio`) on a background thread, once per file and session: the sampler's own sound is unchanged and no
+/// thread of the sampler waits for it. Does nothing in tests, for an `.eaudio` file, or with no user folder.
+fn compile_eaudio(path: &Path) {
+    static DONE: std::sync::OnceLock<Mutex<std::collections::HashSet<std::path::PathBuf>>> = std::sync::OnceLock::new();
+    if cfg!(test) || path.extension().is_some_and(|e| e.eq_ignore_ascii_case("eaudio")) {
+        return;
+    }
+    let Some(dir) = os_paths::user_dir().map(|d| d.join("eaudio")) else { return };
+    let fresh = DONE.get_or_init(Default::default).lock().is_ok_and(|mut d| d.insert(path.to_path_buf()));
+    if !fresh {
+        return;
+    }
+    let path = path.to_path_buf();
+    let _ = std::thread::Builder::new().name("eaudio-compile".into()).spawn(move || {
+        if let Err(e) = os_engine::eaudio::compile(&path, &dir) {
+            nice_log!("Eros Sampler: .eaudio: {e}");
+        }
+    });
+}
+
 /// Whether a sample file has a loop of its own that the voices play while "Use loop points" is on (the `smpl` loop
 /// `source_info` reads): the host's note rules hand such a voice its note's end (`os_engine::SampleLibrary::
 /// loop_reader`).
@@ -358,6 +379,7 @@ impl Shared {
         let s = if on_disk { None } else { Some(os_engine::sample::load_shared(p).map_err(|e| e.to_string())?) };
         self.bits.store(bits, Ordering::Release);
         self.set_file(s, path, source, layout, params);
+        compile_eaudio(p);
         Ok(())
     }
 

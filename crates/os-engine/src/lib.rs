@@ -18,6 +18,7 @@
 
 pub mod chain;
 pub mod clock;
+pub mod eaudio;
 pub mod effects;
 pub mod engine;
 pub mod envelope;

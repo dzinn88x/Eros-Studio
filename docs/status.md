@@ -11,6 +11,23 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 
 
 
+## Eros Sampler: `.eaudio` files (2026-12-22)
+
+- `.eaudio` (`os_engine::eaudio`): header (name, rate, frames, optional root note, the BPM and the key found by `os_dsp::analysis` when compiled) + the audio as raw binary, 32-bit
+  float little-endian, stereo interleaved. Exact (nothing rounded or compressed) but as large as the audio. `codec=` in
+  the header leaves room for a compressed coding later. Read by `sample::load` by its first bytes, so every place that
+  loads a sample (sampler, rack, library) opens it; the file dialogs and the browser list `.eaudio`.
+- **No root note is invented.** The prompt asked for C5 on every file; that was dropped on the owner's word, since a
+  sample in another note would lose its pitch. `root` is written only when something knows it (nothing does yet); the
+  sampler's own Root note setting is unchanged.
+- The Sampler compiles each file it loads to `<user folder>/eaudio/<name>.eaudio` on a background thread, once per file and
+  session (kept when already there and not older). The sampler still plays from the original file.
+- Tested: os-engine 402 (round trip exact, bad and truncated files, unknown codec, WAV compiled and loaded back, file kept
+  on a second compile), lemon-sampler 82, browser tests, clippy workspace clean.
+- Not done from the prompt: the sinusoidal + noise model (f0, partials, transient) and re-synthesis, dropping the PCM
+  from RAM, playing from the `.eaudio` object, embedding it in `.eros`, formant shift / math time-stretch, progress bar,
+  the `[ .EAUDIO CORE | ROOT ]` badge, export button, `.emodule` input. Not tested by ear or with a real sampler window.
+
 ## Eros logo and icons (2026-12-21)
 
 - `tools/logo/eros_icons.py` cuts the rounded tile out of `assets/icon/eros-studio-logo.png` and writes the app icon
