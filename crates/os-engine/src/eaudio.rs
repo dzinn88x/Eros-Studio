@@ -53,6 +53,25 @@ pub fn is_eaudio(bytes: &[u8]) -> bool {
     bytes.starts_with(MAGIC)
 }
 
+fn header_text(meta: &Meta, rate: u32, frames: usize, codec: Codec) -> String {
+    let name: String = meta.name.chars().filter(|c| !c.is_control()).collect();
+    let mut header = format!("name={name}\nrate={rate}\nchannels=2\nframes={frames}\n");
+    match codec {
+        Codec::Raw => header.push_str("codec=f32le\n"),
+        Codec::Spectral { step_exp } => header.push_str(&format!("codec=mdct1\nstep={step_exp}\n")),
+    }
+    if let Some(n) = meta.root_note {
+        header.push_str(&format!("root={n}\n"));
+    }
+    if let Some(b) = meta.bpm {
+        header.push_str(&format!("bpm={b}\n"));
+    }
+    if let Some(k) = meta.key {
+        header.push_str(&format!("key={} {}\n", k.root % 12, if k.minor { "minor" } else { "major" }));
+    }
+    header
+}
+
 /// How the audio is stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Codec {
@@ -78,21 +97,7 @@ pub fn encode_with(s: &Sample, meta: &Meta, codec: Codec) -> Result<Vec<u8>, Str
     if s.frames() == 0 {
         return Err("the sample is empty".into());
     }
-    let name: String = meta.name.chars().filter(|c| !c.is_control()).collect();
-    let mut header = format!("name={name}\nrate={}\nchannels=2\nframes={}\n", s.rate, s.frames());
-    match codec {
-        Codec::Raw => header.push_str("codec=f32le\n"),
-        Codec::Spectral { step_exp } => header.push_str(&format!("codec=mdct1\nstep={step_exp}\n")),
-    }
-    if let Some(n) = meta.root_note {
-        header.push_str(&format!("root={n}\n"));
-    }
-    if let Some(b) = meta.bpm {
-        header.push_str(&format!("bpm={b}\n"));
-    }
-    if let Some(k) = meta.key {
-        header.push_str(&format!("key={} {}\n", k.root % 12, if k.minor { "minor" } else { "major" }));
-    }
+    let header = header_text(meta, s.rate, s.frames(), codec);
     let audio = match codec {
         Codec::Raw => {
             let mut a = Vec::with_capacity(s.frames() * 8);
@@ -221,29 +226,74 @@ pub fn extract(bytes: &[u8], dir: &Path) -> Result<PathBuf, String> {
     Ok(dest)
 }
 
-/// Compiles the audio file `src` into `<dir>/<name>.eaudio` (the file's own name; kept when it is there already and not
-/// older than `src`), with no root note; the new file's path. A `.eaudio` source is returned as it is.
+/// Where `src`'s compiled copy lies in `dir`: its name, a hash of its full path (two `kick.wav` in different folders
+/// are two files) and `.eaudio`.
+pub fn compiled_path(src: &Path, dir: &Path) -> PathBuf {
+    let stem = src.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "sample".into());
+    let full = std::path::absolute(src).unwrap_or_else(|_| src.to_owned());
+    let hash = full.to_string_lossy().bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
+    dir.join(format!("{stem}-{:08x}.eaudio", hash as u32))
+}
+
+/// Compiles the audio file `src` into `dir` (`compiled_path`; kept when it is there already and not older than `src`),
+/// with no root note and the tempo and key found; the new file's path. A `.eaudio` source is returned as it is.
 pub fn compile(src: &Path, dir: &Path) -> Result<PathBuf, SampleError> {
+    compile_with(src, dir, true)
+}
+
+/// `compile`; `analyse` = search the tempo and the key (a second or so for a long sound: `annotate` does it later).
+pub fn compile_with(src: &Path, dir: &Path, analyse: bool) -> Result<PathBuf, SampleError> {
     let err = |message: String| SampleError::Decode { path: src.to_owned(), message };
     if src.extension().is_some_and(|e| e.eq_ignore_ascii_case("eaudio")) {
         return Ok(src.to_owned());
     }
     let stem = src.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "sample".into());
-    let dest = dir.join(format!("{stem}.eaudio"));
+    let dest = compiled_path(src, dir);
     let newer = |a: &Path, b: &Path| a.metadata().and_then(|m| m.modified()).ok().zip(b.metadata().and_then(|m| m.modified()).ok()).is_some_and(|(a, b)| a >= b);
     if dest.is_file() && newer(&dest, src) {
         return Ok(dest);
     }
     let s = crate::sample::load(src)?;
-    // The tempo and the key go into the header (`os_dsp::analysis`): found once, here, and kept with the audio.
-    let found = os_dsp::analysis::analyze(&s.left, &s.right, s.rate);
+    // The tempo and the key go into the header (`os_dsp::analysis`): found once and kept with the audio.
+    let found = if analyse { os_dsp::analysis::analyze(&s.left, &s.right, s.rate) } else { os_dsp::analysis::Analysis { bpm: None, key: None } };
     let meta = Meta { bpm: found.bpm, key: found.key, ..Meta::new(&stem, s.rate, s.frames()) };
     let bytes = encode(&s, &meta).map_err(err)?;
-    std::fs::create_dir_all(dir).map_err(|source| SampleError::Io { path: dir.to_owned(), source })?;
-    // Written whole under another name first: a half-written file is never read.
-    let tmp = dir.join(format!("{stem}.eaudio.part"));
-    std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, &dest)).map_err(|source| SampleError::Io { path: dest.clone(), source })?;
+    write_whole(&dest, &bytes).map_err(|source| SampleError::Io { path: dest.clone(), source })?;
     Ok(dest)
+}
+
+/// Written whole under another name first: a half-written file is never read.
+fn write_whole(dest: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(d) = dest.parent() {
+        std::fs::create_dir_all(d)?;
+    }
+    let tmp = dest.with_extension("eaudio.part");
+    std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, dest))
+}
+
+/// Finds the tempo and the key of the `.eaudio` file at `file` when its header has none, and writes them into the
+/// header; the audio bytes are kept as they are (nothing is encoded twice). `Ok(false)` when the header had them.
+pub fn annotate(file: &Path) -> Result<bool, String> {
+    let bytes = std::fs::read(file).map_err(|e| e.to_string())?;
+    let (m, at, codec) = header(&bytes)?;
+    if m.bpm.is_some() || m.key.is_some() {
+        return Ok(false);
+    }
+    let (s, _) = decode(&bytes)?;
+    let found = os_dsp::analysis::analyze(&s.left, &s.right, s.rate);
+    if found.bpm.is_none() && found.key.is_none() {
+        return Ok(false);
+    }
+    let m = Meta { bpm: found.bpm, key: found.key, ..m };
+    let head = header_text(&m, m.rate, m.frames, codec);
+    let mut out = Vec::with_capacity(9 + head.len() + bytes.len() - at);
+    out.extend_from_slice(MAGIC);
+    out.push(VERSION);
+    out.extend_from_slice(&(head.len() as u32).to_le_bytes());
+    out.extend_from_slice(head.as_bytes());
+    out.extend_from_slice(&bytes[at..]);
+    write_whole(file, &out).map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -323,7 +373,8 @@ mod tests {
         let pcm: Vec<f32> = s.left.iter().zip(&s.right).flat_map(|(&l, &r)| [l, r]).collect();
         crate::wav::write_f32_stereo(&mut std::fs::File::create(&wav).unwrap(), 44100, &pcm).unwrap();
         let out = compile(&wav, &dir.join("lib")).unwrap();
-        assert_eq!(out.file_name().unwrap(), "Piano_Chord_Cm.eaudio");
+        assert!(out.file_name().unwrap().to_string_lossy().starts_with("Piano_Chord_Cm-"));
+        assert_ne!(out, compiled_path(&dir.join("other").join("Piano_Chord_Cm.wav"), &dir.join("lib")), "the same name in another folder is another file");
         let m = meta(&std::fs::read(&out).unwrap()).unwrap();
         assert_eq!((m.root_note, m.name.as_str(), m.frames), (None, "Piano_Chord_Cm", 5000));
         assert!(m.bpm.is_some_and(|b| (60.0..=180.0).contains(&b)), "the tempo is in the header: {:?}", m.bpm);
@@ -331,6 +382,15 @@ mod tests {
         assert!(m.key.is_none_or(|k| k.root < 12));
         let loaded = crate::sample::load(&out).unwrap();
         assert_eq!(loaded.frames(), 5000);
+        // Compiled without a search, then annotated: the audio bytes stay as they were.
+        let quick = compile_with(&dir.join("quick.wav").with_file_name("Piano_Chord_Cm.wav"), &dir.join("lib2"), false).unwrap();
+        assert_eq!(meta(&std::fs::read(&quick).unwrap()).unwrap().bpm, None);
+        let before = std::fs::read(&quick).unwrap();
+        let at = header(&before).unwrap().1;
+        let _ = annotate(&quick).unwrap();
+        let after = std::fs::read(&quick).unwrap();
+        assert_eq!(&before[at..], &after[header(&after).unwrap().1..]);
+        assert_eq!(decode(&before).unwrap().0, decode(&after).unwrap().0);
         let stamp = out.metadata().unwrap().modified().unwrap();
         assert_eq!(compile(&wav, &dir.join("lib")).unwrap(), out);
         assert_eq!(out.metadata().unwrap().modified().unwrap(), stamp, "left as it was");

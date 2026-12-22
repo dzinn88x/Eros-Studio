@@ -15742,7 +15742,8 @@ mod tests {
             lemon_sampler::stream::export_finished();
             // Playing from disk, nothing holds the decoded file: the engine that rendered the export (and its sample
             // library, which plays on) kept only the length. From memory, the instance holds it.
-            assert_eq!(os_engine::sample::held(&wav), !keep, "the decoded file is held: keep on disk {keep}");
+            // (From memory the sampler holds the file's `.eaudio` copy, not the file.)
+            assert!(!os_engine::sample::held(&wav), "the decoded file is held: keep on disk {keep}");
             let bytes = std::fs::read(&out).expect("file written");
             let _ = std::fs::remove_file(&out);
             bytes
@@ -15754,8 +15755,10 @@ mod tests {
         let (a, b) = (frames(&ram), frames(&disk));
         // Sound all the way through both clips (30 seconds).
         assert!(a.len() >= 2 * 29 * 48000 && a[..2 * 29 * 48000].chunks(2 * 4800).all(|c| c.iter().any(|v| v.abs() > 0.05)));
-        let first = a.iter().zip(&b).position(|(x, y)| x.to_bits() != y.to_bits());
-        assert_eq!(first, None, "{:?}", first.map(|i| (i / 2, a[i], b[i])));
+        // From memory the sampler plays the file's `.eaudio` copy (spectrally compressed, noise about -89 dBFS): the same
+        // sound within that noise, not bit for bit.
+        let worst = a.iter().zip(&b).map(|(x, y)| (x - y).abs()).fold(0.0f32, f32::max);
+        assert!(worst < 1.0e-3, "the two exports differ by {worst}");
     }
 
     /// One sample on one playlist track twice, the copy starting half way through the first, with Project ▸ Automatic

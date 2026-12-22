@@ -175,22 +175,44 @@ impl Default for Shared {
     }
 }
 
-/// Compiles the audio file just loaded into the user's `.eaudio` library (`<user folder>/eaudio/<name>.eaudio`, see
-/// `os_engine::eaudio`) on a background thread, once per file and session: the sampler's own sound is unchanged and no
-/// thread of the sampler waits for it. Does nothing in tests, for an `.eaudio` file, or with no user folder.
-fn compile_eaudio(path: &Path) {
+/// The user's `.eaudio` library: `<user folder>/eaudio`. None in tests (they never write there) and with no user folder.
+fn eaudio_dir() -> Option<std::path::PathBuf> {
+    if cfg!(test) {
+        return None;
+    }
+    os_paths::user_dir().map(|d| d.join("eaudio"))
+}
+
+/// The file the sampler plays `p` from: its `.eaudio` copy in `dir` (made now when it is not there or `p` is newer; the
+/// tempo and key come later, see `annotate_eaudio`), else `p` itself, for an `.eaudio` file, with no `dir`, or when the
+/// copy cannot be made or read.
+fn playing_file_in(p: &Path, dir: Option<&Path>) -> std::path::PathBuf {
+    // Only a real file has a copy: a path the project holds its own copy of (`os_engine::sample::embedded`) is read as it is.
+    let Some(dir) = dir.filter(|_| p.is_file()) else { return p.to_path_buf() };
+    match os_engine::eaudio::compile_with(p, dir, false) {
+        Ok(f) if f.as_path() != p && os_engine::eaudio::meta(&std::fs::read(&f).unwrap_or_default()).is_ok() => f,
+        Ok(_) => p.to_path_buf(),
+        Err(e) => {
+            nice_log!("Eros Sampler: .eaudio: {e}");
+            p.to_path_buf()
+        }
+    }
+}
+
+fn playing_file(p: &Path) -> std::path::PathBuf {
+    playing_file_in(p, eaudio_dir().as_deref())
+}
+
+/// Finds the tempo and key of `file` (an `.eaudio` copy) on a background thread, once per file and session, and writes
+/// them into its header.
+fn annotate_eaudio(file: &Path) {
     static DONE: std::sync::OnceLock<Mutex<std::collections::HashSet<std::path::PathBuf>>> = std::sync::OnceLock::new();
-    if cfg!(test) || path.extension().is_some_and(|e| e.eq_ignore_ascii_case("eaudio")) {
+    if !DONE.get_or_init(Default::default).lock().is_ok_and(|mut d| d.insert(file.to_path_buf())) {
         return;
     }
-    let Some(dir) = os_paths::user_dir().map(|d| d.join("eaudio")) else { return };
-    let fresh = DONE.get_or_init(Default::default).lock().is_ok_and(|mut d| d.insert(path.to_path_buf()));
-    if !fresh {
-        return;
-    }
-    let path = path.to_path_buf();
-    let _ = std::thread::Builder::new().name("eaudio-compile".into()).spawn(move || {
-        if let Err(e) = os_engine::eaudio::compile(&path, &dir) {
+    let file = file.to_path_buf();
+    let _ = std::thread::Builder::new().name("eaudio-annotate".into()).spawn(move || {
+        if let Err(e) = os_engine::eaudio::annotate(&file) {
             nice_log!("Eros Sampler: .eaudio: {e}");
         }
     });
@@ -374,12 +396,24 @@ impl Shared {
     fn load_file(&self, path: &str, params: &SamplerParams) -> Result<(), String> {
         let p = Path::new(path);
         let (bits, source) = source_info(p);
+        // A file the settings stream from disk (Keep on disk) plays from the file itself, as asked. Any other plays from its
+        // `.eaudio` copy (`os_engine::eaudio`), made now when it is not there, held in memory; the loop and the format
+        // still come from the original (`source`).
         let layout = stream::Layout::of(p);
         let on_disk = layout.as_ref().is_some_and(|l| self.streams(params, &source, l).is_some());
-        let s = if on_disk { None } else { Some(os_engine::sample::load_shared(p).map_err(|e| e.to_string())?) };
+        let copy = Some(on_disk).filter(|d| !d).and_then(|_| Some(playing_file(p)).filter(|f| f != p));
+        let copy_sample = copy.as_deref().and_then(|f| os_engine::sample::load_shared(f).map_err(|e| nice_log!("Eros Sampler: {e}")).ok());
+        let layout = if copy_sample.is_some() { None } else { layout };
+        let s = match copy_sample {
+            Some(s) => Some(s),
+            None if on_disk => None,
+            None => Some(os_engine::sample::load_shared(p).map_err(|e| e.to_string())?),
+        };
+        if let Some(f) = copy.as_deref().filter(|_| s.is_some() && layout.is_none()) {
+            annotate_eaudio(f);
+        }
         self.bits.store(bits, Ordering::Release);
         self.set_file(s, path, source, layout, params);
-        compile_eaudio(p);
         Ok(())
     }
 
@@ -547,7 +581,7 @@ impl Shared {
         if path.is_empty() {
             return None;
         }
-        let s = match os_engine::sample::load_shared(Path::new(path)) {
+        let s = match os_engine::sample::load_shared(&playing_file(Path::new(path))) {
             Ok(s) => s,
             Err(e) => {
                 nice_log!("Eros Sampler: {e}");
@@ -598,7 +632,7 @@ impl Shared {
         if !disk {
             return None;
         }
-        os_engine::sample::load_shared(Path::new(&self.loaded_path())).ok()
+        os_engine::sample::load_shared(&playing_file(Path::new(&self.loaded_path()))).ok()
     }
 
     /// The editor's summary of the sample playing from disk: made on a thread of its own the first time it is asked
@@ -1453,5 +1487,32 @@ mod tests {
         drop(plugin);
         eventually("the reader stops with the plugin", || !alive.load(Ordering::Acquire));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The sampler plays a file's `.eaudio` copy: the same length and rate, an error under the codec's noise, the loop
+    /// and format still the original's; an `.eaudio`, a missing file or no library play as they are.
+    #[test]
+    fn the_sampler_plays_the_eaudio_copy() {
+        let dir = std::env::temp_dir().join(format!("eros-sampler-eaudio-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let wav = dir.join("tone.wav");
+        let pcm: Vec<f32> = (0..30_000).flat_map(|i| [(i as f32 * 0.06).sin() * 0.5, (i as f32 * 0.02).cos() * 0.25]).collect();
+        os_engine::wav::write_f32_stereo(&mut std::fs::File::create(&wav).unwrap(), 44100, &pcm).unwrap();
+        let lib = dir.join("lib");
+        let copy = playing_file_in(&wav, Some(&lib));
+        assert_ne!(copy, wav);
+        assert_eq!(copy.extension().unwrap(), "eaudio");
+        let (orig, played) = (os_engine::sample::load(&wav).unwrap(), os_engine::sample::load(&copy).unwrap());
+        assert_eq!((played.frames(), played.rate), (orig.frames(), orig.rate));
+        let worst = orig.left.iter().zip(&played.left).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+        assert!(worst > 0.0 && worst < 1.0e-3, "{worst}");
+        // The same copy again, and the copy itself, no library, no file.
+        assert_eq!(playing_file_in(&wav, Some(&lib)), copy);
+        assert_eq!(playing_file_in(&copy, Some(&lib)), copy);
+        assert_eq!(playing_file_in(&wav, None), wav);
+        let gone = dir.join("gone.wav");
+        assert_eq!(playing_file_in(&gone, Some(&lib)), gone);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

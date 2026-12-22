@@ -20,8 +20,12 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
   lossy: the tests measure noise under 6e-5 rms and a file under a third of the raw size for a tone with a little noise;
   real music was not measured. `codec=f32le` (raw 32-bit float, exact) is still readable and writable (`Codec::Raw`).
 - **No root note is invented** (the prompt's forced C5 was dropped on the owner's word). `root` is written only when known.
-- Every sample the Sampler loads is compiled in the background to `<user folder>/eaudio/<name>.eaudio` (once per file and
-  session). The Sampler still plays from the original file.
+- **The Sampler plays the `.eaudio`.** Loading a file makes its copy at once, `<user folder>/eaudio/<name>-<hash of the
+  path>.eaudio` (kept while it is not older than the file; the hash keeps two `kick.wav` apart), and plays it from memory
+  (a file set to "Keep on disk" still streams from the original, as asked). The loop points and the format still come from the original
+  file. The tempo and key are found afterwards on a thread and written into the copy's header without encoding the audio
+  again. A file with no real path (a missing one, a `%FLStudioFactoryData%` placeholder) or whose copy cannot be made
+  plays as before. Only the Sampler does this: playlist clips and the rest still read the original.
 - **Inside the `.eros`:** saving an `.eros` writes the samples the channels use as `.eaudio` files in an `ERex` event
   (`EMBEDDED_AUDIO` = 208; an FLP keeps paths only). Opening takes them into `<user folder>/embedded/<hash>.eaudio` and the
   sample loader (`sample::load`, `SampleLibrary::resolve`) uses that copy for a path whose own file is not there. The
@@ -31,8 +35,8 @@ editor, the rack's Loop step channels / Loop all channels). The full, item-by-it
 - Tested: os-engine (spectral round trip at a fine step > 120 dB, default step, silence/clicks/1..3000 frame sounds,
   corrupted and cut data give errors, no panics; eaudio exact raw round trip, bad headers, WAV compile); os-session: an
   `.eros` with a sample, original deleted, the copy loads through `sample::load` and `SampleLibrary`; clippy clean.
-- Not done from the prompt: the sinusoidal + noise model and re-synthesis, playing from the `.eaudio` object instead of the
-  file, dropping the PCM from RAM, formant shift and math time-stretch, progress bar, the `[ .EAUDIO CORE ]` badge, export
+- Not done from the prompt: the sinusoidal + noise model and re-synthesis, dropping the decoded PCM from RAM (the Sampler
+  decodes the `.eaudio` into memory), formant shift and math time-stretch, progress bar, the `[ .EAUDIO CORE ]` badge, export
   button, `.emodule` input. Samples that live only in a plugin's own state (not in a channel's path) are not embedded.
   The Sampler's analysis of a missing-original project was not tried in a real window; no listening test of the codec.
 
