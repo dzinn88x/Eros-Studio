@@ -456,6 +456,15 @@ fn title_tools(ui: &mut Ui, s: &State, r: Rect) {
     let hov = ui.hit(lb, Action::Mix(MHit::Layout), "Mixer layout");
     let ink = ui.hover_ink(hov, lb, ui.t.tx(0xb8c4cb), ui.t.tx(0xffffff));
     ui.c.text(Font::new(17), r.x + 134.0 + px, r.y + 2.0, ink, label);
+    // AUTO: Auto-Mix and Auto-Master (Eros Studio's design), after the layout combo.
+    let ab = Rect::new(lb.right() + 8.0, r.y + 3.0, 40.0, 18.0);
+    let on = s.shown(Win::Auto);
+    let hov = ui.hit(ab, Action::Mix(MHit::Auto), "AUTO: Auto-Mix and Auto-Master");
+    super::button_face(ui, ab, if on { super::Look::On } else if hov { super::Look::Hover } else { super::Look::Off });
+    let f = Font::new(15);
+    let w = ui.c.text_width(f, "AUTO");
+    let (lh, ink) = (ui.c.line_height(f), if hov || on { ui.t.tx(0xffffff) } else { ui.t.text });
+    ui.c.text(f, (ab.cx() - w / 2.0).round(), (ab.cy() - lh / 2.0).round(), ink, "AUTO");
 }
 
 fn mix(a: Color, b: Color, t: f32) -> Color {

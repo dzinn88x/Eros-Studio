@@ -65,6 +65,8 @@ pub enum Then {
     ExportFolder,
     OpenProject,
     LoadTheme,
+    /// The AUTO window's reference song (`App::auto_reference_chosen`).
+    AutoReference,
     /// VIEW ▸ Background ▸ Set image wallpaper... (`App::set_wallpaper`).
     Wallpaper,
     /// The Arpeggiate dialog's folder button (spec: ui/piano-arpeggiate.md §1).

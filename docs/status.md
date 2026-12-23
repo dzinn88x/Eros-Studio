@@ -1048,3 +1048,13 @@ FLEX mapping. An automated sweep of the whole list was cut short by a usage limi
 - Undo/redo of these steps takes the mixer track along (`Taken::Pair`); the pattern-length-box rule of `adds_and_moves_undo_by_their_inverse` still holds.
 - Tests: 5 in `autolink`; the rack test now expects distinct mixer tracks instead of "highest in use + 1". os-session 203 and os-app 1116 pass; clippy clean.
 - Part 1 (owner chose "keep the 16 inserts, no limit"): the project template stays Master + 16 inserts; the mixer has no cap (`add_track_in` has none, `the_mixer_has_no_limit_of_tracks` adds 40 channels). Not checked by eye in the GUI.
+
+## AUTO on the mixer: Auto-Mix and Auto-Master, heuristic (EROS_AUTOMX)
+
+Built without ONNX, as the owner chose: no `ort`, no model files, no folder check, and no new plugins inserted.
+- **AUTO button** on the mixer's title bar (after the layout combo) opens a floating window (`views/auto.rs`, `auto_ui.rs`): mode (direct / with a reference song), profile (Balanced, Pop, Trap, EDM, Rock), "Load reference song..." (the app's own file dialog), **Auto-Mix**, **Auto-Master**, a progress bar, status line, **Compare before / after (A/B)** and **Revert / clear AUTO**.
+- **Analysis** (`os-session/src/automix.rs`): the samples the channels of each mixer track play are measured on a background thread (level while playing, share of lows and highs, stereo width). Auto-Mix sets each track's fader (toward a common level, bass up by profile), pan (bass and the loudest middle track centred, the rest alternating by brightness) and stereo separation (bass toward mono). Auto-Master sets the master fader from the estimated sum of the tracks (profile or reference level, estimated peak held under -1 dBFS).
+- A reference song, when loaded, moves the master's target level and nudges bass/brightness.
+- Each run is one undo step; each track has an **intensity** (0–100 % in 10 % cells, in the window's list, not on the strips) between the values before and the plan; A/B and revert write the values before.
+- Tests: 6 in `automix`, 2 in `auto_ui` (full run with real WAVs, intensity, bypass, master, revert), 1 UI test for the button/window. os-app 1119 pass, clippy clean.
+- **Not done / limits:** only what the mixer has (fader, pan, separation): no Parametric EQ / Press / Reverb / Stereo Enhancer / Limiter chain; the measure is of the channels' sample files, not a render of the mixer, so synth channels and clip edits are not heard; levels are estimates (RMS, not LUFS or true peak); intensity sliders are in the window, not on each strip; not checked by eye; reference .mp3 depends on the decoders the build has.

@@ -60,6 +60,8 @@ pub enum Win {
     /// The plugin palette: the searchable list of the installed plugins a pick adds from (Eros Studio's design: spec
     /// ui/plugin-menu.md §6).
     PluginPalette,
+    /// The mixer's AUTO window: Auto-Mix and Auto-Master (Eros Studio's design: `auto_ui`).
+    Auto,
     /// A docked hosted-plugin window (a native child window; rack row), stacked with the drawn windows.
     Hosted(usize),
 }
@@ -184,6 +186,8 @@ pub enum Action {
     Touch(crate::touch::TouchAct),
     /// The Strum dialog's switches and buttons (spec: ui/piano-strum.md).
     Strum(crate::strum::Act),
+    /// The AUTO window's buttons.
+    Auto(crate::auto_ui::AutoAct),
     /// A control of the piano roll's Note properties window (spec: ui/piano-note-properties.md).
     NoteProps(crate::note_props::Act),
     /// The container window's names and buttons (`crate::container::CAct`).
@@ -1145,6 +1149,8 @@ pub struct State {
     pub events_back: Option<crate::events::EventsUi>,
     /// The piano roll's Strum dialog: where it is, its settings and its preview session.
     pub strum: crate::strum::StrumUi,
+    /// The mixer's AUTO window.
+    pub auto: crate::auto_ui::AutoUi,
     /// The piano roll's Note properties window (spec: ui/piano-note-properties.md).
     pub note_props: crate::note_props::NotePropsUi,
     /// The piano roll's Arpeggiate dialog: where it is, its settings and pattern, its preview session.
@@ -1714,6 +1720,7 @@ impl App {
                 events: Default::default(),
                 events_back: None,
                 strum: Default::default(),
+                auto: Default::default(),
                 note_props: Default::default(),
                 arp: Default::default(),
                 piano_dlg: Default::default(),
@@ -2221,6 +2228,11 @@ impl App {
             Then::OpenProject => {
                 if let Some(p) = file {
                     self.open(p);
+                }
+            }
+            Then::AutoReference => {
+                if let Some(p) = file {
+                    self.auto_reference_chosen(p);
                 }
             }
             Then::LoadTheme => {
@@ -4322,6 +4334,7 @@ impl App {
         if self.state.tapper.mute_until.is_some_and(|u| now >= u) || (self.state.tapper.mute_until.is_some() && !self.state.session.transport.playing()) {
             self.tap_unmute();
         }
+        self.auto_tick();
         // The tapper's pad fades back after a tap (spec: ui/tempo-tapper.md §4).
         if self.state.tapper.fade(now) && self.state.shown(Win::Tapper) {
             self.damage_rect(views::tapper::pad_rect(&self.state));
@@ -9097,6 +9110,7 @@ impl App {
             Action::Tapper(a) => self.tapper_act(a),
             Action::Touch(a) => self.touch_act(a),
             Action::Strum(a) => self.strum_act(a),
+            Action::Auto(a) => self.auto_act(a),
             Action::NoteProps(a) => self.note_props_act(a),
             Action::Container(a) => self.container_act(a),
             Action::Palette(a) => self.palette_act(a),
@@ -9526,6 +9540,10 @@ impl App {
                 crate::note_props::close(s);
                 s.hide(Win::NoteProps);
                 self.damage_win(Win::PianoRoll);
+            }
+            Action::CloseWin(Win::Auto) => {
+                s.hide(Win::Auto);
+                self.damage_win(Win::Mixer);
             }
             Action::CloseWin(Win::Strum) => {
                 crate::strum::cancel(s);
@@ -10233,7 +10251,7 @@ pub fn lift_windows(s: &mut State, dy: f32) {
     for w in &mut s.wins {
         lift(&mut w.rect.y);
     }
-    for pos in [&mut s.rack_pos, &mut s.plugin_pos, &mut s.perf.pos, &mut s.tapper.pos, &mut s.touch.pos, &mut s.strum.pos, &mut s.arp.pos, &mut s.events.pos] {
+    for pos in [&mut s.rack_pos, &mut s.plugin_pos, &mut s.perf.pos, &mut s.tapper.pos, &mut s.touch.pos, &mut s.strum.pos, &mut s.auto.pos, &mut s.arp.pos, &mut s.events.pos] {
         lift(&mut pos.1);
     }
     for pos in &mut s.piano_dlg.pos {
@@ -11991,6 +12009,36 @@ mod tests {
         sweep(&mut app, &mut a, 7, 6);
         assert_eq!(selected(&app), [1, 2, 3, 4, 6, 7], "a second sweep adds to the first");
         assert!(app.state.playlist.edit.is_none(), "Ctrl+Shift opens no rename box");
+    }
+
+    #[test]
+    fn the_mixer_auto_button_opens_the_auto_window() {
+        use crate::auto_ui::AutoAct;
+        let Ok(mut a) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        app.state.wins.iter_mut().for_each(|w| w.maxed = false);
+        app.state.z = vec![Win::Mixer];
+        frame(&mut app, &mut a, None);
+        let r = hit_rect(&app, &Action::Mix(crate::mixer::MHit::Auto));
+        assert!(r.w > 0.0, "the AUTO button is on the mixer's bar");
+        app.mouse_move(r.cx(), r.cy());
+        app.mouse_down();
+        app.mouse_up();
+        assert!(app.state.shown(Win::Auto) && app.state.in_front(Win::Auto));
+        frame(&mut app, &mut a, None);
+        // Compare and Revert have nothing to act on yet, so they are not hit targets.
+        for act in [AutoAct::Run(crate::auto_ui::Kind::Mix), AutoAct::Run(crate::auto_ui::Kind::Master), AutoAct::LoadReference, AutoAct::Profile(os_session::automix::Profile::Pop)] {
+            assert!(hit_rect(&app, &Action::Auto(act)).w > 0.0, "{act:?} is there");
+        }
+        // Nothing to measure in a new project: the window says so.
+        app.act(Action::Auto(AutoAct::Run(crate::auto_ui::Kind::Mix)));
+        frame(&mut app, &mut a, None);
+        assert!(app.state.auto.status.contains("nothing to measure"));
+        let close = hit_rect(&app, &Action::CloseWin(Win::Auto));
+        app.mouse_move(close.cx(), close.cy());
+        app.mouse_down();
+        app.mouse_up();
+        assert!(!app.state.shown(Win::Auto));
     }
 
     #[test]

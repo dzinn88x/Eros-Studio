@@ -215,6 +215,7 @@ pub use os_session::stall;
 pub use os_session::step_edit;
 pub mod step_edit_ui;
 pub mod strum;
+pub mod auto_ui;
 pub use os_session::flam;
 pub use os_session::flip;
 pub mod levels;

@@ -101,6 +101,8 @@ pub enum MHit {
     AddAfter,
     Options,
     Layout,
+    /// The AUTO button: the Auto-Mix / Auto-Master window.
+    Auto,
     /// The title bar's View waveforms and Extra volume / stereo properties buttons (Options ▸ View ▸).
     Waveforms,
     Extra,
@@ -571,6 +573,10 @@ pub fn hit(app: &mut App, h: MHit) -> Option<String> {
         MHit::AddAfter => Some(insert_tracks(s, Some(s.selected_mixer + 1), 1).map_or_else(|e| e, |n| format!("Added {}", name(&s.session, n)))),
         MHit::Options => {
             s.playlist.popup = Some(options_menu(s, at.0, at.1 + 10.0));
+            None
+        }
+        MHit::Auto => {
+            crate::auto_ui::open(s);
             None
         }
         MHit::Layout => {
