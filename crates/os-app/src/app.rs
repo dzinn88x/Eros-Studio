@@ -2230,6 +2230,11 @@ impl App {
                     self.open(p);
                 }
             }
+            Then::SaveMixerState(n) => {
+                if let Some(p) = file {
+                    self.mixer_state_saved(n, p);
+                }
+            }
             Then::AutoReference => {
                 if let Some(p) = file {
                     self.auto_reference_chosen(p);
@@ -10209,6 +10214,34 @@ impl App {
             .start(Some(&dir))
             .name(&format!("{start}.{EXT}"));
         self.file_dialog(dlg);
+    }
+
+    /// Save mixer track state as...: the save dialog, starting in the user's "Mixer states" with the track's name and `.emp`.
+    pub fn mixer_state_dialog(&mut self, n: u16) {
+        use crate::filedlg::{FileDlg, Mode};
+        let ext = os_session::mixer_state::EXT;
+        let dir = os_session::mixer_state::dir();
+        if let Some(d) = &dir {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let name = crate::mixer::name(&self.state.session, n);
+        let dlg = FileDlg::new(Mode::Save, "Save mixer track state as", "mixer state", crate::dialog::Then::SaveMixerState(n))
+            .filter("Eros Mixer Preset", &[ext])
+            .start(dir.as_deref())
+            .name(&format!("{name}.{ext}"));
+        self.file_dialog(dlg);
+    }
+
+    pub(crate) fn mixer_state_saved(&mut self, n: u16, path: PathBuf) {
+        let mut proj = self.state.session.project.clone();
+        crate::project_plugins::store_hosted(&mut proj, &self.state.session.plugins);
+        self.state.message = proj.mixer.iter().find(|m| m.index == n).map(|m| {
+            match os_session::mixer_state::save_to(&os_session::mixer_state::TrackState::of(m), &path) {
+                Ok(p) => format!("Saved the mixer track state {}", p.display()),
+                Err(e) => format!("Couldn't save the mixer track state: {e}"),
+            }
+        });
+        self.invalidate();
     }
 
     /// The toolbar's layout written to `path`, chosen in the save dialog; it is then listed with the user's presets.

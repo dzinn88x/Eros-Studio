@@ -372,7 +372,7 @@ pub fn list_dir(s: &State, dir: &Path) -> Rc<Vec<Entry>> {
 }
 
 /// Icon for a file by extension (spec §6 table).
-fn file_icon(name: &str) -> Icon {
+pub(crate) fn file_icon(name: &str) -> Icon {
     if crate::browser_index::is_audio_file(name) {
         return Icon::FileAudio;
     }
@@ -381,17 +381,17 @@ fn file_icon(name: &str) -> Icon {
         "mid" | "midi" => Icon::PianoRoll,
         "flp" | "eros" | "lemon" => Icon::FileProject,
         "txt" | "url" | "pdf" | "nfo" | "rtf" | "htm" | "html" | "md" => Icon::FileText,
-        "fxp" | "fxb" | "fst" | "vstpreset" | "nmsv" | "spf" | "h2p" | "clap-preset" | "ospreset" | "oschannel" => Icon::FilePreset,
+        "fxp" | "fxb" | "fst" | "vstpreset" | "nmsv" | "spf" | "h2p" | "clap-preset" | "ospreset" | "oschannel" | "emp" | "lemontrack" => Icon::FilePreset,
         "zip" | "rar" | "7z" => Icon::FileZip,
         _ => Icon::FileBlank,
     }
 }
 
 /// What a file row stands for (spec §6): an audio file a sample, a preset file a preset, anything else a file.
-fn file_item(name: &str, path: &str) -> Item {
+pub(crate) fn file_item(name: &str, path: &str) -> Item {
     if crate::browser_index::is_audio_file(name) {
         Item::Sample(path.into())
-    } else if crate::presets::is_preset_file(Path::new(path)) || crate::presets::is_factory(Path::new(path)) || crate::channel_states::is_state_file(Path::new(path)) {
+    } else if crate::presets::is_preset_file(Path::new(path)) || crate::presets::is_factory(Path::new(path)) || crate::channel_states::is_state_file(Path::new(path)) || crate::mixer_state::is_preset_file(Path::new(path)) {
         Item::Preset(path.into())
     } else {
         Item::File(path.into())

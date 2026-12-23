@@ -274,6 +274,8 @@ pub enum MCmd {
     /// `crate::mixer_state`): save track `n`'s state under its name; put a saved one on track `n` (its name and colour
     /// stay); insert a new track in front of `n` from one (with the state's name and colour).
     SaveState(u16),
+    /// Save mixer track state as...: the state of track `n` in a file the save dialog names (`.emp`).
+    SaveStateAs(u16),
     OpenState(u16, std::path::PathBuf),
     InsertState(u16, std::path::PathBuf),
 }
@@ -1202,7 +1204,7 @@ fn load_state(s: &mut State, n: u16, path: &std::path::Path) -> Option<String> {
     for t in tracks {
         cmds.push(Command::LoadTrackState { track: id_of(s, t)?, path: p.clone(), named: false });
     }
-    apply(s, "Open mixer track state", cmds).or_else(|| Some(state_taken(s, n, path)))
+    apply(s, "Open mixer track state", cmds).or_else(|| Some(legacy_hint(state_taken(s, n, path), path)))
 }
 
 /// Insert mixer track state: a new track before track `n` takes the saved state in `path` with its name and colour;
@@ -1230,6 +1232,15 @@ fn unreadable(path: &std::path::Path) -> String {
 }
 
 /// What a track taking a saved state says.
+/// After an earlier `.lemontrack` is opened: it stays as it is, and Save as makes an `.emp` copy.
+pub fn legacy_hint(msg: String, path: &std::path::Path) -> String {
+    if crate::mixer_state::is_legacy(path) {
+        format!("{msg} (an old .lemontrack: Save mixer track state keeps it as a new .emp, the old file stays)")
+    } else {
+        msg
+    }
+}
+
 fn state_taken(s: &State, n: u16, path: &std::path::Path) -> String {
     let file = path.file_stem().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
     format!("{} takes the mixer track state \"{file}\"", name(&s.session, n))
@@ -1331,6 +1342,7 @@ fn track_items(s: &State, n: u16) -> Vec<PItem> {
             vec![
                 PItem::sub("Open mixer track state", state_items(|p| mx(MCmd::OpenState(n, p)))),
                 PItem::new("Save mixer track state", mx(MCmd::SaveState(n))),
+                PItem::new("Save mixer track state as...", mx(MCmd::SaveStateAs(n))),
                 PItem::sep(),
                 PItem::new("Render to wave file...", mx(MCmd::RenderWave(n))),
             ],
@@ -1540,6 +1552,10 @@ pub fn run(app: &mut App, c: MCmd) -> Option<String> {
             Ok(p) => format!("Saved the mixer track state \"{}\"", p.file_stem().unwrap_or_default().to_string_lossy()),
             Err(e) => format!("Couldn't save the mixer track state: {e}"),
         });
+    }
+    if let MCmd::SaveStateAs(n) = c {
+        app.mixer_state_dialog(n);
+        return None;
     }
     if let MCmd::SlotHelp(slot) = c {
         let name = slot_name(&app.state.session, app.state.selected_mixer, slot).unwrap_or_default();
@@ -1841,6 +1857,7 @@ fn run_now(app: &mut App, c: MCmd) -> Option<String> {
         | MCmd::Dock(..)
         | MCmd::Threaded(_)
         | MCmd::AutoBypassAll
+        | MCmd::SaveStateAs(_)
         | MCmd::PdcAuto
         | MCmd::Reset(_)
         | MCmd::ResetRouting(_)
@@ -3335,6 +3352,37 @@ mod tests {
         let _ = std::fs::remove_dir_all(crate::mixer_state::dir().unwrap());
     }
 
+    /// Save mixer track state as... opens the save dialog on `.emp`, and a name typed without an extension gets it; an old
+    /// `.lemontrack` opens on a track with a hint that the save makes a new `.emp`; the browser knows both kinds.
+    #[test]
+    fn mixer_presets_save_as_emp_and_old_ones_open() {
+        let mut a = app();
+        let _ = std::fs::remove_dir_all(crate::mixer_state::dir().unwrap());
+        track_mut(&mut a.state.session, 2).unwrap().name = Some("Vocal chain".into());
+        track_mut(&mut a.state.session, 2).unwrap().volume = Some(0.55);
+        crate::dialog::fake::live(true);
+        run(&mut a, MCmd::SaveStateAs(2));
+        assert!(a.state.dialogs.last().is_some(), "the save dialog opens");
+        crate::dialog::fake::live(false);
+        a.mixer_state_saved(2, crate::mixer_state::dir().unwrap().join("VocalChain"));
+        let saved = crate::mixer_state::dir().unwrap().join("VocalChain.emp");
+        assert!(saved.exists(), "{:?}", a.state.message);
+        // An old file with the old header opens on track 3.
+        let old = crate::mixer_state::dir().unwrap().join("Legacy.lemontrack");
+        let text = std::fs::read_to_string(&saved).unwrap().replace("eros_mixer_preset", "lemon_mixer_track_state");
+        std::fs::write(&old, text).unwrap();
+        let msg = run(&mut a, MCmd::OpenState(3, old.clone())).unwrap();
+        assert!(msg.contains("old .lemontrack") && msg.contains("new .emp"), "{msg}");
+        assert_eq!(track(&a.state.session, 3).unwrap().volume, Some(0.55));
+        assert!(old.exists());
+        // The browser: a preset row with the preset icon, for both.
+        for f in ["a.emp", "b.lemontrack"] {
+            assert_eq!(crate::views::browser::file_icon(f), crate::icons::Icon::FilePreset, "{f}");
+        }
+        assert!(matches!(crate::views::browser::file_item("x.emp", "/x/x.emp"), crate::views::browser::Item::Preset(_)));
+        let _ = std::fs::remove_dir_all(crate::mixer_state::dir().unwrap());
+    }
+
     /// File ▸ Render to wave file...: the Export form for the selected tracks, or the one clicked, named after it and
     /// with WAV ticked; its export writes those tracks' outputs (`export::Job::tracks`).
     #[test]
@@ -3343,7 +3391,8 @@ mod tests {
         a.state.session.project.get_mut().patterns[0].notes.push(os_model::Note::step(0, 0));
         a.state.set_song_mode(false);
         let file = track_items(&a.state, 2).into_iter().find(|i| i.label == "File").unwrap();
-        assert_eq!(file.children[3].cmd, Cmd::Mixer(MCmd::RenderWave(2)));
+        assert_eq!(file.children[4].cmd, Cmd::Mixer(MCmd::RenderWave(2)), "after Save mixer track state as...");
+        assert_eq!(file.children[2].cmd, Cmd::Mixer(MCmd::SaveStateAs(2)));
         track_mut(&mut a.state.session, 2).unwrap().name = Some("Bass: sub".into());
         run(&mut a, MCmd::RenderWave(2));
         let form = |a: &App| match &a.state.dialogs.last().expect("the form").body {

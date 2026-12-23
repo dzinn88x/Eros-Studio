@@ -662,6 +662,14 @@ impl App {
         }
         // A preset goes into the plugin under the mouse, or a new instance of its plugin (spec: plugins/presets.md).
         if let Item::Preset(path) = &item {
+            // A mixer preset (.emp, or an old .lemontrack) goes onto the strip it is dropped on.
+            if crate::mixer_state::is_preset_file(std::path::Path::new(path)) {
+                let (x, y) = self.mouse;
+                if let Some(n) = crate::mixer::slot_drag::strip_at(self, x, y) {
+                    self.state.message = crate::mixer::run(self, crate::mixer::MCmd::OpenState(n, path.into()));
+                }
+                return;
+            }
             self.state.message = crate::presets_ui::dropped(self, std::path::Path::new(path));
             return;
         }
@@ -1205,6 +1213,9 @@ pub fn row_menu(s: &crate::app::State, row: &view::Row) -> Vec<PItem> {
         Item::Effect(index) => items.push(PItem::new("Add to selected mixer track", Cmd::Plugin(crate::plugin_menu::PlugCmd::Effect { index, slot: None }))),
         Item::History(_) => items.push(r("Go to this step", RowCmd::Activate)),
         // Into the selected channel's plugin (spec: plugins/presets.md "Browser").
+        Item::Preset(ref p) if crate::mixer_state::is_preset_file(std::path::Path::new(p)) => {
+            items.push(PItem::new("Load onto selected mixer track", Cmd::Mixer(crate::mixer::MCmd::OpenState(s.selected_mixer, p.into()))));
+        }
         Item::Preset(ref p) if crate::channel_states::is_state_file(std::path::Path::new(p)) => {
             items.push(PItem::new("Add to channel rack", Cmd::ChannelState(crate::channel_states::CsCmd::Add(p.into()))));
         }

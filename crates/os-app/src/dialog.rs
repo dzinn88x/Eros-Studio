@@ -67,6 +67,8 @@ pub enum Then {
     LoadTheme,
     /// The AUTO window's reference song (`App::auto_reference_chosen`).
     AutoReference,
+    /// Save mixer track state as... (`App::mixer_state_saved`).
+    SaveMixerState(u16),
     /// VIEW ▸ Background ▸ Set image wallpaper... (`App::set_wallpaper`).
     Wallpaper,
     /// The Arpeggiate dialog's folder button (spec: ui/piano-arpeggiate.md §1).

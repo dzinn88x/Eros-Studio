@@ -6,14 +6,29 @@
 //! their settings and its own settings, kept in a file of the user folder's "Mixer states" to put on a track again
 //! (File ▸ Open mixer track state ▸) or on a new one (Insert from state ▸). The original keeps its states in its own
 //! preset format, which was not looked at; Eros Studio's are JSON text.
+//!
+//! The files are Eros Mixer Presets, `.emp`. The earlier ones, `.lemontrack`, are still listed and opened: the reader takes
+//! both headers, and saving never writes over one (a new `.emp` is made).
 
 use std::path::{Path, PathBuf};
 
 use os_model::{MixerTrack, PluginCpu, Rgb, SlotPlugin};
 use serde_json::{json, Value};
 
-/// The files' extension.
-pub const EXT: &str = "lemontrack";
+/// The files' extension: Eros Mixer Preset.
+pub const EXT: &str = "emp";
+/// The extensions earlier versions wrote, still read.
+pub const LEGACY_EXT: [&str; 1] = ["lemontrack"];
+
+/// Whether `p` names a mixer preset, new or old.
+pub fn is_preset_file(p: &Path) -> bool {
+    p.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXT) || LEGACY_EXT.iter().any(|l| e.eq_ignore_ascii_case(l)))
+}
+
+/// Whether `p` is a preset in an earlier format (`.lemontrack`).
+pub fn is_legacy(p: &Path) -> bool {
+    p.extension().is_some_and(|e| LEGACY_EXT.iter().any(|l| e.eq_ignore_ascii_case(l)))
+}
 
 /// What a state holds: the track's name and colour, its levels, switches and EQ, and its slots (plugin, state, switch,
 /// mix level, CPU switches).
@@ -81,7 +96,7 @@ impl TrackState {
             })
             .collect();
         let v = json!({
-            "lemon_mixer_track_state": 1,
+            "eros_mixer_preset": 1,
             "name": self.name,
             "color": self.color.map(|c| format!("#{:02x}{:02x}{:02x}", c.r, c.g, c.b)),
             "volume": self.volume,
@@ -99,7 +114,8 @@ impl TrackState {
     /// Reads a state written by `to_json`; `None` for anything else.
     pub fn from_json(text: &str) -> Option<TrackState> {
         let v: Value = serde_json::from_str(text).ok()?;
-        v.get("lemon_mixer_track_state")?.as_u64()?;
+        // The header of an `.emp`, or of an earlier `.lemontrack`.
+        v.get("eros_mixer_preset").or_else(|| v.get("lemon_mixer_track_state"))?.as_u64()?;
         let num = |k: &str| v.get(k).and_then(Value::as_f64);
         let flag = |k: &str, d: bool| v.get(k).and_then(Value::as_bool).unwrap_or(d);
         let color = v.get("color").and_then(Value::as_str).and_then(|c| {
@@ -161,23 +177,35 @@ pub fn list() -> Vec<(String, PathBuf)> {
         .flatten()
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXT)))
+        .filter(|p| is_preset_file(p))
         .filter_map(|p| Some((p.file_stem()?.to_string_lossy().into_owned(), p)))
         .collect();
     v.sort_by_key(|(n, _)| n.to_lowercase());
     v
 }
 
-/// Writes `st` as "<name>.lemontrack", with a number after the name when one of that name exists.
+/// Writes `st` as "<name>.emp", with a number after the name when one of that name exists.
 pub fn save(st: &TrackState, name: &str) -> Result<PathBuf, String> {
     let d = dir().ok_or("no user folder")?;
     std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    // A name typed with the extension does not get it twice.
+    let name = name.strip_suffix(&format!(".{EXT}")).unwrap_or(name);
     let clean: String = name.chars().map(|c| if r#"\/:*?"<>|"#.contains(c) { '_' } else { c }).collect();
     let free = |p: &Path| !p.exists();
     let path = (1..)
         .map(|i| d.join(if i == 1 { format!("{clean}.{EXT}") } else { format!("{clean} {i}.{EXT}") }))
         .find(|p| free(p))
         .unwrap();
+    std::fs::write(&path, st.to_json()).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
+/// Writes `st` to `path` as it is (the save dialog's choice); the extension is `.emp` unless the name has another preset one.
+pub fn save_to(st: &TrackState, path: &Path) -> Result<PathBuf, String> {
+    let path = if is_preset_file(path) && !is_legacy(path) { path.to_path_buf() } else { path.with_extension(EXT) };
+    if let Some(d) = path.parent() {
+        std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
     std::fs::write(&path, st.to_json()).map_err(|e| e.to_string())?;
     Ok(path)
 }
@@ -212,5 +240,33 @@ mod tests {
         );
         assert_eq!(other.slots[2].as_ref().map(|p| p.state.clone()), Some(vec![0, 1, 0xfe, 0xff]));
         assert_eq!(other.index, 5, "the track keeps its place");
+    }
+
+    /// An earlier `.lemontrack` (its own header) is listed and read; saving writes a new `.emp` beside it.
+    #[test]
+    fn an_old_state_opens_and_saving_makes_an_emp() {
+        let d = dir().unwrap();
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let mut m = MixerTrack::new(1);
+        (m.name, m.volume) = (Some("Old".into()), Some(0.6));
+        let new = TrackState::of(&m).to_json();
+        assert!(new.contains("eros_mixer_preset"));
+        let old = new.replace("eros_mixer_preset", "lemon_mixer_track_state");
+        let legacy = d.join("Old.lemontrack");
+        std::fs::write(&legacy, old).unwrap();
+        assert_eq!(list().iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["Old"]);
+        let st = load(&legacy).expect("the old header is read");
+        assert_eq!(st.volume, Some(0.6));
+        let saved = save(&st, "Old").unwrap();
+        assert_eq!(saved.file_name().unwrap(), "Old.emp");
+        assert!(legacy.exists(), "the old file stays");
+        assert_eq!(list().len(), 2);
+        assert!(is_preset_file(&saved) && !is_legacy(&saved) && is_legacy(&legacy));
+        // A name typed with the extension does not get it twice; a path without one gets `.emp`.
+        assert_eq!(save(&st, "Vocal.emp").unwrap().file_name().unwrap(), "Vocal.emp");
+        assert_eq!(save_to(&st, &d.join("Chain")).unwrap().file_name().unwrap(), "Chain.emp");
+        assert_eq!(save_to(&st, &d.join("Old.lemontrack")).unwrap().file_name().unwrap(), "Old.emp", "an old name is not written over");
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
