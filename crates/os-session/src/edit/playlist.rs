@@ -1149,12 +1149,16 @@ pub fn add_audio_clip_on(
     s.samples.wave(&s.settings, path)?;
     // Not on an instrument track: the next free track below it (§6c); on an audio track, through its mixer track.
     let track = crate::track_links::audio_drop_track(s, track, tick, tick + 1);
-    let mixer = mixer.or_else(|| crate::track_links::audio_mixer(s, track));
-    let index = s.project.channels.iter().map(|c| c.index + 1).max().unwrap_or(0);
     let name = std::path::Path::new(path)
         .file_stem()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "Audio".into());
+    // A track that plays through no mixer track gets one (named after the track, or the file), and the track is linked to
+    // it: the next clips dropped on the track play through the same one (EROS_AUTOLINK).
+    let mixer = mixer
+        .or_else(|| crate::track_links::audio_mixer(s, track))
+        .or_else(|| Some(crate::autolink::link_audio_track(s, track, &name)));
+    let index = s.project.channels.iter().map(|c| c.index + 1).max().unwrap_or(0);
     let mixer_track = mixer.unwrap_or_else(|| {
         (s.project.channels.iter().map(|c| c.mixer_track).max().unwrap_or(0) + 1)
             .min(crate::edit::mixer::max_insert(&s.project))

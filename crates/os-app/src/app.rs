@@ -17658,7 +17658,10 @@ mod tests {
             frame(&mut app, &mut a, None);
         }
         assert_eq!(app.state.session.project.channels.len(), n + 6);
-        assert_eq!(app.state.session.project.channels.last().unwrap().mixer_track, 11, "after the highest insert in use (5)");
+        let news: std::collections::BTreeSet<u16> =
+            app.state.session.project.channels[n..].iter().map(|c| c.mixer_track).collect();
+        assert_eq!(news.len(), 6, "each new channel plays through a mixer track of its own (auto-link)");
+        assert!(news.iter().all(|&m| m >= 1), "none on the master");
         // Auto resize (minimum height, §7) grows the rack with its rows; with it off the rows overflow into a scroll bar.
         assert!(app.bar(Scroll::RackY).is_none_or(|b| b.max == 0.0), "auto resize fits the rows");
         app.state.rack.auto_resize = crate::rack::AutoResize::Off;

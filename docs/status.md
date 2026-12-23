@@ -1040,3 +1040,11 @@ still drawn greyed), the piano roll toolbar and the tempo tapper (Sync and Mute 
 out of date and are corrected above. Not rechecked, so they may be stale too: the graph editor
 gestures, the event editor menus, Init song with this position, effects' extra outputs, Tesla's spectral undo mix and the
 FLEX mapping. An automated sweep of the whole list was cut short by a usage limit.
+
+## Auto-link: new things get a mixer track of their own (EROS_AUTOLINK, part 2)
+
+- A channel added to the rack (no explicit mixer track) takes the first mixer track nobody uses, else a new one, and the track takes the channel's name and colour. "Free" = untouched (no name, colour, effect, send, changed level), no channel plays through it, nothing sends to it, no audio track is linked to it (`os-session/src/autolink.rs`).
+- A sample dropped on a Playlist track that plays through no mixer track gets one, named after the track (or after the file while the track has its default name), coloured like the track; the track is linked to it, so later drops on the same track share it. Renaming the track renames that mixer track while it still carries the track's old name, none, or the file name; a name the owner gave it stays.
+- Undo/redo of these steps takes the mixer track along (`Taken::Pair`); the pattern-length-box rule of `adds_and_moves_undo_by_their_inverse` still holds.
+- Tests: 5 in `autolink`; the rack test now expects distinct mixer tracks instead of "highest in use + 1". os-session 203 and os-app 1116 pass; clippy clean.
+- Not done: part 1 (new project with only Master, no channel limit) — it changes the project template, the 18-track layout FL files rely on and many tests; waiting for the owner's choice. Not checked by eye in the GUI.

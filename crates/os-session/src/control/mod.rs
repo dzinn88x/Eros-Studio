@@ -548,6 +548,7 @@ fn region_key(c: &Command) -> Option<(u8, u32, u32)> {
         | Taken::Removed(_)
         | Taken::Deleted(..)
         | Taken::WithOn(..)
+        | Taken::Pair(..)
         | Taken::Swap(..) => return None,
     })
 }

@@ -1258,6 +1258,9 @@ pub enum Taken {
     /// the hidden last track), as a whole project put back does (`Mutes::keep`). Its other side is the same with them
     /// as they are.
     WithOn(Box<Taken>, Vec<(u32, bool, bool)>),
+    /// Two things put back one after the other (`.0` first); the other side is the same two taken the other way round
+    /// (an add that also named a mixer track: `autolink`).
+    Pair(Box<Taken>, Box<Taken>),
 }
 
 /// Something a command added (`Taken::Gone`), by id.
@@ -1869,6 +1872,15 @@ impl Command {
             | Command::TransposePattern { pattern, .. } => {
                 Taken::Pattern(Box::new(p.patterns[pattern_place(p, *pattern)?].clone()))
             }
+            // A rename can rename the mixer track the track plays through (`autolink`): that goes back with it.
+            Command::SetPlaylistTrack { name: Some(_), link: None, track, .. } => {
+                let t = track.checked_sub(1).and_then(|t| crate::track_links::audio_mixer(s, t)).filter(|&n| n > 0);
+                let arr = Taken::Arrangement(Box::new(p.arrangement().ok_or("no arrangement")?.clone()));
+                match t.and_then(|n| p.mixer.iter().find(|m| m.index == n)) {
+                    Some(m) => Taken::Pair(Box::new(arr), Box::new(Taken::Track(Box::new(m.clone())))),
+                    None => arr,
+                }
+            }
             Command::AddClip { .. }
             | Command::DeleteClip { .. }
             | Command::SetClip { .. }
@@ -1972,6 +1984,10 @@ impl Command {
                 Taken::Start(t, _) => Taken::Start(*t, crate::init::placed(s, *t)),
                 Taken::Groups(_) => groups(p),
                 Taken::TracksOn(_) => tracks_on(p),
+                Taken::Pair(a, b) => {
+                    let (x, y) = (Command::Put(a.clone()).take(s)?, Command::Put(b.clone()).take(s)?);
+                    Taken::Pair(Box::new(y), Box::new(x))
+                }
                 Taken::WithOn(t, _) => {
                     let inner = Command::Put(t.clone()).take(s)?;
                     Taken::WithOn(Box::new(inner), lights(p))
@@ -2036,6 +2052,15 @@ impl Command {
                 }
             }
             Taken::Removed(r) => r.rescale(from, to),
+            Taken::Pair(a, b) => {
+                for x in [a, b] {
+                    let mut c = Command::Put(std::mem::replace(x, Box::new(Taken::Mutes(Vec::new()))));
+                    c.rescale(from, to);
+                    if let Command::Put(t) = c {
+                        *x = t;
+                    }
+                }
+            }
             Taken::WithOn(inner, _) => {
                 let mut c = Command::Put(std::mem::replace(inner, Box::new(Taken::Mutes(Vec::new()))));
                 c.rescale(from, to);
@@ -2126,6 +2151,9 @@ impl Command {
         let rows_before =
             matches!(self, Command::MoveChannel { .. } | Command::DeleteChannel { .. } | Command::CloneChannel { .. })
                 .then(|| s.project.channels.iter().map(|c| c.id.0).collect::<Vec<u32>>());
+        // A channel added with a mixer track of its own (`autolink`) may name one or add one: they go back with it.
+        let mixer_before = matches!(self, Command::AddChannel { track: None, .. })
+            .then(|| (s.project.mixer.clone(), lights(&s.project)));
         let result = match self.change(s) {
             Ok(r) => r,
             // A command checks what it is given as it goes, so a late check (one of several settings) finds the earlier
@@ -2157,6 +2185,21 @@ impl Command {
                 }
                 t => t,
             },
+        };
+        let (taken, on) = match (mixer_before, &taken) {
+            (Some((before, lit)), Taken::Gone(Thing::Channel(id))) => {
+                let n = s.project.channels.iter().find(|c| c.id.0 == *id).map_or(0, |c| c.mixer_track);
+                let new = s.project.mixer.iter().find(|m| !before.iter().any(|b| b.id == m.id));
+                match (new, before.iter().find(|m| m.index == n)) {
+                    (Some(t), _) => {
+                        let pair = Taken::Pair(Box::new(taken), Box::new(Taken::Gone(Thing::Track(t.id.0))));
+                        (pair, Some(lit))
+                    }
+                    (None, Some(m)) if n > 0 => (Taken::Pair(Box::new(taken), Box::new(Taken::Track(Box::new(m.clone())))), on),
+                    _ => (taken, on),
+                }
+            }
+            (_, _) => (taken, on),
         };
         let taken = match on {
             Some(on) => Taken::WithOn(Box::new(taken), on),
@@ -2430,6 +2473,10 @@ impl Command {
                 }
                 if let Some(n) = name {
                     s.project.get_mut().channels[row].name = text(&n);
+                }
+                // A channel added without a mixer track of its own gets one, with its name and colour (EROS_AUTOLINK).
+                if track.is_none() && !midi_out {
+                    crate::autolink::link_channel(s, row);
                 }
                 s.touched.views.push(crate::session::View::RackAutosize);
                 s.control.settle(s.project.get_mut());
@@ -3403,6 +3450,7 @@ impl Command {
                     return Err(format!("playlist tracks are 1..={}", crate::edit::playlist::TRACKS));
                 }
                 let t = &mut crate::edit::playlist::arr_mut(s).tracks[usize::from(track - 1)];
+                let renamed = name.as_ref().map(|_| t.name.clone());
                 if let Some(n) = name {
                     t.name = text(&n);
                 }
@@ -3437,6 +3485,10 @@ impl Command {
                 }
                 if let Some(l) = link {
                     t.link = l;
+                }
+                // The mixer track an audio track plays through follows its new name (EROS_AUTOLINK).
+                if let Some(old) = renamed {
+                    crate::autolink::track_renamed(s, track - 1, old.as_deref());
                 }
                 none
             }
@@ -3980,6 +4032,10 @@ fn put(s: &mut crate::session::Session, t: Taken) {
                 }
             }
             p.current_group = shown;
+        }
+        Taken::Pair(a, b) => {
+            put(s, *a);
+            put(s, *b);
         }
         Taken::WithOn(t, on) => {
             // A track that is there before and after keeps its light as it is now (`Mutes::keep`).
