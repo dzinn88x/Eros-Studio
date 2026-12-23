@@ -248,4 +248,13 @@ mod tests {
         crate::history::undo_in(&mut s).unwrap();
         assert_eq!(track(&s, m).unwrap().name.as_deref(), Some("Bass"));
     }
+
+    #[test]
+    fn the_mixer_has_no_limit_of_tracks() {
+        let mut s = session();
+        let rows: Vec<usize> = (0..40).map(|i| add(&mut s, &format!("Ch {i}"), None)).collect();
+        let tracks: std::collections::BTreeSet<u16> = rows.iter().map(|&r| s.project.channels[r].mixer_track).collect();
+        assert_eq!(tracks.len(), 40, "40 channels, 40 mixer tracks");
+        assert!(inserts(&s) >= 40);
+    }
 }
