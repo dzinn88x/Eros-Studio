@@ -1040,7 +1040,14 @@ pub fn read_tags(st: &crate::settings_file::SettingsStore, ch: &mut os_model::Ch
     }
     let tags = os_engine::sample::wav_tags(path);
     if root {
-        ch.misc.root = tags.unity_note.unwrap_or(60);
+        // An `.eaudio` file names its root note when it knows it (a pinned plug-in's capture: C5).
+        let eaudio = std::fs::File::open(path).ok().and_then(|mut f| {
+            use std::io::Read;
+            let mut head = vec![0u8; 4096];
+            let n = f.read(&mut head).ok()?;
+            os_engine::eaudio::meta(&head[..n]).ok().and_then(|m| m.root_note)
+        });
+        ch.misc.root = eaudio.or(tags.unity_note).unwrap_or(60);
     }
     if let Some(beats) = tags.beats.filter(|_| tempo) {
         ch.sound.stretch[0] = ((f64::from(beats) * 192.0) as f32).to_bits();

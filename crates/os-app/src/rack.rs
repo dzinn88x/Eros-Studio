@@ -1369,6 +1369,8 @@ pub enum RCmd {
     /// Burn MIDI to ▸ Current pattern (false) / New pattern (true) (`App::burn_midi`).
     BurnMidi(usize, bool),
     Clone(usize),
+    /// Pin to Eros Sampler (C5): the plug-in channel becomes a sampler channel playing its capture (`crate::pin_ui`).
+    PinSampler(usize),
     Delete(usize),
     /// Assign to new instrument track: the row's channel (the selected ones when it is selected) gets a playlist track
     /// of its own (spec: ui/channel-rack.md §18, `track_links::assign_instrument`).
@@ -1707,6 +1709,10 @@ pub fn channel_menu(s: &State, r: usize, x: f32, y: f32) -> Popup {
             let wrap = it(crate::container::WRAP, RCmd::Wrap(r));
             if crate::container_ui::can_wrap_channel(s, r) { wrap } else { wrap.off() }
         },
+        {
+            let pin = it("Pin to Eros Sampler (C5)", RCmd::PinSampler(r));
+            if s.session.project.channels.get(r).is_some_and(os_session::pin::can_pin) { pin } else { pin.off() }
+        },
         it("Clone", RCmd::Clone(r)),
         it("Delete...", RCmd::Delete(r)),
         PItem::sep(),
@@ -2026,6 +2032,9 @@ fn run_now(app: &mut App, c: RCmd) -> Option<String> {
     let mouse = app.mouse;
     let sel: Vec<usize> = app.state.rack.sel.iter().copied().collect();
     match c {
+        RCmd::PinSampler(r) => {
+            app.pin_to_sampler(r);
+        }
         RCmd::Clone(r) => clone_rows(app, &[r]),
         RCmd::CloneSel => clone_rows(app, &sel),
         RCmd::MoveSel(d) => return move_selected(app, d),
@@ -2349,6 +2358,7 @@ fn run_now(app: &mut App, c: RCmd) -> Option<String> {
             None
         }
         RCmd::Clone(_)
+        | RCmd::PinSampler(_)
         | RCmd::CloneSel
         | RCmd::AssignInstrument(_)
         | RCmd::MoveSel(_)

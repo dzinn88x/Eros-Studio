@@ -1590,6 +1590,8 @@ pub struct App {
     pub pattern_render: Option<crate::pattern_render::Pending>,
     /// The playlist's Consolidate or Export all playlist tracks, running as an export (`playlist::Render`).
     pub playlist_render: Option<crate::playlist::Render>,
+    /// Pin to Eros Sampler, rendering its C5 probe (`crate::pin_ui`).
+    pub pin: Option<crate::pin_ui::Pending>,
     /// `device::opens` when the hosted plugins last followed the output device's rate (`follow_device`).
     device_opens: u64,
 }
@@ -1827,6 +1829,7 @@ impl App {
             export_reveal: false,
             pattern_render: None,
             playlist_render: None,
+            pin: None,
             device_opens: 0,
         };
         // The snap settings are program settings, kept in the user folder (spec: ui/global-snap.md §6).
@@ -1994,10 +1997,15 @@ impl App {
 
     /// `start_export` for the project `p` (a playlist render's own clips) rather than the one being edited.
     pub(crate) fn start_export_of(&mut self, job: crate::export::Job, p: os_model::Project, song: bool) {
+        let mode = if song { PlayMode::Song } else { PlayMode::Pattern(self.state.pattern()) };
+        self.start_export_mode(job, p, mode);
+    }
+
+    /// `start_export_of` for what `mode` plays of `p`.
+    pub(crate) fn start_export_mode(&mut self, job: crate::export::Job, p: os_model::Project, mode: PlayMode) {
         let rate = Transport::device_rate().unwrap_or(44100);
         let first = job.options.ticked().next().unwrap_or(0);
         let name = job.file(first).file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        let mode = if song { PlayMode::Song } else { PlayMode::Pattern(self.state.pattern()) };
         self.export_reveal = job.options.reveal;
         self.state.session.plugins.set_offline(job.options.hq);
         // Eros Sampler voices playing from disk wait for their frames in every export, high quality or not.
@@ -2019,6 +2027,9 @@ impl App {
                 }
                 if let Some(p) = self.playlist_render.take() {
                     return self.playlist_render_done(p, r);
+                }
+                if let Some(p) = self.pin.take() {
+                    return self.pin_done(p, r);
                 }
                 self.state.message = Some(match r {
                     Ok((secs, files)) => {
