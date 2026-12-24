@@ -242,4 +242,35 @@ mod tests {
         p.scale_highlight = Some(os_model::ScaleHighlight { mode: 0, root: 9 });
         assert_eq!(key_text(&p), "A");
     }
+
+    #[test]
+    #[allow(deprecated)]
+    fn the_release_command_sets_checks_the_cover_and_undoes() {
+        use crate::control::{By, Command, apply_in};
+        let st = SettingsStore::memory();
+        let mut s = crate::session::Session::new(crate::projects::default_project(&st), crate::transport::Transport::new(None), st);
+        let dir = std::env::temp_dir().join(format!("eros-release-cmd-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+        png.extend(500u32.to_be_bytes());
+        png.extend(500u32.to_be_bytes());
+        png.extend([8, 6, 0, 0, 0, 0, 0, 0, 0]);
+        std::fs::write(dir.join("front.png"), &png).unwrap();
+        std::fs::write(dir.join("front.webp"), b"RIFF\0\0\0\0WEBPVP8 ").unwrap();
+        let cmd = |j: serde_json::Value| -> Command { serde_json::from_value(j).unwrap() };
+        let run = |s: &mut crate::session::Session, j| apply_in(s, &By::User, None, vec![cmd(j)]);
+        run(&mut s, serde_json::json!({"op": "set_release", "artist": "Eros", "isrc": "PT-ABC-26-00001", "track": 2, "year": 2026, "cover": dir.join("front.png").to_string_lossy()})).unwrap();
+        let r = s.project.release.clone();
+        assert_eq!((r.artist.as_str(), r.track_no, r.year, r.cover_name.as_str()), ("Eros", Some(2), Some(2026), "front.png"));
+        assert_eq!(r.cover.as_deref().map(Vec::len), Some(png.len()));
+        let e = run(&mut s, serde_json::json!({"op": "set_release", "artist": "Changed", "cover": dir.join("front.webp").to_string_lossy()})).unwrap_err();
+        assert!(e.contains("PNG or JPEG"), "{e}");
+        assert_eq!(s.project.release.artist, "Eros", "a bad cover changes nothing");
+        crate::history::undo_in(&mut s).unwrap();
+        assert_eq!(s.project.release, ReleaseMeta::default(), "undo takes it all back");
+        crate::history::redo_in(&mut s).unwrap();
+        run(&mut s, serde_json::json!({"op": "set_release", "cover": "", "track": 0})).unwrap();
+        assert!(s.project.release.cover.is_none() && s.project.release.track_no.is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

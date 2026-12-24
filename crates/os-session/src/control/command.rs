@@ -49,6 +49,39 @@ pub enum Command {
         #[serde(default)]
         url: Option<String>,
     },
+    /// The release data (credits, ISRC, lyrics, cover, EROS_METADATA): each field given is set (empty text clears it).
+    /// `track` and `year` 0 clear; `cover` is a PNG or JPEG file's path (empty clears); `cover_square` crops it to a
+    /// square when exporting.
+    SetRelease {
+        #[serde(default)]
+        artist: Option<String>,
+        #[serde(default)]
+        featuring: Option<String>,
+        #[serde(default)]
+        album: Option<String>,
+        #[serde(default)]
+        producers: Option<String>,
+        #[serde(default)]
+        composers: Option<String>,
+        #[serde(default)]
+        mix_engineer: Option<String>,
+        #[serde(default)]
+        label: Option<String>,
+        #[serde(default)]
+        copyright: Option<String>,
+        #[serde(default)]
+        isrc: Option<String>,
+        #[serde(default)]
+        lyrics: Option<String>,
+        #[serde(default)]
+        track: Option<u32>,
+        #[serde(default)]
+        year: Option<u32>,
+        #[serde(default)]
+        cover: Option<String>,
+        #[serde(default)]
+        cover_square: Option<bool>,
+    },
     /// Settings > Project's own settings: each one given is set. The bar as `beats` per bar (1..=32) and `steps` per
     /// beat (1..=16), a value the project already has kept as it is; `signature`: the bar shown as a time signature
     /// (else as a time division); `panning_law`: "circular" or "triangular"; `play_truncated`: notes a pattern clip
@@ -1328,6 +1361,7 @@ pub struct Settings {
     pub bar: Option<(u16, u16)>,
     pub bar_as_signature: Option<bool>,
     pub info: os_model::ProjectInfo,
+    pub release: os_model::ReleaseMeta,
     /// Settings > Project's switches that are the project's own (its interface edits; no command sets them).
     pub panning_law: Option<u8>,
     pub play_truncated: bool,
@@ -1347,6 +1381,7 @@ impl Settings {
             bar: p.bar,
             bar_as_signature: p.bar_as_signature,
             info: p.info.clone(),
+            release: p.release.clone(),
             panning_law: p.panning_law,
             play_truncated: p.play_truncated,
             pdc_off: p.pdc_off,
@@ -1360,6 +1395,7 @@ impl Settings {
         let p = s.project.get_mut();
         (p.swing, p.main_volume, p.main_pitch, p.bar, p.bar_as_signature, p.info) =
             (self.swing, self.main_volume, self.main_pitch, self.bar, self.bar_as_signature, self.info);
+        p.release = self.release;
         (p.panning_law, p.play_truncated, p.pdc_off) = (self.panning_law, self.play_truncated, self.pdc_off);
         (p.performance, p.data_folder) = (self.performance, self.data_folder);
     }
@@ -1613,6 +1649,7 @@ impl Command {
             Command::SetMainPitch { .. } => "Main pitch",
             Command::SetTimeSignature { .. } => TIME_SIGNATURE,
             Command::SetInfo { .. } => SONG_INFO,
+            Command::SetRelease { .. } => "Release metadata",
             Command::SetProject { .. } => crate::history::PROJECT_SETTINGS,
             Command::AddChannel { .. } => "Add channel",
             Command::AddAudioClip { .. } => "Add audio clip",
@@ -1817,6 +1854,7 @@ impl Command {
             | Command::SetMainPitch { .. }
             | Command::SetTimeSignature { .. }
             | Command::SetInfo { .. }
+            | Command::SetRelease { .. }
             | Command::SetProject { .. } => Taken::Settings(Box::new(Settings::of(s))),
             Command::SetChannel { channel, .. }
             | Command::LoadSample { channel, .. }
@@ -2255,6 +2293,72 @@ impl Command {
                     if let Some(v) = v {
                         *field = text(&v);
                     }
+                }
+                none
+            }
+            Command::SetRelease {
+                artist,
+                featuring,
+                album,
+                producers,
+                composers,
+                mix_engineer,
+                label,
+                copyright,
+                isrc,
+                lyrics,
+                track,
+                year,
+                cover,
+                cover_square,
+            } => {
+                // The cover first: a bad file changes nothing.
+                let picture = match cover.as_deref() {
+                    None => None,
+                    Some("") => Some(None),
+                    Some(path) => {
+                        let len = std::fs::metadata(path).map_err(|e| format!("{path}: {e}"))?.len();
+                        if len > 16 << 20 {
+                            return Err("the cover picture is over 16 MB".into());
+                        }
+                        let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+                        if crate::release::picture(&bytes).is_none() {
+                            return Err("the cover must be a PNG or JPEG picture".into());
+                        }
+                        let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                        Some(Some((std::sync::Arc::new(bytes), name)))
+                    }
+                };
+                let r = &mut s.project.get_mut().release;
+                for (field, v) in [
+                    (&mut r.artist, artist),
+                    (&mut r.featuring, featuring),
+                    (&mut r.album, album),
+                    (&mut r.producers, producers),
+                    (&mut r.composers, composers),
+                    (&mut r.mix_engineer, mix_engineer),
+                    (&mut r.label, label),
+                    (&mut r.copyright, copyright),
+                    (&mut r.isrc, isrc),
+                    (&mut r.lyrics, lyrics),
+                ] {
+                    if let Some(v) = v {
+                        *field = v.trim_end().to_string();
+                    }
+                }
+                if let Some(n) = track {
+                    r.track_no = (n > 0).then_some(n);
+                }
+                if let Some(n) = year {
+                    r.year = (n > 0).then_some(n);
+                }
+                if let Some(c) = cover_square {
+                    r.cover_square = c;
+                }
+                match picture {
+                    Some(Some((bytes, name))) => (r.cover, r.cover_name) = (Some(bytes), name),
+                    Some(None) => (r.cover, r.cover_name) = (None, String::new()),
+                    None => {}
                 }
                 none
             }

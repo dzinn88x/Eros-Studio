@@ -261,6 +261,7 @@ fn op_name(c: &Command) -> &'static str {
         Command::SetMainPitch { .. } => "set_main_pitch",
         Command::SetTimeSignature { .. } => "set_time_signature",
         Command::SetInfo { .. } => "set_info",
+        Command::SetRelease { .. } => "set_release",
         Command::SetProject { .. } => "set_project",
         Command::AddChannel { .. } => "add_channel",
         Command::AddAudioClip { .. } => "add_audio_clip",
@@ -797,6 +798,7 @@ pub const COMMAND_OPS: &[(&str, &str)] = &[
     ("set_main_pitch", "project"),
     ("set_time_signature", "project"),
     ("set_info", "project"),
+    ("set_release", "project"),
     ("set_project", "project"),
     // Channels
     ("add_channel", "channel"),
