@@ -183,9 +183,9 @@ pub fn folder(s: &Session) -> std::path::PathBuf {
 
 /// `name` in `dir`, or "<stem> (2).wav", "<stem> (3).wav"... when that is taken on disk or by `not`.
 fn free_file(dir: &std::path::Path, name: &str, not: &[&std::path::Path]) -> PathBuf {
-    let stem = name.strip_suffix(".wav").unwrap_or(name);
+    let (stem, ext) = name.rsplit_once('.').filter(|(_, e)| matches!(*e, "wav" | "eaudio")).unwrap_or((name, "wav"));
     std::iter::once(dir.join(name))
-        .chain((2..).map(|k| dir.join(format!("{stem} ({k}).wav"))))
+        .chain((2..).map(|k| dir.join(format!("{stem} ({k}).{ext}"))))
         .find(|p| !p.exists() && !not.contains(&p.as_path()))
         .unwrap_or_else(|| dir.join(name))
 }
@@ -199,7 +199,8 @@ fn pass_file(file: &std::path::Path, k: usize, used: &[PathBuf]) -> PathBuf {
         (k, Some(stem)) => {
             let dir = file.parent().unwrap_or(std::path::Path::new(""));
             let not: Vec<&std::path::Path> = used.iter().map(PathBuf::as_path).collect();
-            free_file(dir, &format!("{}_{}.wav", stem.to_string_lossy(), k + 1), &not)
+            let ext = file.extension().and_then(|e| e.to_str()).filter(|e| *e == "eaudio").unwrap_or("wav");
+            free_file(dir, &format!("{}_{}.{ext}", stem.to_string_lossy(), k + 1), &not)
         }
     }
 }
@@ -216,6 +217,11 @@ fn pass_path(r: &mut TrackRec, i: usize, k: usize) -> PathBuf {
 }
 
 /// The recording format's bits (Disk recording ▸ 16Bit int / 24Bit int / 32Bit float; spec: audio/disk-recording.md §2).
+/// Whether the takes are written as `.eaudio` files (Disk recording ▸ Format).
+pub fn as_eaudio(s: &Session) -> bool {
+    s.settings.index(&crate::prefs::REC_DEPTH) == 3
+}
+
 fn rec_bits(s: &Session) -> u32 {
     match s.settings.index(&crate::prefs::REC_DEPTH) {
         0 => 16,
@@ -274,7 +280,9 @@ fn begin(s: &mut Session, pos: u32) {
         let takes = takes.clone();
         let file = s.rec_files.remove(&t).unwrap_or_else(|| {
             let not: Vec<&std::path::Path> = used.iter().map(PathBuf::as_path).collect();
-            free_file(&dir, &file_name(&project, now, name), &not)
+            let named = file_name(&project, now, name);
+            let named = if as_eaudio(s) { named.strip_suffix(".wav").map_or(named.clone(), |n| format!("{n}.eaudio")) } else { named };
+            free_file(&dir, &named, &not)
         });
         used.push(file.clone());
         match Recorder::start_from(file.clone(), rate, move |out| takes.tracks[i].ring.pop_into(out)) {

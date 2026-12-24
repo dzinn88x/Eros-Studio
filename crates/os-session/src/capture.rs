@@ -476,6 +476,9 @@ fn to_wav(part: &Path, wav: &Path, rate: u32, head: i64, frames: u64) -> std::io
 /// of the raw frames in `part` (a negative start: that much silence first); returns its frames. A loop record pass is a
 /// part of its take (spec: audio/disk-recording.md §1); integer samples are rounded and clipped, not dithered (audio/disk-recording.md §2).
 pub fn segment_wav(part: &Path, wav: &Path, rate: u32, bits: u32, start: i64, end: u64) -> std::io::Result<u64> {
+    if wav.extension().is_some_and(|e| e.eq_ignore_ascii_case("eaudio")) {
+        return segment_eaudio(part, wav, rate, start, end);
+    }
     let (head, frames) = (start, end);
     let skip = head.max(0) as u64;
     let pad = (-head).max(0) as u64;
@@ -516,6 +519,44 @@ pub fn segment_wav(part: &Path, wav: &Path, rate: u32, bits: u32, start: i64, en
     }
     out.flush()?;
     Ok(n)
+}
+
+/// `.eaudio` file `file` (spectrally compressed, coded as the frames are read, so a take of any length takes the same
+/// memory) of frames `start..end` of the raw frames in `part`; returns its frames.
+fn segment_eaudio(part: &Path, file: &Path, rate: u32, start: i64, end: u64) -> std::io::Result<u64> {
+    let skip = start.max(0) as u64;
+    let pad = (-start).max(0) as u64;
+    let name = file.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut w = os_engine::eaudio::Writer::create(file, os_engine::eaudio::Meta::new(&name, rate, 0))?;
+    let silence = vec![0.0f32; 1 << 14];
+    let mut left = pad;
+    while left > 0 {
+        let n = left.min(silence.len() as u64) as usize;
+        w.push(&silence[..n], &silence[..n])?;
+        left -= n as u64;
+    }
+    let mut r = std::fs::File::open(part)?;
+    r.seek(SeekFrom::Start(skip.min(end) * 8))?;
+    let mut r = r.take(end.saturating_sub(skip) * 8);
+    let (mut buf, mut have) = (vec![0u8; 1 << 16], 0usize);
+    let (mut l, mut rt) = (Vec::new(), Vec::new());
+    loop {
+        let got = r.read(&mut buf[have..])?;
+        have += got;
+        let whole = have / 8 * 8;
+        (l.clear(), rt.clear());
+        for f in buf[..whole].chunks_exact(8) {
+            l.push(f32::from_le_bytes([f[0], f[1], f[2], f[3]]));
+            rt.push(f32::from_le_bytes([f[4], f[5], f[6], f[7]]));
+        }
+        w.push(&l, &rt)?;
+        buf.copy_within(whole..have, 0);
+        have -= whole;
+        if got == 0 {
+            break;
+        }
+    }
+    w.finish()
 }
 
 /// The header of an integer PCM stereo WAV of `frames` frames.
@@ -565,6 +606,27 @@ mod tests {
         assert_eq!(Input::parse(&v[3].key()), Some(v[3].clone()));
         let t = chrono::NaiveDate::from_ymd_opt(2026, 10, 19).unwrap().and_hms_opt(21, 48, 43).unwrap();
         assert_eq!(file_name("untitled", t), "untitled_2026-10-19 21-48-43_REC.wav");
+    }
+
+    /// A take written as `.eaudio` is coded as it is read: the head and the leading silence are as in the WAV, and the
+    /// sound comes back within the codec's noise.
+    #[test]
+    fn an_eaudio_take_from_the_head_on() {
+        let dir = std::env::temp_dir().join(format!("eros_capture_ea_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let part = dir.join("t.wav.part");
+        let src: Vec<f32> = (0..6000).map(|i| (i as f32 * 0.05).sin() * 0.5).collect();
+        let raw: Vec<u8> = src.iter().flat_map(|x| x.to_le_bytes().into_iter().chain((x * 0.5).to_le_bytes())).collect();
+        std::fs::write(&part, raw).unwrap();
+        let file = dir.join("take.eaudio");
+        assert_eq!(segment_wav(&part, &file, 48000, 32, -100, 5000).unwrap(), 5100);
+        let (s, m) = os_engine::eaudio::decode(&std::fs::read(&file).unwrap()).unwrap();
+        assert_eq!((m.frames, m.rate, m.name.as_str(), s.frames()), (5100, 48000, "take", 5100));
+        assert!(s.left[..100].iter().all(|x| x.abs() < 1e-3));
+        let err = (0..5000).map(|i| (s.left[100 + i] - src[i]).abs()).fold(0.0f32, f32::max);
+        assert!(err < 1e-3, "{err}");
+        assert!(!dir.join("take.eaudio.body").exists());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// The WAV leaves out the frames before the head, or starts with silence for a negative one.

@@ -129,7 +129,7 @@ mod tests {
         v.iter().map(|i| i.label.to_string()).collect()
     }
 
-    /// The submenu in FL's order; Render armed greyed with nothing armed; the checks and radios follow the settings.
+    /// The submenu in FL's order (plus Eros Studio's `.eaudio` format); Render armed greyed with nothing armed; the checks and radios follow the settings.
     #[test]
     fn the_submenu_is_fls() {
         let mut app = App::new(None);
@@ -150,6 +150,7 @@ mod tests {
                 "16Bit int",
                 "24Bit int",
                 "32Bit float",
+                ".eaudio (spectral)",
             ]
         );
         assert!(!v[0].enabled, "nothing armed");

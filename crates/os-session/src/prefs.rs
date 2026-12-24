@@ -640,7 +640,7 @@ pub const AUTO_NAME_TRACKS: Check = Check { key: "rec_auto_name", label: "Auto n
 pub const REC_DEPTH: Combo = Combo {
     key: "rec_depth",
     label: "Recording format",
-    choices: &["16Bit int", "24Bit int", "32Bit float"],
+    choices: &["16Bit int", "24Bit int", "32Bit float", ".eaudio (spectral)"],
     default: 2,
 };
 /// Recording ▸ Audio recording: the answer to the mixer's External input question (`App::ask_external`), which its

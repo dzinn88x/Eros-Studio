@@ -246,31 +246,91 @@ fn blocks(frames: usize) -> usize {
 
 /// Compresses `left` / `right` with a step of `2^-step_exp`.
 pub fn encode(left: &[f32], right: &[f32], step_exp: u8) -> Vec<u8> {
-    let frames = left.len().min(right.len());
-    let inv = f64::from(1u32 << step_exp.min(30));
-    let root2 = std::f64::consts::FRAC_1_SQRT_2;
-    let mut ch = [vec![0.0f64; (blocks(frames) + 1) * M], vec![0.0f64; (blocks(frames) + 1) * M]];
-    // Padded by one block in front: block b covers padded samples [b*M, b*M + N).
-    for i in 0..frames {
-        let (l, r) = (f64::from(left[i]), f64::from(right[i]));
-        ch[0][M + i] = (l + r) * root2;
-        ch[1][M + i] = (l - r) * root2;
-    }
-    let mut mdct = Mdct::new();
-    let mut w = BitWriter { out: Vec::new(), acc: 0, n: 0 };
-    let (mut coef, mut q) = (vec![0.0; M], vec![0i32; M]);
-    for b in 0..blocks(frames) {
-        for c in &ch {
-            mdct.forward(&c[b * M..b * M + N], &mut coef);
-            for (qv, &x) in q.iter_mut().zip(&coef) {
-                *qv = (x * inv).round().clamp(-1.0e9, 1.0e9) as i32;
-            }
-            for band in q.chunks(BAND) {
-                put_band(&mut w, band);
-            }
+    let mut e = Encoder::new(step_exp);
+    e.push(left, right);
+    let mut out = e.take();
+    out.extend(e.finish());
+    out
+}
+
+/// The encoder as a stream: frames are pushed as they come, the finished bytes are taken as they are made, and only
+/// two blocks of the sound are held (a take of any length needs the same memory). Its bytes are those of `encode`.
+pub struct Encoder {
+    inv: f64,
+    mdct: Mdct,
+    w: BitWriter,
+    /// Mid and side, from the first sample of the block next to be coded (one block of zeros stands in front).
+    ch: [Vec<f64>; 2],
+    frames: usize,
+    block: usize,
+    coef: Vec<f64>,
+    q: Vec<i32>,
+}
+
+impl Encoder {
+    pub fn new(step_exp: u8) -> Encoder {
+        Encoder {
+            inv: f64::from(1u32 << step_exp.min(30)),
+            mdct: Mdct::new(),
+            w: BitWriter { out: Vec::new(), acc: 0, n: 0 },
+            ch: [vec![0.0; M], vec![0.0; M]],
+            frames: 0,
+            block: 0,
+            coef: vec![0.0; M],
+            q: vec![0; M],
         }
     }
-    w.finish()
+
+    /// Frames pushed so far.
+    pub fn frames(&self) -> usize {
+        self.frames
+    }
+
+    /// Adds frames (the shorter of the two slices counts).
+    pub fn push(&mut self, left: &[f32], right: &[f32]) {
+        let root2 = std::f64::consts::FRAC_1_SQRT_2;
+        for (&l, &r) in left.iter().zip(right) {
+            let (l, r) = (f64::from(l), f64::from(r));
+            self.ch[0].push((l + r) * root2);
+            self.ch[1].push((l - r) * root2);
+            self.frames += 1;
+        }
+        self.run(None);
+    }
+
+    /// Codes the blocks whose samples are all in; with `total`, the rest too (the tail is silence).
+    fn run(&mut self, total: Option<usize>) {
+        if let Some(t) = total {
+            let need = (t + 1) * M - self.block * M;
+            for c in &mut self.ch {
+                c.resize(need.max(c.len()), 0.0);
+            }
+        }
+        while self.ch[0].len() >= N && total.is_none_or(|t| self.block < t) {
+            for c in 0..2 {
+                self.mdct.forward(&self.ch[c][..N], &mut self.coef);
+                for (qv, &x) in self.q.iter_mut().zip(&self.coef) {
+                    *qv = (x * self.inv).round().clamp(-1.0e9, 1.0e9) as i32;
+                }
+                for band in self.q.chunks(BAND) {
+                    put_band(&mut self.w, band);
+                }
+                self.ch[c].drain(..M);
+            }
+            self.block += 1;
+        }
+    }
+
+    /// The bytes finished so far (a part of a byte waits for the next).
+    pub fn take(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.w.out)
+    }
+
+    /// Ends the stream: the bytes left.
+    pub fn finish(mut self) -> Vec<u8> {
+        self.run(Some(blocks(self.frames)));
+        self.w.finish()
+    }
 }
 
 /// Decompresses `frames` frames of stereo from `data`.
@@ -326,6 +386,22 @@ mod tests {
     fn snr_db(a: &[f32], b: &[f32]) -> f64 {
         let (sig, err) = a.iter().zip(b).fold((0.0, 0.0), |(s, e), (&x, &y)| (s + f64::from(x).powi(2), e + f64::from(x - y).powi(2)));
         10.0 * (sig / err.max(1e-30)).log10()
+    }
+
+    #[test]
+    fn the_stream_makes_the_same_bytes_as_encode() {
+        for frames in [1usize, 700, 1024, 2049, 9000] {
+            let (l, r) = music(frames);
+            let whole = encode(&l, &r, 13);
+            let mut e = Encoder::new(13);
+            let mut got = Vec::new();
+            for (a, b) in l.chunks(333).zip(r.chunks(333)) {
+                e.push(a, b);
+                got.extend(e.take());
+            }
+            got.extend(e.finish());
+            assert_eq!(got, whole, "{frames} frames");
+        }
     }
 
     #[test]

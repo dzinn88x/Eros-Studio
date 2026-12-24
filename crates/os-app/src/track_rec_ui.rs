@@ -256,6 +256,40 @@ mod tests {
         }
     }
 
+    /// With Disk recording ▸ Format ▸ .eaudio, the take is written as an `.eaudio` file and the clip plays it.
+    #[test]
+    fn a_take_can_be_an_eaudio_file() {
+        let st = crate::settings_file::store();
+        let keep = (st.index(&crate::prefs::REC_DEPTH), st.check(&crate::prefs::AUTO_AUDIO_CLIPS));
+        st.set_choice(&crate::prefs::REC_DEPTH, 3);
+        st.set_check(&crate::prefs::AUTO_AUDIO_CLIPS, true);
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(crate::projects::test_project());
+        app.state.set_song_mode(true);
+        app.arm_tracks(&[2], true);
+        app.state.session.transport.pretend_at(0.0, true);
+        app.state.session.rec.armed = true;
+        app.track_rec_tick();
+        let takes = app.state.session.track_rec.as_ref().expect("a take").takes.clone();
+        let ch0 = app.state.session.project.channels.len();
+        takes.push(2, 0, &vec![0.25; 9600]);
+        takes.push(2, 48, &vec![0.25; 9600]);
+        app.track_rec_tick();
+        app.state.session.transport.stop();
+        tick_until(&mut app, |a| a.state.session.track_rec.is_none());
+        let p = &app.state.session.project;
+        assert_eq!(p.channels.len(), ch0 + 1, "{:?}", app.state.message);
+        let file = std::path::PathBuf::from(p.channels[ch0].sample_path.clone().unwrap());
+        assert_eq!(file.extension().and_then(|e| e.to_str()), Some("eaudio"), "{file:?}");
+        let bytes = std::fs::read(&file).unwrap();
+        assert!(os_engine::eaudio::is_eaudio(&bytes));
+        let (s, m) = os_engine::eaudio::decode(&bytes).unwrap();
+        assert!(m.frames > 1000 && s.frames() == m.frames, "{}", m.frames);
+        let _ = std::fs::remove_file(file);
+        st.set_choice(&crate::prefs::REC_DEPTH, keep.0);
+        st.set_check(&crate::prefs::AUTO_AUDIO_CLIPS, keep.1);
+    }
+
     /// Blend off for a test, as it was after.
     struct BlendOff(bool);
 

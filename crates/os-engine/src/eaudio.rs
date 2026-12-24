@@ -118,6 +118,72 @@ pub fn encode_with(s: &Sample, meta: &Meta, codec: Codec) -> Result<Vec<u8>, Str
     Ok(out)
 }
 
+/// An `.eaudio` file written as the sound comes in, spectrally compressed: the audio goes to `<file>.body` as it is
+/// coded, and `finish` puts the header (which names the frames, so it can only be written at the end) in front. Only
+/// a few blocks of the sound are in memory, whatever the length.
+pub struct Writer {
+    file: PathBuf,
+    body: PathBuf,
+    out: Option<std::io::BufWriter<std::fs::File>>,
+    enc: crate::spectral::Encoder,
+    meta: Meta,
+    step_exp: u8,
+}
+
+impl Writer {
+    pub fn create(file: &Path, meta: Meta) -> std::io::Result<Writer> {
+        let mut body = file.as_os_str().to_owned();
+        body.push(".body");
+        let body = PathBuf::from(body);
+        let step_exp = 13;
+        Ok(Writer {
+            file: file.to_path_buf(),
+            out: Some(std::io::BufWriter::new(std::fs::File::create(&body)?)),
+            body,
+            enc: crate::spectral::Encoder::new(step_exp),
+            meta,
+            step_exp,
+        })
+    }
+
+    pub fn push(&mut self, left: &[f32], right: &[f32]) -> std::io::Result<()> {
+        use std::io::Write;
+        self.enc.push(left, right);
+        let bytes = self.enc.take();
+        self.out.as_mut().map_or(Ok(()), |o| o.write_all(&bytes))
+    }
+
+    /// Frames pushed so far.
+    pub fn frames(&self) -> usize {
+        self.enc.frames()
+    }
+
+    /// The file is complete; returns its frames. An empty take makes no file.
+    pub fn finish(mut self) -> std::io::Result<u64> {
+        use std::io::Write;
+        let frames = self.enc.frames();
+        let rest = std::mem::replace(&mut self.enc, crate::spectral::Encoder::new(self.step_exp)).finish();
+        let mut out = self.out.take().ok_or_else(|| std::io::Error::other("finished"))?;
+        out.write_all(&rest)?;
+        out.flush()?;
+        drop(out);
+        if frames == 0 {
+            let _ = std::fs::remove_file(&self.body);
+            return Err(std::io::Error::other("the take is empty"));
+        }
+        let header = header_text(&self.meta, self.meta.rate, frames, Codec::Spectral { step_exp: self.step_exp });
+        let mut f = std::io::BufWriter::new(std::fs::File::create(&self.file)?);
+        f.write_all(MAGIC)?;
+        f.write_all(&[VERSION])?;
+        f.write_all(&(header.len() as u32).to_le_bytes())?;
+        f.write_all(header.as_bytes())?;
+        std::io::copy(&mut std::fs::File::open(&self.body)?, &mut f)?;
+        f.flush()?;
+        std::fs::remove_file(&self.body)?;
+        Ok(frames as u64)
+    }
+}
+
 /// The header of an `.eaudio` file and where its audio starts.
 fn header(bytes: &[u8]) -> Result<(Meta, usize, Codec), String> {
     if !is_eaudio(bytes) {
@@ -304,6 +370,28 @@ mod tests {
         let l: Vec<f32> = (0..frames).map(|i| ((i as f32) * 0.05).sin() * 0.7).collect();
         let r: Vec<f32> = (0..frames).map(|i| ((i as f32) * 0.031).cos() * 0.4).collect();
         Sample { rate: 44100, left: l, right: r }
+    }
+
+    #[test]
+    fn a_streamed_file_reads_back_like_the_whole_one() {
+        let dir = std::env::temp_dir().join(format!("eros-writer-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let s = tone(30_000);
+        let file = dir.join("take.eaudio");
+        let mut w = Writer::create(&file, Meta::new("take", 44100, 0)).unwrap();
+        for (a, b) in s.left.chunks(777).zip(s.right.chunks(777)) {
+            w.push(a, b).unwrap();
+        }
+        assert_eq!(w.finish().unwrap(), 30_000);
+        assert!(!dir.join("take.eaudio.body").exists());
+        let bytes = std::fs::read(&file).unwrap();
+        let (back, m) = decode(&bytes).unwrap();
+        assert_eq!((m.frames, m.rate, back.frames()), (30_000, 44100, 30_000));
+        let whole = decode(&encode(&s, &Meta::new("take", 44100, 0)).unwrap()).unwrap().0;
+        assert_eq!(back.left, whole.left);
+        let empty = Writer::create(&dir.join("e.eaudio"), Meta::new("e", 44100, 0)).unwrap();
+        assert!(empty.finish().is_err() && !dir.join("e.eaudio").exists());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
