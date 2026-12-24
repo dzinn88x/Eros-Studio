@@ -518,6 +518,7 @@ impl App {
             track_names: (0..=tracks).map(|t| crate::edit::mixer::name(&s.session, t)).collect(),
             tracks: f.tracks.clone(),
             stems: f.stems.clone(),
+            tags: Some(os_session::release::tags_of(&s.session.project)),
         }
     }
 

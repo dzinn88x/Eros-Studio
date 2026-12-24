@@ -95,6 +95,8 @@ pub mod step_edit;
 pub mod time;
 pub mod autolink;
 pub mod automix;
+pub mod release;
+pub mod tagging;
 pub mod track_links;
 pub mod track_rec;
 pub mod loop_takes;

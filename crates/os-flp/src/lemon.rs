@@ -68,6 +68,8 @@ pub const PITCH_RANGES: u8 = 207;
 /// `ERex` event: the samples the channels use, each as an `.eaudio` file (spectrally compressed) with the path the project
 /// names it by, so the project plays where the original files are missing (an `.eros` only; an FLP keeps paths).
 pub const EMBEDDED_AUDIO: u8 = 208;
+/// `ERex` event: the project's release data (credits, ISRC, lyrics, cover picture), where an FLP keeps none.
+pub const RELEASE: u8 = 209;
 
 /// Whether `file` is an `.eros` (or older `.lemon`) file: its first chunk is `ERhd` (`LMhd`).
 pub fn is_lemon(file: &FlpFile) -> bool {

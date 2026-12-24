@@ -52,6 +52,8 @@ pub fn job(s: &State, dir: &Path, stem: &str) -> ex::Job {
         track_names: Vec::new(),
         tracks: Vec::new(),
         stems: Vec::new(),
+        // An internal render, not a release: no tags.
+        tags: None,
     }
 }
 

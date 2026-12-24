@@ -145,7 +145,7 @@ fn template_project(st: &crate::settings_file::SettingsStore, names: &[&str]) ->
     let mut mixer: Vec<MixerTrack> = (0..18u16).map(MixerTrack::new).collect();
     // The hidden last track is routed nowhere, as FL stores it (spec: flp/events/mixer.md).
     mixer[17].routes.clear();
-    Project {
+    let mut p = Project {
         ppq: 96,
         tempo: Some(130.0),
         current_pattern: Some(1),
@@ -159,5 +159,8 @@ fn template_project(st: &crate::settings_file::SettingsStore, names: &[&str]) ->
         // ui/settings-choices.md "Project").
         auto_crossfades: Some(st.check(&crate::prefs::AUTO_CROSSFADES_NEW)),
         ..Project::default()
-    }
+    };
+    // The program's default artist, producer, label and copyright start every new project (EROS_METADATA).
+    crate::release::Defaults::load(st).apply(&mut p);
+    p
 }

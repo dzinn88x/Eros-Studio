@@ -244,6 +244,8 @@ pub struct Job {
     /// Each of `tracks`' file names without the extension, in order (Render armed tracks: the names their recordings
     /// would get); empty: as `tracks` names them.
     pub stems: Vec<String>,
+    /// The tags written into the mix's files (title, credits, ISRC, lyrics, cover); `None`: none are.
+    pub tags: Option<crate::release::Tags>,
 }
 
 impl Job {
@@ -262,6 +264,7 @@ impl Job {
             track_names: Vec::new(),
             tracks: Vec::new(),
             stems: Vec::new(),
+            tags: None,
         }
     }
 
@@ -340,6 +343,7 @@ pub fn write(job: &Job, rate: u32, mix: Vec<f32>, tracks: Vec<Vec<f32>>, song: u
             .loop_frames
             .map(|(a, b)| ((a as f64 * scale).round() as u64, (b as f64 * scale).round() as u64)),
         tempo: job.tempo,
+        tags: job.tags.clone(),
     };
     for f in o.ticked() {
         let path = job.file(f);
@@ -518,6 +522,7 @@ struct Meta {
     markers: Vec<Marker>,
     loop_frames: Option<(u64, u64)>,
     tempo: (f64, f64),
+    tags: Option<crate::release::Tags>,
 }
 
 /// Writes `audio` (interleaved, in the options' channel count) at `rate` as format `f` to `path`.
@@ -541,14 +546,24 @@ fn encode(o: &Options, f: usize, path: &Path, audio: &[f32], rate: u32, meta: &M
             }
             wav_bytes(audio, ch, rate, bits, o.dither, &meta).map_err(err)?
         }
-        FLAC => flac_bytes(audio, ch, rate, [16, 24][o.flac_depth], o.flac_level, o.dither).map_err(err)?,
+        FLAC => {
+            let b = flac_bytes(audio, ch, rate, [16, 24][o.flac_depth], o.flac_level, o.dither).map_err(err)?;
+            match &meta.tags {
+                Some(t) => crate::tagging::flac_with_tags(b, t),
+                None => b,
+            }
+        }
         _ => {
             // MP3 goes up to 48 kHz: higher rates are brought down to 48 kHz for it.
-            if rate > 48000 {
+            let b = if rate > 48000 {
                 let down = resample(audio, usize::from(ch), rate, 48000, o.points);
                 mp3_bytes(&down, ch, 48000, o.mp3_kbps, o.mp3_gapless).map_err(err)?
             } else {
                 mp3_bytes(audio, ch, rate, o.mp3_kbps, o.mp3_gapless).map_err(err)?
+            };
+            match &meta.tags {
+                Some(t) => crate::tagging::mp3_with_tags(b, t),
+                None => b,
             }
         }
     };
@@ -644,6 +659,19 @@ fn wav_bytes(audio: &[f32], ch: u16, rate: u32, bits: u16, dither: bool, meta: &
         acid.extend_from_slice(&4u16.to_le_bytes());
         acid.extend_from_slice(&(meta.tempo.0 as f32).to_le_bytes());
         put(b"acid", &acid);
+    }
+    if let Some(t) = &meta.tags {
+        for (id, body) in crate::tagging::wav_chunks(t, rate, frames) {
+            let mut put = |id: &[u8; 4], body: &[u8]| {
+                chunks.extend_from_slice(id);
+                chunks.extend_from_slice(&(body.len() as u32).to_le_bytes());
+                chunks.extend_from_slice(body);
+                if body.len() % 2 == 1 {
+                    chunks.push(0);
+                }
+            };
+            put(&id, &body);
+        }
     }
     let mut out = Vec::with_capacity(chunks.len() + 12);
     out.extend_from_slice(b"RIFF");
@@ -870,6 +898,42 @@ mod tests {
             let frames = sample.frames();
             // Lossy coders add a little padding.
             assert!((44100..44100 + 4096).contains(&frames), "{f}: {frames} frames");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The mix's WAV, FLAC and MP3 carry the project's tags and cover, and still decode.
+    #[cfg(all(feature = "export-flac", feature = "export-mp3"))]
+    #[test]
+    fn the_mix_files_carry_tags_and_the_cover() {
+        let dir = std::env::temp_dir().join(format!("lemon-export-tags-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut job = Job::wav(&dir.join("tagged.wav"));
+        job.options.formats = [true, true, true];
+        job.options.wav_depth = 1;
+        let png = std::sync::Arc::new(b"\x89PNG\r\n\x1a\n-cover-bytes-".to_vec());
+        job.tags = Some(crate::release::Tags {
+            title: "Tagged".into(),
+            artist: "Me".into(),
+            isrc: "PT-ABC-26-00001".into(),
+            bpm: 120.0,
+            cover: Some((png, "image/png")),
+            ..Default::default()
+        });
+        let mix = tone(44100, 44100, 440.0);
+        write(&job, 44100, mix.clone(), vec![mix.clone(), mix], 44100).expect("export");
+        for (f, needles) in [
+            ("wav", vec![&b"LIST"[..], b"INFO", b"INAM", b"bext", b"iXML", b"id3 ", b"APIC", b"-cover-bytes-", b"PT-ABC-26-00001"]),
+            ("flac", vec![&b"TITLE=Tagged"[..], b"ISRC=PT-ABC-26-00001", b"-cover-bytes-"]),
+            ("mp3", vec![&b"ID3"[..], b"TIT2", b"TSRC", b"APIC", b"-cover-bytes-"]),
+        ] {
+            let bytes = std::fs::read(dir.join(format!("tagged.{f}"))).unwrap();
+            for n in needles {
+                assert!(bytes.windows(n.len()).any(|w| w == n), "{f}: {}", String::from_utf8_lossy(n));
+            }
+            let frames = os_engine::sample::load(&dir.join(format!("tagged.{f}"))).unwrap_or_else(|e| panic!("{f}: {e}")).frames();
+            assert!((44100..44100 + 4096).contains(&frames), "{f}: {frames}");
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

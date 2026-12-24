@@ -146,6 +146,7 @@ pub fn events_in(s: &crate::session::Session, plugins: &Plugins, looks: &Looks) 
     v.extend(extra_slots(s));
     v.extend(pitch_ranges(s));
     v.extend(embedded_audio(s));
+    v.extend(release_event(&s.project));
     v.push(object_ids(s));
     v
 }
@@ -153,7 +154,7 @@ pub fn events_in(s: &crate::session::Session, plugins: &Plugins, looks: &Looks) 
 /// `saved_form` on the session, with the interface's choices `looks`.
 pub fn saved_form_in(s: &crate::session::Session, plugins: &Plugins, looks: &Looks) -> Vec<u8> {
     let mut b = Vec::new();
-    for e in events_in(s, plugins, looks).into_iter().filter(|e| e.id != lemon::KEY_FOCUS && e.id != lemon::OBJECT_IDS && e.id != lemon::EMBEDDED_AUDIO)
+    for e in events_in(s, plugins, looks).into_iter().filter(|e| e.id != lemon::KEY_FOCUS && e.id != lemon::OBJECT_IDS && e.id != lemon::EMBEDDED_AUDIO && e.id != lemon::RELEASE)
     {
         b.push(e.id);
         b.extend_from_slice(e.data().unwrap_or_default());
@@ -185,6 +186,9 @@ pub fn apply_session(s: &mut crate::session::Session, file: &FlpFile) {
         && let Some(dir) = os_paths::user_dir().map(|u| u.join("embedded"))
     {
         read_embedded_audio(&d[1..], &dir);
+    }
+    if let Some(d) = read(lemon::RELEASE) {
+        s.project.get_mut().release = read_release(&d[1..]);
     }
     // The effects past FL's ten slots first: names, colours and ids below refer to them.
     if let Some(d) = read(lemon::EXTRA_SLOTS) {
@@ -395,6 +399,56 @@ fn read_embedded_audio(d: &[u8], dir: &std::path::Path) {
             os_engine::sample::set_embedded(path, file);
         }
     }
+}
+
+/// [`lemon::RELEASE`]: the flags (1: square cover), the track number and the year (u32, 0 for none), the texts (artist,
+/// featuring, album, producers, composers, mix engineer, label, copyright, ISRC, lyrics, cover file name; each a u32
+/// length and bytes), then the cover picture (u32 length, bytes). `None` while the project has no release data.
+fn release_event(p: &os_model::Project) -> Option<Event> {
+    let r = &p.release;
+    if *r == os_model::ReleaseMeta::default() {
+        return None;
+    }
+    let mut b = vec![LAYOUT, u8::from(r.cover_square)];
+    b.extend_from_slice(&r.track_no.unwrap_or(0).to_le_bytes());
+    b.extend_from_slice(&r.year.unwrap_or(0).to_le_bytes());
+    for t in [&r.artist, &r.featuring, &r.album, &r.producers, &r.composers, &r.mix_engineer, &r.label, &r.copyright, &r.isrc, &r.lyrics, &r.cover_name] {
+        b.extend_from_slice(&(t.len() as u32).to_le_bytes());
+        b.extend_from_slice(t.as_bytes());
+    }
+    let cover: &[u8] = r.cover.as_deref().map_or(&[], |c| c.as_slice());
+    b.extend_from_slice(&(cover.len() as u32).to_le_bytes());
+    b.extend_from_slice(cover);
+    Some(Event::new(lemon::RELEASE, Value::var(b)))
+}
+
+/// The release data of a [`lemon::RELEASE`] payload without its layout byte (what is cut off stays empty).
+fn read_release(d: &[u8]) -> os_model::ReleaseMeta {
+    let mut r = Reader(d);
+    let mut m = os_model::ReleaseMeta { cover_square: r.u8().unwrap_or(0) & 1 != 0, ..Default::default() };
+    m.track_no = r.u32().filter(|&n| n > 0);
+    m.year = r.u32().filter(|&n| n > 0);
+    let mut text = || -> Option<String> {
+        let n = r.u32()? as usize;
+        Some(String::from_utf8_lossy(r.take(n)?).into_owned())
+    };
+    let mut fields: Vec<String> = Vec::new();
+    for _ in 0..11 {
+        match text() {
+            Some(t) => fields.push(t),
+            None => break,
+        }
+    }
+    let mut it = fields.into_iter();
+    for slot in [&mut m.artist, &mut m.featuring, &mut m.album, &mut m.producers, &mut m.composers, &mut m.mix_engineer, &mut m.label, &mut m.copyright, &mut m.isrc, &mut m.lyrics, &mut m.cover_name] {
+        if let Some(t) = it.next() {
+            *slot = t;
+        }
+    }
+    if let Some(n) = r.u32() && let Some(bytes) = r.take(n as usize).filter(|b| !b.is_empty()) {
+        m.cover = Some(std::sync::Arc::new(bytes.to_vec()));
+    }
+    m
 }
 
 /// [`lemon::PITCH_RANGES`]: a u32 count, then per channel with a range other than 2 its place (u16) and range (u8).
@@ -909,6 +963,38 @@ mod tests {
         let mut lib = os_engine::SampleLibrary::new(None);
         assert_eq!(lib.get(&path).map(|s| s.frames()), Some(20_000));
         os_engine::sample::clear_embedded();
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The release data and the cover are kept in an `.eros` file and come back; an FLP keeps none.
+    #[test]
+    fn release_data_and_cover_are_kept_inside_the_eros_file() {
+        let d = dir("release_meta");
+        let st = crate::settings_file::SettingsStore::memory();
+        let mut s = crate::session::Session::new(crate::projects::default_project(&st), crate::transport::Transport::new(None), st);
+        let cover = std::sync::Arc::new((0..5000u32).map(|i| (i % 251) as u8).collect::<Vec<u8>>());
+        {
+            let r = &mut s.project.get_mut().release;
+            r.artist = "Eros".into();
+            r.isrc = "PT-ABC-26-00001".into();
+            r.lyrics = "line one\nline two".into();
+            r.track_no = Some(4);
+            r.year = Some(2026);
+            r.cover_square = true;
+            r.cover_name = "front.png".into();
+            r.cover = Some(cover.clone());
+        }
+        let file = d.join("song.eros");
+        let (res, msg) = crate::project_io::save(&mut s, &file);
+        assert!(res.is_ok(), "{msg}");
+        let (read, _, _) = crate::project_io::read(&file).unwrap();
+        let st2 = crate::settings_file::SettingsStore::memory();
+        let mut s2 = crate::session::Session::new(crate::projects::default_project(&st2), crate::transport::Transport::new(None), st2);
+        super::apply_session(&mut s2, &read);
+        let r = &s2.project.release;
+        assert_eq!((r.artist.as_str(), r.isrc.as_str(), r.lyrics.as_str()), ("Eros", "PT-ABC-26-00001", "line one\nline two"));
+        assert_eq!((r.track_no, r.year, r.cover_square, r.cover_name.as_str()), (Some(4), Some(2026), true, "front.png"));
+        assert_eq!(r.cover.as_deref(), Some(&*cover));
         let _ = std::fs::remove_dir_all(&d);
     }
 }

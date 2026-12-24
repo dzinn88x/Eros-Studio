@@ -70,6 +70,8 @@ pub struct Project {
     /// Tempo in beats per minute.
     pub tempo: Option<f64>,
     pub info: ProjectInfo,
+    /// What a release of the project carries: credits, ISRC, lyrics, cover (Eros Studio's own; an `.eros` keeps it, an FLP does not).
+    pub release: ReleaseMeta,
     /// 1-based number of the pattern selected in the UI.
     pub current_pattern: Option<u16>,
     pub channels: Vec<Channel>,
@@ -663,6 +665,29 @@ impl DataFolder {
     pub const RELATIVE: u32 = 1;
     /// Store data in the specified folder.
     pub const SPECIFIED: u32 = 2;
+}
+
+/// The release data of a project (EROS_METADATA): what is written into the files it is exported to. Texts are kept as
+/// typed (empty: not given); the cover is the bytes of a PNG or JPEG file, shared when the project is copied.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ReleaseMeta {
+    pub artist: String,
+    pub featuring: String,
+    pub album: String,
+    pub track_no: Option<u32>,
+    pub year: Option<u32>,
+    pub producers: String,
+    pub composers: String,
+    pub mix_engineer: String,
+    pub label: String,
+    pub copyright: String,
+    pub isrc: String,
+    pub lyrics: String,
+    pub cover: Option<std::sync::Arc<Vec<u8>>>,
+    /// The file name the cover came from (shown, not written).
+    pub cover_name: String,
+    /// Crop the cover to a square (from the middle) when exporting.
+    pub cover_square: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
