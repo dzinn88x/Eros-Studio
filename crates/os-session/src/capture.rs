@@ -544,7 +544,8 @@ fn segment_eaudio(part: &Path, file: &Path, rate: u32, start: i64, end: u64) -> 
         let got = r.read(&mut buf[have..])?;
         have += got;
         let whole = have / 8 * 8;
-        (l.clear(), rt.clear());
+        l.clear();
+        rt.clear();
         for f in buf[..whole].chunks_exact(8) {
             l.push(f32::from_le_bytes([f[0], f[1], f[2], f[3]]));
             rt.push(f32::from_le_bytes([f[4], f[5], f[6], f[7]]));
