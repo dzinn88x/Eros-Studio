@@ -63,6 +63,8 @@ pub enum Then {
     SaveProject(Option<Next>),
     /// The Export form's folder button (`App::export_folder_chosen`).
     ExportFolder,
+    /// The Metadata & cover form's picture (`App::release_cover_chosen`).
+    ReleaseCover,
     OpenProject,
     LoadTheme,
     /// The AUTO window's reference song (`App::auto_reference_chosen`).

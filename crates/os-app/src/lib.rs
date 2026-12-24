@@ -114,6 +114,7 @@ pub use os_session::meters;
 pub use os_session::metronome;
 pub use os_session::midi_cfg;
 pub mod midi_file;
+pub mod release_form;
 pub use os_session::midi_in;
 pub use os_session::midi_out;
 pub use os_session::lemon_midi_out;

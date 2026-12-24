@@ -14,6 +14,7 @@ pub mod factory_folder;
 pub mod dialog;
 pub mod menus;
 pub mod midi_form;
+pub mod release_form;
 pub mod midi_page;
 pub mod mondebug;
 pub mod settings;

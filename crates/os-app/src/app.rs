@@ -2220,6 +2220,11 @@ impl App {
                 (None, Some(n)) => self.held_back(n),
                 (None, None) => {}
             },
+            Then::ReleaseCover => {
+                if let Some(p) = file {
+                    self.release_cover_chosen(p);
+                }
+            }
             Then::ExportFolder => {
                 if let Some(p) = file {
                     self.export_folder_chosen(p);
@@ -9936,6 +9941,7 @@ impl App {
             // Theme import (spec: ui/flstheme.md): pick a .flstheme, starting in FL's theme folder when installed.
             MenuCmd::Settings(tab) => self.open_settings(tab),
             MenuCmd::ExportZip => crate::zipped_ui::export_dialog(self),
+            MenuCmd::ReleaseMeta => self.open_release(),
             MenuCmd::ExportGroups => crate::group_export::ask_folder(self),
             // ADD > Sampler: a new Eros Sampler channel at the bottom of the rack (spec: ui/plugin-menu.md §1).
             MenuCmd::Sampler => {
