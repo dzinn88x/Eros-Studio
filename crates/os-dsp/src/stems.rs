@@ -119,6 +119,8 @@ pub fn separate(
 pub struct Stft {
     pub n_fft: usize,
     pub hop: usize,
+    /// Frame `t` is centred on sample `t * hop + shift` (Demucs: `hop / 2`).
+    pub shift: isize,
     fft: Fft,
     win: Vec<f32>,
 }
@@ -126,10 +128,16 @@ pub struct Stft {
 impl Stft {
     pub fn new(n_fft: usize, hop: usize) -> Stft {
         let win = (0..n_fft).map(|i| 0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / n_fft as f32).cos()).collect();
-        Stft { n_fft, hop, fft: Fft::new(n_fft), win }
+        Stft { n_fft, hop, shift: 0, fft: Fft::new(n_fft), win }
     }
 
     /// Bins kept: `n_fft / 2` (the Nyquist bin is dropped, as Demucs does).
+    /// The same with frames centred `shift` samples later.
+    pub fn shifted(mut self, shift: isize) -> Stft {
+        self.shift = shift;
+        self
+    }
+
     pub fn bins(&self) -> usize {
         self.n_fft / 2
     }
@@ -157,7 +165,7 @@ impl Stft {
         let (mut re_out, mut im_out) = (vec![0.0; frames * self.bins()], vec![0.0; frames * self.bins()]);
         let (mut re, mut im) = (vec![0.0; n], vec![0.0; n]);
         for t in 0..frames {
-            let start = (t * self.hop) as isize - pad as isize;
+            let start = (t * self.hop) as isize + self.shift - pad as isize;
             for i in 0..n {
                 re[i] = at(start + i as isize) * self.win[i];
                 im[i] = 0.0;
@@ -192,7 +200,7 @@ impl Stft {
                 }
             }
             self.fft.run(&mut re, &mut im);
-            let start = (t * self.hop) as isize - pad as isize;
+            let start = (t * self.hop) as isize + self.shift - pad as isize;
             for i in 0..n {
                 let p = start + i as isize;
                 if p >= 0 && (p as usize) < len {
@@ -269,5 +277,10 @@ mod tests {
         let y = st.inverse(&re, &im, x.len());
         let err = x.iter().zip(&y).skip(600).take(4800).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
         assert!(err < 2e-3, "{err}");
+        let sh = Stft::new(1024, 256).shifted(128);
+        let (re, im) = sh.forward(&x);
+        let y = sh.inverse(&re, &im, x.len());
+        let err = x.iter().zip(&y).skip(600).take(4800).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+        assert!(err < 2e-3, "shifted {err}");
     }
 }

@@ -1,0 +1,17 @@
+[package]
+name = "os-stems"
+description = "Stem separation for Eros Studio: a Demucs-style ONNX model run in pure Rust (tract), outside the audio thread"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+os-dsp.workspace = true
+os-engine.workspace = true
+tract-onnx = "0.23"
