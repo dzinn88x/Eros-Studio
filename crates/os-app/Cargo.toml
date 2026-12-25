@@ -46,6 +46,7 @@ os-ui = { path = "../os-ui" }
 os-clap = { path = "../os-clap" }
 os-host.workspace = true
 os-paths.workspace = true
+os-stems.workspace = true
 os-smf.workspace = true
 lemon-sampler = { path = "../../plugins/lemon-sampler", features = ["linked", "editor"] }
 crossbeam-queue = "0.3"

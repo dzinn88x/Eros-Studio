@@ -399,6 +399,8 @@ pub enum Cmd {
     /// Shift+Tab: the next common snap setting (§4).
     CycleSnap,
     Consolidate,
+    /// Extract stems (Demucs AI) of track `t`.
+    Stems(u16),
     SelectAll,
     Deselect,
     InvertSelection,
@@ -2419,6 +2421,7 @@ pub fn track_menu(s: &State, t: u16, x: f32, y: f32) -> Popup {
             .mark(Mark::Check(group_track(&s.session, t).or(Some(t)).and_then(|g| track_info(&s.session, g)).is_some_and(|x| x.collapsed))),
         PItem::new("Route group to its mixer track", Cmd::GroupRoute(t)),
         PItem::new("Merge pattern clips", Cmd::MergeTrack(t)),
+        PItem::new("Extract stems (Demucs AI)", Cmd::Stems(t)).key("Ctrl+Alt+S"),
         PItem::sep(),
         PItem::new("Insert one", Cmd::TrackInsert(t)),
         PItem::new("Delete one", Cmd::TrackDelete(t)),
@@ -4123,6 +4126,11 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
             app.invalidate();
             return None;
         }
+        Cmd::Stems(t) => {
+            let m = crate::stems_ui::start(app, t);
+            app.invalidate();
+            return Some(m);
+        }
         Cmd::Consolidate => {
             let m = consolidate(app);
             app.invalidate();
@@ -4258,7 +4266,7 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
             Some(format!("Snap: {}", s.playlist.snap.label()))
         }
         Cmd::DeleteSpace => (!arr_edit(s, ARRANGER_EDIT, delete_space)).then(|| "Delete space: make a time selection first (right-drag the ruler)".into()),
-        Cmd::Consolidate | Cmd::ExportTracks | Cmd::QuantizeStarts | Cmd::PointValue(..) | Cmd::ClipPreview(_) | Cmd::TypeIn(_) | Cmd::Reset(_) | Cmd::Remote(_) | Cmd::MidiExt(_) => None,
+        Cmd::Consolidate | Cmd::Stems(_) | Cmd::ExportTracks | Cmd::QuantizeStarts | Cmd::PointValue(..) | Cmd::ClipPreview(_) | Cmd::TypeIn(_) | Cmd::Reset(_) | Cmd::Remote(_) | Cmd::MidiExt(_) => None,
         Cmd::StretchMode => {
             s.playlist.stretch = !s.playlist.stretch;
             Some(if s.playlist.stretch { "Stretch mode on: resizing an audio clip stretches it".into() } else { "Stretch mode off".into() })
@@ -4854,6 +4862,8 @@ pub enum Render {
     Tracks { todo: Vec<Part>, audible: Vec<Clip>, dir: PathBuf, written: usize },
     /// Disk recording ▸ Render armed tracks: the files go on the playlist at `at` (`crate::disk_rec_menu::place`).
     Armed { at: u32 },
+    /// Extract stems: the track `track` rendered into `dir` as `_mix.wav` (`crate::stems_ui`).
+    Stems { track: u16, dir: PathBuf },
 }
 
 /// One file of a track export: the clips of `tracks`, ticks `0..end` (and what rings on past it with `ring`),
@@ -5080,6 +5090,7 @@ impl App {
             }
             (Render::Tracks { .. }, Err(e)) => format!("Export tracks: {e}"),
             (Render::Armed { .. }, Err(e)) => format!("Render armed tracks: {e}"),
+            (Render::Stems { track, dir }, r) => crate::stems_ui::rendered(self, track, dir, r.map(|(_, f)| f)),
             (Render::Armed { at }, Ok((_, files))) => crate::disk_rec_menu::place(&mut self.state, at, &files),
             (Render::Consolidate { a, b, used, track, file }, Ok((_, files))) => match files.first() {
                 Some(f) => consolidate_place(&mut self.state, a, b, &used, track, f),
@@ -5138,6 +5149,7 @@ pub fn key(app: &mut App, key: &crate::keys::Key, ctrl: bool, alt: bool) -> bool
         _ if shift && !ctrl && !alt && app.shift_digit(key, 4) => Cmd::ZoomAll,
         _ if shift && !ctrl && !alt && app.shift_digit(key, 5) => Cmd::ZoomSelection,
         Key::Character(c) if ctrl && alt && c.eq_ignore_ascii_case("c") => Cmd::Consolidate,
+        Key::Character(c) if ctrl && alt && c.eq_ignore_ascii_case("s") => Cmd::Stems(app.state.playlist.track),
         Key::Character(c) if ctrl && shift && c.eq_ignore_ascii_case("c") => Cmd::MakeUnique,
         // Performance mode, also with Shift (spec: ui/playlist.md, ui/performance-mode.md §1).
         Key::Character(c) if ctrl && !alt && c.eq_ignore_ascii_case("p") => Cmd::PerfToggle,

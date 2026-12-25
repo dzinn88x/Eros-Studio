@@ -65,6 +65,8 @@ pub enum Then {
     ExportFolder,
     /// The Metadata & cover form's picture (`App::release_cover_chosen`).
     ReleaseCover,
+    /// The Demucs model for Extract stems (`stems_ui::model_chosen`).
+    StemsModel,
     OpenProject,
     LoadTheme,
     /// The AUTO window's reference song (`App::auto_reference_chosen`).

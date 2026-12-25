@@ -1598,6 +1598,9 @@ pub struct App {
     pub pattern_render: Option<crate::pattern_render::Pending>,
     /// The playlist's Consolidate or Export all playlist tracks, running as an export (`playlist::Render`).
     pub playlist_render: Option<crate::playlist::Render>,
+    /// Extract stems: the separation on its thread, and the track waiting for the model file.
+    pub stems: Option<crate::stems_ui::Job>,
+    pub stems_wait: Option<u16>,
     /// Pin to Eros Sampler, rendering its C5 probe (`crate::pin_ui`).
     pub pin: Option<crate::pin_ui::Pending>,
     /// `device::opens` when the hosted plugins last followed the output device's rate (`follow_device`).
@@ -1838,6 +1841,8 @@ impl App {
             export_reveal: false,
             pattern_render: None,
             playlist_render: None,
+            stems: None,
+            stems_wait: None,
             pin: None,
             device_opens: 0,
         };
@@ -2240,6 +2245,13 @@ impl App {
                 (None, Some(n)) => self.held_back(n),
                 (None, None) => {}
             },
+            Then::StemsModel => {
+                if let Some(p) = file {
+                    let m = crate::stems_ui::model_chosen(self, p);
+                    self.state.message = Some(m);
+                    self.invalidate();
+                }
+            }
             Then::ReleaseCover => {
                 if let Some(p) = file {
                     self.release_cover_chosen(p);
@@ -2647,6 +2659,7 @@ impl App {
         self.scan_tick();
         self.loading_tick();
         self.export_tick();
+        crate::stems_ui::tick(self);
         crate::missing_ui::tick(self);
         crate::zipped_ui::tick(self);
         self.midi_tick();

@@ -2847,6 +2847,7 @@ dependencies = [
  "os-paths",
  "os-session",
  "os-smf",
+ "os-stems",
  "os-theme",
  "os-ui",
  "serde",
