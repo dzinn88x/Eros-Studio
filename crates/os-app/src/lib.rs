@@ -116,6 +116,7 @@ pub use os_session::midi_cfg;
 pub mod midi_file;
 pub mod release_form;
 pub mod pin_ui;
+pub mod wave_ui;
 pub use os_session::midi_in;
 pub use os_session::midi_out;
 pub use os_session::lemon_midi_out;

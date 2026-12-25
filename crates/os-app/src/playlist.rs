@@ -2345,14 +2345,7 @@ fn pick(app: &mut App, c: PickCmd, ch: u16) -> Option<String> {
 /// free slot, as Open capture in audio editor puts the retro audio capture there (spec: plugins/tesla/README.md
 /// "Recording into Tesla from Eros Studio"). Tesla keeps the file's path; the channel keeps its sample as it was.
 fn edit_sample(app: &mut App, row: usize) -> Option<String> {
-    let path = app.state.session.project.channels.get(row)?.sample_path.clone().filter(|p| !p.is_empty())?;
-    let file = std::path::PathBuf::from(crate::plugins::resolve_sample(&app.state.session.settings, &path));
-    let name = file.file_name().map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
-    if app.tesla_for_recording(0) {
-        Some(format!("{name} is in the audio editor"))
-    } else {
-        app.state.message.take()
-    }
+    app.wave_open(row)
 }
 
 /// "Edit automation clip..." of a parameter menu (spec: plugins/plugin-parameters.md §5.2, a Eros Studio choice): the

@@ -62,6 +62,8 @@ pub enum Win {
     PluginPalette,
     /// The mixer's AUTO window: Auto-Mix and Auto-Master (Eros Studio's design: `auto_ui`).
     Auto,
+    /// Eros Wave, the audio and spectral editor (`crate::wave_ui`).
+    Wave,
     /// A docked hosted-plugin window (a native child window; rack row), stacked with the drawn windows.
     Hosted(usize),
 }
@@ -188,6 +190,8 @@ pub enum Action {
     Strum(crate::strum::Act),
     /// The AUTO window's buttons.
     Auto(crate::auto_ui::AutoAct),
+    /// Eros Wave's buttons and plot.
+    Wave(crate::wave_ui::WaveAct),
     /// A control of the piano roll's Note properties window (spec: ui/piano-note-properties.md).
     NoteProps(crate::note_props::Act),
     /// The container window's names and buttons (`crate::container::CAct`).
@@ -962,6 +966,8 @@ pub enum Drag {
     LinkBox { part: crate::remote::RAct, y0: f32, steps: i32 },
     /// A Touch controller pad or key held: the note follows the mouse (spec: ui/touch-controller.md §2).
     Touch,
+    /// Eros Wave's selection: anchored at frame `a` and, in the spectrogram, frequency `hz`.
+    Wave { a: usize, hz: Option<f32> },
     /// A stroke in the event editor (spec: ui/event-editor.md §3).
     Events(crate::events::Stroke),
     /// Vertical drag on the pattern name box steps the number (spec: ui/pattern-menu.md §1).
@@ -1151,6 +1157,8 @@ pub struct State {
     pub strum: crate::strum::StrumUi,
     /// The mixer's AUTO window.
     pub auto: crate::auto_ui::AutoUi,
+    /// Eros Wave.
+    pub wave: crate::wave_ui::WaveUi,
     /// The piano roll's Note properties window (spec: ui/piano-note-properties.md).
     pub note_props: crate::note_props::NotePropsUi,
     /// The piano roll's Arpeggiate dialog: where it is, its settings and pattern, its preview session.
@@ -1723,6 +1731,7 @@ impl App {
                 events_back: None,
                 strum: Default::default(),
                 auto: Default::default(),
+                wave: Default::default(),
                 note_props: Default::default(),
                 arp: Default::default(),
                 piano_dlg: Default::default(),
@@ -6096,6 +6105,10 @@ impl App {
                     self.drag = Some(Drag::ControlErase { last_x: x });
                 }
                 Drag::Touch => self.touch_drag(x, y),
+                Drag::Wave { a, hz } => {
+                    self.wave_drag(a, hz, x, y);
+                    self.drag = Some(Drag::Wave { a, hz });
+                }
                 Drag::Events(st) => self.events_drag(st, x, y),
                 Drag::PianoKeys { key } => {
                     if let Some(g) = self.piano_geom() {
@@ -6511,6 +6524,7 @@ impl App {
             Action::Tapper(t) => *t == crate::tapper::TapAct::Apply,
             Action::Touch(t) => !matches!(t, crate::touch::TouchAct::Note(_)),
             Action::Events(a) => matches!(a, crate::events::EvAct::Tool(_)),
+            Action::Wave(a) => !matches!(a, crate::wave_ui::WaveAct::Plot | crate::wave_ui::WaveAct::Mini),
             Action::CableDebug(d) => !matches!(d, crate::cable::DebugAct::Param(_)),
             Action::TypeIn(t) => !matches!(t, crate::typein::TiAct::Field),
             Action::Pat(h) => {
@@ -7293,6 +7307,7 @@ impl App {
             }
             Some(Drag::SongRuler) => self.song_pos_release(),
             Some(Drag::Touch) => self.touch_hold(None),
+            Some(Drag::Wave { .. }) => self.wave_release(),
             Some(Drag::Events(st)) => self.events_release(st),
             Some(Drag::BarEdge { .. }) => self.state.piano.bar_span = None,
             Some(Drag::ThemeKnob { .. } | Drag::PickSv(_) | Drag::PickHue(_)) => self.theme_store(),
@@ -7847,6 +7862,10 @@ impl App {
             let d = &mut self.state.piano_dlg;
             d.kb_scroll = (d.kb_scroll + (dy + dx) * crate::piano_dlg::KEY_W).round().clamp(0.0, crate::piano_dlg::kb_max());
             self.invalidate();
+            return None;
+        }
+        if let Some(Action::Wave(crate::wave_ui::WaveAct::Plot)) = area {
+            self.wave_wheel(dy + dx);
             return None;
         }
         // The event editor: time scrolls, Ctrl zooms (spec: ui/event-editor.md §3).
@@ -9132,6 +9151,14 @@ impl App {
             Action::Touch(a) => self.touch_act(a),
             Action::Strum(a) => self.strum_act(a),
             Action::Auto(a) => self.auto_act(a),
+            Action::Wave(a) => self.wave_act(a),
+            Action::CloseWin(Win::Wave) => {
+                s.hide(Win::Wave);
+                s.wave.buf = None;
+                s.wave.undo.clear();
+                s.wave.redo.clear();
+                s.wave.spec = None;
+            }
             Action::NoteProps(a) => self.note_props_act(a),
             Action::Container(a) => self.container_act(a),
             Action::Palette(a) => self.palette_act(a),
@@ -12059,6 +12086,59 @@ mod tests {
         sweep(&mut app, &mut a, 7, 6);
         assert_eq!(selected(&app), [1, 2, 3, 4, 6, 7], "a second sweep adds to the first");
         assert!(app.state.playlist.edit.is_none(), "Ctrl+Shift opens no rename box");
+    }
+
+    /// Edit sample... opens Eros Wave on the channel's sound: a selection is dragged on the plot, Trim and Undo work,
+    /// Apply puts a new file into the channel (one undo step) and the spectrogram is there.
+    #[test]
+    fn eros_wave_edits_a_channels_sample() {
+        use crate::wave_ui::{Mode, Op, WaveAct};
+        let Ok(mut a) = Canvas::new(1920, 1080, 1.0) else { return };
+        let dir = std::env::temp_dir().join(format!("eros-wave-ui-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let wav = dir.join("tone.wav");
+        let tone: Vec<f32> = (0..44100).flat_map(|i| { let x = (i as f32 * 0.06).sin() * 0.4; [x, x] }).collect();
+        os_engine::wav::write_f32_stereo(&mut std::fs::File::create(&wav).unwrap(), 44100, &tone).unwrap();
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(crate::projects::test_project());
+        app.state.session.project.get_mut().data_folder = Some(os_model::DataFolder { choice: os_model::DataFolder::SPECIFIED, folder: crate::data_folder::folder_text(&dir) });
+        let row = app.state.session.project.channels.iter().position(|c| c.kind.is_sampler()).expect("a sampler channel");
+        app.state.session.project.get_mut().channels[row].sample_path = Some(wav.to_string_lossy().into_owned());
+        let before = app.state.session.project.channels[row].sample_path.clone();
+        assert!(app.wave_open(row).unwrap().contains("Eros Wave"));
+        assert!(app.state.shown(Win::Wave));
+        assert_eq!(app.state.wave.frames(), 44100);
+        frame(&mut app, &mut a, None);
+        let plot = hit_rect(&app, &Action::Wave(WaveAct::Plot));
+        assert!(plot.w > 100.0 && plot.h > 20.0, "the plot is there");
+        assert!(app.state.wave.spec.is_some(), "the spectrogram was made");
+        // Drag a selection across the middle of the plot.
+        app.mouse_move(plot.x + plot.w * 0.25, plot.cy());
+        app.mouse_down();
+        app.mouse_move(plot.x + plot.w * 0.75, plot.cy());
+        app.mouse_up();
+        let sel = app.state.wave.sel.expect("a selection");
+        assert!(sel.b > sel.a + 10000, "{sel:?}");
+        app.act(Action::Wave(WaveAct::Op(Op::Trim)));
+        let trimmed = app.state.wave.frames();
+        assert!(trimmed < 30000 && trimmed > 10000, "{trimmed}");
+        app.act(Action::Wave(WaveAct::Undo));
+        assert_eq!(app.state.wave.frames(), 44100);
+        app.act(Action::Wave(WaveAct::Op(Op::Reverse)));
+        app.act(Action::Wave(WaveAct::View(Mode::Wave)));
+        frame(&mut app, &mut a, None);
+        app.act(Action::Wave(WaveAct::Apply));
+        let ch = &app.state.session.project.channels[row];
+        let now = ch.sample_path.clone().unwrap();
+        assert!(now.ends_with("(edited).wav") && now.contains("Edited"), "{now} / {}", app.state.wave.status);
+        let (back, _) = (os_engine::sample::load(std::path::Path::new(&now)).unwrap(), ());
+        assert_eq!(back.frames(), 44100);
+        crate::history_ui::undo(&mut app.state);
+        assert_eq!(app.state.session.project.channels[row].sample_path, before, "one undo step");
+        app.act(Action::CloseWin(Win::Wave));
+        assert!(!app.state.shown(Win::Wave));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

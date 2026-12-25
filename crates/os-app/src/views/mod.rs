@@ -32,6 +32,7 @@ pub mod save_form;
 pub mod arpeggiate;
 pub mod strum;
 pub mod auto;
+pub mod wave;
 pub mod note_props;
 pub mod piano_dlg;
 pub mod tapper;
@@ -237,6 +238,7 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo) -> usize {
             Win::Touch => ui.part(Seg::Win(win), a, |ui| touch::paint(ui, s, f)),
             Win::Strum => ui.part(Seg::Win(win), a, |ui| strum::paint(ui, s, f)),
             Win::Auto => ui.part(Seg::Win(win), a, |ui| auto::paint(ui, s, f)),
+            Win::Wave => ui.part(Seg::Win(win), a, |ui| wave::paint(ui, s, f)),
             Win::NoteProps => ui.part(Seg::Win(win), a, |ui| note_props::paint(ui, s, f)),
             Win::Arp => ui.part(Seg::Win(win), a, |ui| arpeggiate::paint(ui, s, f)),
             Win::PianoDlg => ui.part(Seg::Win(win), a, |ui| piano_dlg::paint(ui, s, f)),
