@@ -317,7 +317,8 @@ impl App {
         let buf = Buf { rate: sample.rate, left: sample.left, right: sample.right };
         w.view = (0, buf.frames());
         w.buf = Some(buf);
-        (w.undo.clear(), w.redo.clear());
+        w.undo.clear();
+        w.redo.clear();
         w.sel = None;
         w.spec = None;
         w.dirty = false;
