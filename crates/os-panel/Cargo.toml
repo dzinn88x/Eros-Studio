@@ -1,0 +1,15 @@
+[package]
+name = "os-panel"
+description = "A plugin editor made from a layout: knobs and steppers in cards (Eros Synth, Eros Bass)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nice_plug = { package = "nice-plug", version = "0.4", default-features = false, features = ["vst3", "editor"] }
+os-plugkit = { path = "../os-plugkit", default-features = false, features = ["gui"] }
+os-ui = { path = "../os-ui" }
+os-theme = { path = "../os-theme" }

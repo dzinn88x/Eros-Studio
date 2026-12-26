@@ -50,6 +50,7 @@ os-stems.workspace = true
 os-smf.workspace = true
 lemon-sampler = { path = "../../plugins/lemon-sampler", features = ["linked", "editor"] }
 eros-synth = { path = "../../plugins/eros-synth", features = ["linked", "editor"] }
+eros-bass = { path = "../../plugins/eros-bass", features = ["linked", "editor"] }
 crossbeam-queue = "0.3"
 midir = { version = "0.11", optional = true }
 tiny-skia = "0.11"

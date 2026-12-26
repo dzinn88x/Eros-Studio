@@ -1133,7 +1133,7 @@ Built-in synthesizer instrument (spec: `Instruments/EROS_SYNTH.md`), next to Ero
   note through the host; Cutoff darkens it; every preset value names a parameter), os-session lib 227 passed, clippy clean.
 - Presets: the 14 factory patches ship as `crates/os-session/factory-presets/Eros Synth/<category>/<name>.ospreset`, so they
   show in the plugin's existing Presets list (and the arrows). A test keeps the files equal to the engine's patches
-  (`WRITE_EROS_SYNTH_PRESETS=1` rewrites them). The additive wave's harmonic list is not a parameter, so presets do not set it.
+  (`WRITE_EROS_PRESETS=1` rewrites them). The additive wave's harmonic list is not a parameter, so presets do not set it.
 - Editor (`plugins/eros-synth/src/editor.rs`, Linux and macOS; Windows hosts show their own parameter view): 8 cards with
   a knob for every decimal parameter and a stepper for every choice (35 controls). Drag (Shift: fine), wheel, double-click
   resets; click steps a choice (right click: back). Edits go to the host through the GUI context. Tests: 5 (every parameter
@@ -1143,3 +1143,26 @@ Built-in synthesizer instrument (spec: `Instruments/EROS_SYNTH.md`), next to Ero
 - Not done: oversampling, SIMD dispatch,
   modulation matrix, `.eaudio` resynthesis, Vibe Craft, `.erythm/.emodule/.esbundle`, oscilloscope and browser UI. Not
   listened to by ear or loaded as a VST3 in another host.
+
+## Eros Bass
+
+Built-in bass instrument (spec: `Instruments/EROS_BASS.md`), next to Eros Sampler and Eros Synth.
+
+- Engine `os-dsp/src/bass.rs`, one monophonic voice with three engines: `808` (phase-locked sine / triangle, exponential
+  pitch drop with amount, decay and curve, synthesized click, 2nd and 3rd harmonics), `Bass` (two PolyBLEP oscillators with
+  1-5 voice unison, clean sine sub, ZDF ladder 24 dB or acid 18 dB filter with its own envelope and key tracking) and
+  `Log Drum` (two-operator FM with 2:1 / 3:1 / 4:1 ratio, wood knock depth and decay, sub weight, body resonance).
+  Common: glide (legato or always, linear or exponential), saturator (tube, tape, overdrive) that works only above the
+  sub crossover (80-180 Hz, Linkwitz-Riley 4th order) so the fundamental stays clean, and everything under the crossover
+  is mono. No allocation after `Bass::new`. `.ebass` text format (`Patch::to_text` / `from_text`), 16 factory presets
+  in the 7 categories (808, Log Drum, Sub Bass, Reese & Wide Bass, Analog / Moog Bass, Acid / 303 Bass, FM / Pluck Bass).
+- Plugin `plugins/eros-bass` (VST3 + CLAP, `linked`), 44 parameters, registered in `plugins::builtin()`; presets ship as
+  `factory-presets/Eros Bass/<category>/<name>.ospreset` (a test keeps them equal to the engine's patches).
+- Editor: the same knob and stepper window as Eros Synth, now a shared crate `crates/os-panel` (a `Layout` of cards;
+  Linux and macOS). Eros Synth was moved onto it.
+- Tested: os-dsp bass 9 (808 pitch drop and settle, sub mono and top wide, saturator adds harmonics and keeps the
+  fundamental, log drum knock then ring, legato / always glide, every engine x filter x drive finite at the extremes, tail
+  dies, text round trip, factory presets), eros-bass 5, os-panel 4, eros-synth 5, os-session lib 229, clippy clean.
+- Not done: resynthesis from audio (`Audio -> .ebass`), "Send to Eros DrumPad" and its Chrome-style tab (there is no
+  Eros DrumPad yet), piano-roll slide notes through the host link, SIMD dispatch, the low-frequency oscilloscope and the
+  harmonics analyser, the `.ebass` browser (the Presets list has the categories as folders). Not listened to by ear.

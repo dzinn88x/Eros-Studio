@@ -303,7 +303,7 @@ fn blep(t: f32, dt: f32) -> f32 {
     }
 }
 
-fn osc(wave: Wave, t: f32, dt: f32, pw: f32, harmonics: &[f32; HARMONICS]) -> f32 {
+pub(crate) fn osc(wave: Wave, t: f32, dt: f32, pw: f32, harmonics: &[f32; HARMONICS]) -> f32 {
     match wave {
         Wave::Sine => (t * TAU).sin(),
         Wave::Triangle => 4.0 * (t - 0.5).abs() - 1.0,
@@ -365,7 +365,7 @@ const VOWELS: [[(f32, f32); 3]; 5] = [
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Stage {
+pub(crate) enum Stage {
     Idle,
     Attack,
     Decay,
@@ -374,15 +374,15 @@ enum Stage {
 }
 
 #[derive(Debug, Clone, Copy)]
-struct Env {
-    stage: Stage,
-    v: f32,
+pub(crate) struct Env {
+    pub(crate) stage: Stage,
+    pub(crate) v: f32,
 }
 
 impl Env {
-    const OFF: Env = Env { stage: Stage::Idle, v: 0.0 };
+    pub(crate) const OFF: Env = Env { stage: Stage::Idle, v: 0.0 };
 
-    fn step(&mut self, a: &Adsr, rate: f32) -> f32 {
+    pub(crate) fn step(&mut self, a: &Adsr, rate: f32) -> f32 {
         // Linear attack; decay and release fall exponentially (a time is the time to fall by 60 dB).
         let fall = |t: f32| if t <= 0.0 { 0.0 } else { (-6.9 / (t * rate)).exp() };
         match self.stage {
@@ -469,7 +469,7 @@ pub struct Synth {
     pink: [f32; 7],
 }
 
-fn midi_hz(note: f32) -> f32 {
+pub(crate) fn midi_hz(note: f32) -> f32 {
     440.0 * ((note - 69.0) / 12.0).exp2()
 }
 

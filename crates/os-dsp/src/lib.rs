@@ -25,6 +25,7 @@ pub mod analysis;
 pub mod articulator;
 pub mod stems;
 pub mod synth;
+pub mod bass;
 pub mod channel_filter;
 pub mod curve;
 pub mod glide;

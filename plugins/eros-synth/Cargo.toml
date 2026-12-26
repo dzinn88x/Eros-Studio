@@ -15,7 +15,7 @@ doctest = false
 [features]
 default = ["editor"]
 # The plugin's editor window (Linux and macOS; off: the host shows its own parameter view).
-editor = ["nice_plug/editor", "os-plugkit/gui", "dep:os-ui", "dep:os-theme"]
+editor = ["nice_plug/editor", "os-plugkit/gui", "dep:os-panel"]
 # Compiled into Eros Studio: no exported plugin entry points (they would clash with the other built-in plugins).
 linked = []
 
@@ -23,5 +23,4 @@ linked = []
 nice_plug = { package = "nice-plug", version = "0.4", default-features = false, features = ["vst3"] }
 os-dsp.workspace = true
 os-plugkit = { path = "../../crates/os-plugkit", default-features = false }
-os-ui = { path = "../../crates/os-ui", optional = true }
-os-theme = { path = "../../crates/os-theme", optional = true }
+os-panel = { path = "../../crates/os-panel", optional = true }

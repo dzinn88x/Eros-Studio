@@ -1158,14 +1158,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "eros-bass"
+version = "0.0.1"
+dependencies = [
+ "nice-plug",
+ "os-dsp",
+ "os-panel",
+ "os-plugkit",
+]
+
+[[package]]
 name = "eros-synth"
 version = "0.0.1"
 dependencies = [
  "nice-plug",
  "os-dsp",
+ "os-panel",
  "os-plugkit",
- "os-theme",
- "os-ui",
 ]
 
 [[package]]
@@ -2842,6 +2851,7 @@ version = "0.0.1"
 dependencies = [
  "chrono",
  "crossbeam-queue",
+ "eros-bass",
  "eros-synth",
  "jpeg-decoder",
  "lemon-sampler",
@@ -2958,6 +2968,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "os-panel"
+version = "0.0.1"
+dependencies = [
+ "nice-plug",
+ "os-plugkit",
+ "os-theme",
+ "os-ui",
+]
+
+[[package]]
 name = "os-paths"
 version = "0.0.1"
 
@@ -3027,6 +3047,7 @@ dependencies = [
  "chrono",
  "cpal",
  "crossbeam-queue",
+ "eros-bass",
  "eros-synth",
  "flacenc",
  "lemon-sampler",

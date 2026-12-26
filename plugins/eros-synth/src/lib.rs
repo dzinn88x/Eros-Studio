@@ -339,7 +339,7 @@ impl Plugin for ErosSynth {
 
     #[cfg(all(feature = "editor", any(target_os = "linux", target_os = "macos")))]
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
-        Some(editor::SynthEditor::new(self.params.clone()))
+        Some(editor::new(self.params.clone()))
     }
 
     fn activate(&mut self, _layout: &AudioIOLayout, config: &BufferConfig, _ctx: &mut impl ActivateContext<Self>) -> bool {
