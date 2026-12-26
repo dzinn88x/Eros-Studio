@@ -1164,6 +1164,8 @@ dependencies = [
  "nice-plug",
  "os-dsp",
  "os-plugkit",
+ "os-theme",
+ "os-ui",
 ]
 
 [[package]]
@@ -2840,6 +2842,7 @@ version = "0.0.1"
 dependencies = [
  "chrono",
  "crossbeam-queue",
+ "eros-synth",
  "jpeg-decoder",
  "lemon-sampler",
  "libc",

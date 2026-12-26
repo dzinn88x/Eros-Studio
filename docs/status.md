@@ -1134,6 +1134,12 @@ Built-in synthesizer instrument (spec: `Instruments/EROS_SYNTH.md`), next to Ero
 - Presets: the 14 factory patches ship as `crates/os-session/factory-presets/Eros Synth/<category>/<name>.ospreset`, so they
   show in the plugin's existing Presets list (and the arrows). A test keeps the files equal to the engine's patches
   (`WRITE_EROS_SYNTH_PRESETS=1` rewrites them). The additive wave's harmonic list is not a parameter, so presets do not set it.
-- Not done: own editor (host's generic parameter view only), oversampling, SIMD dispatch,
+- Editor (`plugins/eros-synth/src/editor.rs`, Linux and macOS; Windows hosts show their own parameter view): 8 cards with
+  a knob for every decimal parameter and a stepper for every choice (35 controls). Drag (Shift: fine), wheel, double-click
+  resets; click steps a choice (right click: back). Edits go to the host through the GUI context. Tests: 5 (every parameter
+  has a control and no control lacks one, nothing overlaps or leaves the window, picture not blank, drag / step / wheel /
+  reset logic); the picture was looked at as a PNG. Not tried inside a running host window, so mouse handling on the real
+  X11 window is unchecked. No preset name or arrows in the editor (the host's Presets list has them), no type-in box.
+- Not done: oversampling, SIMD dispatch,
   modulation matrix, `.eaudio` resynthesis, Vibe Craft, `.erythm/.emodule/.esbundle`, oscilloscope and browser UI. Not
   listened to by ear or loaded as a VST3 in another host.

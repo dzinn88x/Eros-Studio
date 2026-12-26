@@ -7,6 +7,9 @@
 //! host's own parameter view edits them; there is no editor of its own yet), and a preset is a set of parameter values
 //! (`patch_params`).
 
+#[cfg(all(feature = "editor", any(target_os = "linux", target_os = "macos")))]
+pub mod editor;
+
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
@@ -30,7 +33,7 @@ fn cents(name: &str, default: f32) -> FloatParam {
 }
 
 fn secs(name: &str, default: f32, max: f32) -> FloatParam {
-    FloatParam::new(name, default, FloatRange::Skewed { min: 0.0, max, factor: FloatRange::skew_factor(-2.0) }).with_unit(" s")
+    FloatParam::new(name, default, FloatRange::Skewed { min: 0.0, max, factor: FloatRange::skew_factor(-2.0) }).with_unit(" s").with_value_to_string(Arc::new(|v| format!("{v:.2}")))
 }
 
 #[derive(Params)]
@@ -148,20 +151,20 @@ impl Default for SynthParams {
             cents1: cents("Osc 1 cents", d.cents1),
             pulse_width: FloatParam::new("Pulse width", d.pulse_width, FloatRange::Linear { min: 0.05, max: 0.95 }).with_value_to_string(Arc::new(|v| format!("{:.0} %", v * 100.0))),
             unison: IntParam::new("Unison voices", d.unison as i32, IntRange::Linear { min: 1, max: UNISON_MAX as i32 }),
-            detune: FloatParam::new("Unison detune", d.detune, FloatRange::Linear { min: 0.0, max: 100.0 }).with_unit(" ct"),
+            detune: FloatParam::new("Unison detune", d.detune, FloatRange::Linear { min: 0.0, max: 100.0 }).with_unit(" ct").with_value_to_string(Arc::new(|v| format!("{v:.0}"))),
             spread: pct("Unison spread", d.spread),
             wave2: EnumParam::new("Osc 2 wave", WaveP::of_dsp(d.wave2)),
             level2: pct("Osc 2 level", d.level2),
             semi2: semis("Osc 2 semitones", d.semi2),
             cents2: cents("Osc 2 cents", d.cents2),
-            fm: FloatParam::new("FM amount", d.fm, FloatRange::Linear { min: 0.0, max: 4.0 }),
+            fm: FloatParam::new("FM amount", d.fm, FloatRange::Linear { min: 0.0, max: 4.0 }).with_value_to_string(Arc::new(|v| format!("{v:.2}"))),
             noise: EnumParam::new("Noise", NoiseP::of_dsp(d.noise)),
             noise_level: pct("Noise level", d.noise_level),
             filter: EnumParam::new("Filter", FilterP::of_dsp(d.filter)),
             cutoff: hz("Cutoff", d.cutoff),
             resonance: pct("Resonance", d.resonance),
-            env_amount: FloatParam::new("Filter envelope amount", d.env_amount, FloatRange::Linear { min: -6.0, max: 6.0 }).with_unit(" oct"),
-            key_track: FloatParam::new("Filter key tracking", d.key_track, FloatRange::Linear { min: 0.0, max: 1.0 }),
+            env_amount: FloatParam::new("Filter envelope amount", d.env_amount, FloatRange::Linear { min: -6.0, max: 6.0 }).with_unit(" oct").with_value_to_string(Arc::new(|v| format!("{v:.1}"))),
+            key_track: FloatParam::new("Filter key tracking", d.key_track, FloatRange::Linear { min: 0.0, max: 1.0 }).with_value_to_string(Arc::new(|v| format!("{v:.2}"))),
             vowel: IntParam::new("Vowel (A E I O U)", d.vowel as i32, IntRange::Linear { min: 0, max: 4 })
                 .with_value_to_string(Arc::new(|v| ["A", "E", "I", "O", "U"][v.clamp(0, 4) as usize].to_string())),
             amp_a: secs("Amp attack", d.amp.attack, 8.0),
@@ -173,7 +176,7 @@ impl Default for SynthParams {
             fenv_s: pct("Filter sustain", d.fenv.sustain),
             fenv_r: secs("Filter release", d.fenv.release, 10.0),
             lfo_shape: EnumParam::new("LFO shape", LfoShapeP::of_dsp(d.lfo_shape)),
-            lfo_rate: FloatParam::new("LFO rate", d.lfo_rate, FloatRange::Skewed { min: 0.05, max: 30.0, factor: FloatRange::skew_factor(-1.5) }).with_unit(" Hz"),
+            lfo_rate: FloatParam::new("LFO rate", d.lfo_rate, FloatRange::Skewed { min: 0.05, max: 30.0, factor: FloatRange::skew_factor(-1.5) }).with_unit(" Hz").with_value_to_string(Arc::new(|v| format!("{v:.2}"))),
             lfo_depth: pct("LFO depth", d.lfo_depth),
             lfo_dest: EnumParam::new("LFO destination", LfoDestP::of_dsp(d.lfo_dest)),
             glide: secs("Glide", d.glide, 2.0),
@@ -323,12 +326,20 @@ impl Plugin for ErosSynth {
     const MIDI_INPUT: MidiConfig = MidiConfig::MidiCCs;
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
+    #[cfg(all(feature = "editor", any(target_os = "linux", target_os = "macos")))]
+    type Editor = editor::SynthEditor;
+    #[cfg(not(all(feature = "editor", any(target_os = "linux", target_os = "macos"))))]
     type Editor = ();
     type SysExMessage = ();
     type BackgroundTask = ();
 
     fn params(&self) -> Arc<dyn Params> {
         self.params.clone()
+    }
+
+    #[cfg(all(feature = "editor", any(target_os = "linux", target_os = "macos")))]
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        Some(editor::SynthEditor::new(self.params.clone()))
     }
 
     fn activate(&mut self, _layout: &AudioIOLayout, config: &BufferConfig, _ctx: &mut impl ActivateContext<Self>) -> bool {
