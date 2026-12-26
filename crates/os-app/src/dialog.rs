@@ -67,6 +67,9 @@ pub enum Then {
     ReleaseCover,
     /// The Demucs model for Extract stems (`stems_ui::model_chosen`).
     StemsModel,
+    /// The Keyboard shortcuts window's export and import (`App::keymap_exported`, `App::keymap_imported`).
+    KeymapExport,
+    KeymapImport,
     OpenProject,
     LoadTheme,
     /// The AUTO window's reference song (`App::auto_reference_chosen`).

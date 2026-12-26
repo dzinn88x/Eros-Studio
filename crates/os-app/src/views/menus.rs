@@ -82,6 +82,8 @@ pub enum MenuCmd {
     Jump(crate::browser::Jump),
     /// A settings tab.
     Settings(usize),
+    /// Options ▸ Keyboard shortcuts...: the keymap window (`crate::keymap_ui`).
+    Keymap,
     Midi(crate::midi_cfg::Switch),
     Typing,
     Metronome,
@@ -393,6 +395,8 @@ const OPTIONS: &[Item] = &[
     it(AUTOSCROLL_LABEL, "").on().tick().cmd(MenuCmd::Autoscroll),
     it(GROUPS_LABEL, "Shift+Alt+G").on().tick().cmd(MenuCmd::Groups),
     it(MULTILINK_LABEL, "Ctrl+J").on().tick().cmd(MenuCmd::Multilink),
+    head("Keyboard"),
+    it("Keyboard shortcuts...", "").cmd(MenuCmd::Keymap),
 ];
 
 const TOOLS_A: &[Item] = &[
@@ -518,7 +522,7 @@ pub fn label_of(menu: usize, item: &Item) -> std::borrow::Cow<'static, str> {
 /// The key shown beside `item`: the browser's and the pickers' follow General ▸ Input ▸ Manage shortcuts
 /// (`crate::shortcuts::menu_key`).
 pub fn shortcut_now(item: &Item) -> &'static str {
-    crate::shortcuts::menu_key(item.label, item.shortcut)
+    crate::keymap::shown(crate::keymap::Ctx::Global, item.label, crate::shortcuts::menu_key(item.label, item.shortcut))
 }
 
 /// `label_of` for the project as it is now: EDIT's entries name the step they act on, "Undo step seq edit" (spec:

@@ -64,6 +64,8 @@ pub enum Win {
     Auto,
     /// Eros Wave, the audio and spectral editor (`crate::wave_ui`).
     Wave,
+    /// The Keyboard shortcuts window (`crate::keymap_ui`).
+    Keymap,
     /// A docked hosted-plugin window (a native child window; rack row), stacked with the drawn windows.
     Hosted(usize),
 }
@@ -192,6 +194,8 @@ pub enum Action {
     Auto(crate::auto_ui::AutoAct),
     /// Eros Wave's buttons and plot.
     Wave(crate::wave_ui::WaveAct),
+    /// The Keyboard shortcuts window.
+    Keymap(crate::keymap_ui::KmAct),
     /// A control of the piano roll's Note properties window (spec: ui/piano-note-properties.md).
     NoteProps(crate::note_props::Act),
     /// The container window's names and buttons (`crate::container::CAct`).
@@ -1159,6 +1163,7 @@ pub struct State {
     pub auto: crate::auto_ui::AutoUi,
     /// Eros Wave.
     pub wave: crate::wave_ui::WaveUi,
+    pub keymap: crate::keymap_ui::KeymapUi,
     /// The piano roll's Note properties window (spec: ui/piano-note-properties.md).
     pub note_props: crate::note_props::NotePropsUi,
     /// The piano roll's Arpeggiate dialog: where it is, its settings and pattern, its preview session.
@@ -1566,6 +1571,8 @@ pub struct App {
     pub rshift: bool,
     /// The key now passed to [`App::key`] is an auto-repeat of a held key (spec: ui/piano-keys.md §4 rule 1).
     pub repeat: bool,
+    /// A key is being handed on through the keymap (it is not looked up again).
+    pub keymap_busy: bool,
     /// The physical key behind the key now passed to [`App::key`], when known: shortcuts named by a digit key (Shift+4,
     /// Shift+5) go by the key, not by the character the layout gives it with Shift.
     pub code: Option<crate::keys::KeyCode>,
@@ -1735,6 +1742,7 @@ impl App {
                 strum: Default::default(),
                 auto: Default::default(),
                 wave: Default::default(),
+                keymap: Default::default(),
                 note_props: Default::default(),
                 arp: Default::default(),
                 piano_dlg: Default::default(),
@@ -1825,6 +1833,7 @@ impl App {
             ghost_right: None,
             rshift: false,
             repeat: false,
+            keymap_busy: false,
             code: None,
             pl_grid: None,
             scrolled: None,
@@ -2245,6 +2254,16 @@ impl App {
                 (None, Some(n)) => self.held_back(n),
                 (None, None) => {}
             },
+            Then::KeymapExport => {
+                if let Some(p) = file {
+                    self.keymap_exported(p);
+                }
+            }
+            Then::KeymapImport => {
+                if let Some(p) = file {
+                    self.keymap_imported(p);
+                }
+            }
             Then::StemsModel => {
                 if let Some(p) = file {
                     let m = crate::stems_ui::model_chosen(self, p);
@@ -7877,6 +7896,12 @@ impl App {
             self.invalidate();
             return None;
         }
+        if let Some(Action::Keymap(_)) = area {
+            let k = &mut self.state.keymap;
+            k.scroll = if dy + dx > 0.0 { k.scroll.saturating_sub(3) } else { k.scroll + 3 };
+            self.invalidate();
+            return None;
+        }
         if let Some(Action::Wave(crate::wave_ui::WaveAct::Plot)) = area {
             self.wave_wheel(dy + dx);
             return None;
@@ -8233,6 +8258,27 @@ impl App {
             return;
         }
         use crate::keys::{Key, NamedKey};
+        // The keymap window takes the keys while it captures one or its search box has the keyboard.
+        if self.keymap_key(key, ctrl, alt) {
+            return;
+        }
+        // The user's own shortcuts: the key is handed on as the shipped one of the action it was given to, or dropped
+        // when it is the shipped one of an action that got another (`crate::keymap`). Not while text is being typed.
+        if !self.keymap_busy && self.state.playlist.edit.is_none() && !self.state.perf.finding {
+            match crate::keymap::translate(&self.state, key, ctrl, alt, self.shift) {
+                Some(crate::keymap::Tr::Swallow) => return,
+                Some(crate::keymap::Tr::To(c)) => {
+                    let (k, shift) = (c.to_key(), self.shift);
+                    self.shift = c.shift;
+                    self.keymap_busy = true;
+                    self.key(&k, c.ctrl, c.alt);
+                    self.keymap_busy = false;
+                    self.shift = shift;
+                    return;
+                }
+                _ => {}
+            }
+        }
         // Esc cancels a browser drag (spec: ui/browser.md §3).
         if matches!(key, Key::Named(NamedKey::Escape)) && self.browser_cancel() {
             return;
@@ -9165,6 +9211,14 @@ impl App {
             Action::Strum(a) => self.strum_act(a),
             Action::Auto(a) => self.auto_act(a),
             Action::Wave(a) => self.wave_act(a),
+            Action::Keymap(a) => self.keymap_act(a),
+            Action::CloseWin(Win::Keymap) => {
+                s.hide(Win::Keymap);
+                s.keymap.capture = None;
+                s.keymap.pending = None;
+                s.keymap.listening = false;
+                s.keymap.typing = false;
+            }
             Action::CloseWin(Win::Wave) => {
                 s.hide(Win::Wave);
                 s.wave.buf = None;
@@ -9993,6 +10047,7 @@ impl App {
             MenuCmd::Settings(tab) => self.open_settings(tab),
             MenuCmd::ExportZip => crate::zipped_ui::export_dialog(self),
             MenuCmd::ReleaseMeta => self.open_release(),
+            MenuCmd::Keymap => self.keymap_open(),
             MenuCmd::ExportGroups => crate::group_export::ask_folder(self),
             // ADD > Sampler: a new Eros Sampler channel at the bottom of the rack (spec: ui/plugin-menu.md §1).
             MenuCmd::Sampler => {
@@ -12103,6 +12158,64 @@ mod tests {
 
     /// Edit sample... opens Eros Wave on the channel's sound: a selection is dragged on the plot, Trim and Undo work,
     /// Apply puts a new file into the channel (one undo step) and the spectrogram is there.
+    /// The Keyboard shortcuts window: search by name, take a shortcut by pressing it, the conflict question, and the
+    /// key doing what the action does (the old one dropped); menus print the new key.
+    #[test]
+    fn the_keyboard_shortcuts_window_remaps_a_key() {
+        use crate::keymap::{self, Chord, Ctx, Keymap};
+        use crate::keymap_ui::KmAct;
+        use crate::keys::Key;
+        let Ok(mut a) = Canvas::new(1920, 1080, 1.0) else { return };
+        keymap::install(Keymap::default());
+        let mut app = App::new(None);
+        app.keymap_open();
+        assert!(app.state.shown(Win::Keymap));
+        frame(&mut app, &mut a, None);
+        // Search by name, then take Computer MIDI keyboard's shortcut.
+        app.act(Action::Keymap(KmAct::Search));
+        for c in "computer".chars() {
+            app.key(&Key::Character(c.to_string()), false, false);
+        }
+        let rows = app.state.keymap.rows(&keymap::current());
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        let typing = rows[0];
+        assert_eq!(keymap::entries()[typing].name, "Computer MIDI keyboard");
+        app.act(Action::Keymap(KmAct::Capture(typing, 0)));
+        app.key(&Key::Character("y".into()), true, true);
+        assert_eq!(keymap::current().of(typing), vec![Chord::parse("Ctrl+Alt+Y").unwrap()]);
+        assert_eq!(keymap::shown(Ctx::Global, "Computer MIDI keyboard", "Ctrl+T"), "Ctrl+Alt+Y", "the menu prints it");
+        frame(&mut app, &mut a, None);
+        app.act(Action::CloseWin(Win::Keymap));
+        assert!(!app.state.shown(Win::Keymap));
+        // The new key does what the action does; the old one does nothing.
+        let before = app.typing_on();
+        app.key(&Key::Character("t".into()), true, false);
+        assert_eq!(app.typing_on(), before, "Ctrl+T is dropped");
+        app.key(&Key::Character("y".into()), true, true);
+        assert_eq!(app.typing_on(), !before, "Ctrl+Alt+Y is the switch now");
+        // A key another action has: the question, and Replace takes it away from the other.
+        app.keymap_open();
+        app.act(Action::Keymap(KmAct::ClearFilter));
+        let metro = keymap::entries().iter().position(|e| e.name == "Metronome").unwrap();
+        app.act(Action::Keymap(KmAct::Capture(metro, 0)));
+        app.key(&Key::Character("y".into()), true, true);
+        assert!(app.state.keymap.pending.is_some(), "Ctrl+Alt+Y is the typing keyboard's");
+        assert_eq!(keymap::current().of(metro), vec![Chord::parse("Ctrl+M").unwrap()], "nothing changed yet");
+        frame(&mut app, &mut a, None);
+        app.act(Action::Keymap(KmAct::Replace));
+        assert!(keymap::current().of(typing).is_empty());
+        assert_eq!(keymap::current().of(metro), vec![Chord::parse("Ctrl+Alt+Y").unwrap()]);
+        // Search by key finds it.
+        app.act(Action::Keymap(KmAct::ByKey));
+        app.key(&Key::Character("y".into()), true, true);
+        assert_eq!(app.state.keymap.rows(&keymap::current()), vec![metro]);
+        app.act(Action::Keymap(KmAct::Profile(1)));
+        assert!(!keymap::current().is_default());
+        app.act(Action::Keymap(KmAct::ResetAll));
+        assert!(keymap::current().is_default());
+        keymap::install(Keymap::default());
+    }
+
     #[test]
     fn eros_wave_edits_a_channels_sample() {
         use crate::wave_ui::{Mode, Op, WaveAct};

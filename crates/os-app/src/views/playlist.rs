@@ -1741,10 +1741,12 @@ fn popup_list(ui: &mut Ui, items: &[pl::PItem], x: f32, y: f32, screen: (f32, f3
     let font = Font::new(14);
     let mut lw: f32 = 80.0;
     let mut kw: f32 = 0.0;
+    let kctx = crate::keymap::ctx_now(fx.s);
     for it in items {
         lw = lw.max(ui.c.text_width(font, &it.label));
-        if !it.key.is_empty() {
-            kw = kw.max(ui.c.text_width(font.italic(), it.key));
+        let key = crate::keymap::shown(kctx, &it.label, it.key);
+        if !key.is_empty() {
+            kw = kw.max(ui.c.text_width(font.italic(), key));
         }
     }
     let cw = 20.0 + lw + if kw > 0.0 { kw + 24.0 } else { 12.0 } + 14.0;
@@ -1858,9 +1860,10 @@ fn popup_list(ui: &mut Ui, items: &[pl::PItem], x: f32, y: f32, screen: (f32, f3
         let color = color.with_alpha((f32::from(color.a) * shows) as u8);
         ui.c.text_clip(font, rr.x + 20.0 - left, rr.y + 2.0 + dy, lw + 4.0, color, &it.label);
         let right = rr.right() - if it.children.is_empty() { 8.0 } else { 16.0 };
-        if !it.key.is_empty() {
+        let shown_key = crate::keymap::shown(kctx, &it.label, it.key);
+        if !shown_key.is_empty() {
             let sc = if live { t.menu_pop_shortcut } else { t.menu_pop_dim.mix(t.menu_pop, 0.35) };
-            ui.c.text_right(font.italic(), right, rr.y + 3.0 + dy, sc, it.key);
+            ui.c.text_right(font.italic(), right, rr.y + 3.0 + dy, sc, shown_key);
         }
         if !it.children.is_empty() {
             let ax = rr.right() - 11.0;

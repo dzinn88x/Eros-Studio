@@ -1441,6 +1441,7 @@ fn screenshot(args: &[String]) {
             other => path = Some(std::path::PathBuf::from(other)),
         }
     }
+    os_app::keymap::load();
     let mut app = App::new(path);
     if let Some(i) = insert {
         app.state.selected_mixer = i;
