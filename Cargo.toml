@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/os-model", "crates/os-flp", "crates/os-engine", "crates/os-dsp", "tools/flp-dump", "tools/os-render", "tools/os-play", "tools/bundle-app", "crates/os-native", "tools/os-native-probe", "crates/os-theme", "crates/os-ui", "crates/os-app", "crates/os-session", "crates/erosstudio", "plugins/lemon-sampler", "tools/bundle-plugins", "crates/os-clap", "crates/os-hostlink", "crates/os-plugkit", "crates/os-host", "crates/os-vst3", "crates/os-vst2", "crates/os-paths", "tools/watermark", "crates/os-smf", "tools/notices", "crates/os-vst2-bridge", "crates/os-pluginipc", "crates/os-sandbox", "crates/os-stems"]
+members = ["crates/os-model", "crates/os-flp", "crates/os-engine", "crates/os-dsp", "tools/flp-dump", "tools/os-render", "tools/os-play", "tools/bundle-app", "crates/os-native", "tools/os-native-probe", "crates/os-theme", "crates/os-ui", "crates/os-app", "crates/os-session", "crates/erosstudio", "plugins/lemon-sampler", "tools/bundle-plugins", "crates/os-clap", "crates/os-hostlink", "crates/os-plugkit", "crates/os-host", "crates/os-vst3", "crates/os-vst2", "crates/os-paths", "tools/watermark", "crates/os-smf", "tools/notices", "crates/os-vst2-bridge", "crates/os-pluginipc", "crates/os-sandbox", "crates/os-stems", "plugins/eros-synth"]
 
 [workspace.package]
 version = "0.0.1"

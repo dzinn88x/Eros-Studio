@@ -114,10 +114,17 @@ pub struct Patch {
 
 impl Default for Patch {
     fn default() -> Patch {
+        Patch::named("Init".into())
+    }
+}
+
+impl Patch {
+    /// The Init patch under `name`.
+    pub fn named(name: String) -> Patch {
         let mut harmonics = [0.0; HARMONICS];
         harmonics[0] = 1.0;
         Patch {
-            name: "Init".into(),
+            name,
             category: 0,
             wave1: Wave::Saw,
             level1: 0.8,
@@ -563,7 +570,8 @@ impl Synth {
     /// Adds `l.len()` frames to the outputs.
     pub fn render(&mut self, l: &mut [f32], r: &mut [f32]) {
         let n = l.len().min(r.len());
-        let p = self.patch.clone();
+        // The patch is taken out for the block (a clone would allocate its name) and put back at the end.
+        let p = std::mem::replace(&mut self.patch, Patch::named(String::new()));
         let rate = self.rate;
         let semi = |s: f32, c: f32| ((s + c / 100.0) / 12.0).exp2();
         let (m1, m2) = (semi(p.semi1, p.cents1), semi(p.semi2, p.cents2));
@@ -701,7 +709,139 @@ impl Synth {
             l[i] += clip(sl);
             r[i] += clip(sr);
         }
+        self.patch = p;
     }
+}
+
+/// The presets Eros Synth ships with, one or more for each category.
+pub fn factory() -> Vec<Patch> {
+    let adsr = |attack, decay, sustain, release| Adsr { attack, decay, sustain, release };
+    let mut v = Vec::new();
+    let mut add = |name: &str, category: usize, f: &dyn Fn(&mut Patch)| {
+        let mut p = Patch::named(name.into());
+        p.category = category;
+        f(&mut p);
+        v.push(p);
+    };
+    add("Super Lead", 0, &|p| {
+        p.unison = 5;
+        p.detune = 18.0;
+        p.spread = 0.8;
+        p.cutoff = 5200.0;
+        p.resonance = 0.3;
+        p.amp = adsr(0.004, 0.2, 0.85, 0.25);
+        p.glide = 0.04;
+    });
+    add("Square Lead", 0, &|p| {
+        p.wave1 = Wave::Pulse;
+        p.pulse_width = 0.35;
+        p.cutoff = 3800.0;
+        p.env_amount = 1.5;
+        p.fenv = adsr(0.002, 0.25, 0.3, 0.2);
+        p.lfo_depth = 0.15;
+        p.lfo_rate = 5.5;
+    });
+    add("Warm Pad", 1, &|p| {
+        p.unison = 6;
+        p.detune = 22.0;
+        p.spread = 1.0;
+        p.wave2 = Wave::Triangle;
+        p.level2 = 0.4;
+        p.semi2 = -12.0;
+        p.cutoff = 1800.0;
+        p.lfo_dest = LfoDest::Cutoff;
+        p.lfo_depth = 0.3;
+        p.lfo_rate = 0.3;
+        p.amp = adsr(0.9, 0.6, 0.8, 1.8);
+    });
+    add("Choir Air", 1, &|p| {
+        p.filter = Filter::Formant;
+        p.vowel = 3;
+        p.unison = 3;
+        p.noise = Noise::Pink;
+        p.noise_level = 0.05;
+        p.amp = adsr(0.6, 0.5, 0.8, 1.4);
+    });
+    add("Soft Pluck", 2, &|p| {
+        p.wave1 = Wave::Triangle;
+        p.cutoff = 900.0;
+        p.env_amount = 3.0;
+        p.fenv = adsr(0.001, 0.18, 0.0, 0.2);
+        p.amp = adsr(0.001, 0.35, 0.0, 0.3);
+    });
+    add("Glass Mallet", 2, &|p| {
+        p.wave1 = Wave::Sine;
+        p.wave2 = Wave::Sine;
+        p.fm = 1.2;
+        p.semi2 = 12.0;
+        p.cutoff = 12000.0;
+        p.amp = adsr(0.001, 0.6, 0.0, 0.5);
+    });
+    add("String Pluck", 2, &|p| {
+        p.filter = Filter::Comb;
+        p.cutoff = 7000.0;
+        p.resonance = 0.6;
+        p.amp = adsr(0.001, 1.2, 0.0, 0.5);
+    });
+    add("Drawbar Organ", 3, &|p| {
+        p.wave1 = Wave::Additive;
+        p.harmonics = [1.0, 0.8, 0.6, 0.0, 0.5, 0.0, 0.0, 0.4, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+        p.cutoff = 9000.0;
+        p.amp = adsr(0.005, 0.1, 1.0, 0.08);
+        p.lfo_depth = 0.05;
+        p.lfo_rate = 6.0;
+    });
+    add("Electric Keys", 3, &|p| {
+        p.wave1 = Wave::Sine;
+        p.wave2 = Wave::Sine;
+        p.fm = 0.7;
+        p.semi2 = 12.0;
+        p.cutoff = 6500.0;
+        p.amp = adsr(0.002, 0.9, 0.3, 0.35);
+    });
+    add("Brass Section", 4, &|p| {
+        p.unison = 3;
+        p.detune = 9.0;
+        p.cutoff = 900.0;
+        p.env_amount = 2.6;
+        p.fenv = adsr(0.08, 0.2, 0.6, 0.2);
+        p.amp = adsr(0.06, 0.2, 0.9, 0.2);
+    });
+    add("Slow Strings", 4, &|p| {
+        p.unison = 7;
+        p.detune = 14.0;
+        p.spread = 0.9;
+        p.cutoff = 3200.0;
+        p.amp = adsr(0.5, 0.4, 0.85, 0.9);
+    });
+    add("Arp Bell", 5, &|p| {
+        p.wave1 = Wave::Pulse;
+        p.pulse_width = 0.25;
+        p.cutoff = 2200.0;
+        p.env_amount = 2.0;
+        p.fenv = adsr(0.001, 0.12, 0.0, 0.1);
+        p.amp = adsr(0.001, 0.2, 0.0, 0.15);
+    });
+    add("Noise Sweep", 6, &|p| {
+        p.level1 = 0.0;
+        p.noise = Noise::White;
+        p.noise_level = 0.6;
+        p.filter = Filter::Band;
+        p.cutoff = 400.0;
+        p.resonance = 0.8;
+        p.env_amount = 4.0;
+        p.fenv = adsr(1.5, 0.3, 0.0, 0.5);
+        p.amp = adsr(0.8, 0.5, 0.7, 1.0);
+    });
+    add("Bit Texture", 6, &|p| {
+        p.noise = Noise::Crushed;
+        p.noise_level = 0.4;
+        p.wave1 = Wave::Pulse;
+        p.lfo_dest = LfoDest::PulseWidth;
+        p.lfo_depth = 0.8;
+        p.lfo_rate = 3.0;
+    });
+    v
 }
 
 #[cfg(test)]
@@ -863,6 +1003,26 @@ mod tests {
         let (q, n) = Patch::from_text("name = X\nwave1 = nonsense\ncutoff = abc\nunison = 99\nbogus line\ncutoff = 5\n");
         assert_eq!(n, 3);
         assert_eq!((q.unison, q.cutoff), (UNISON_MAX, 20.0), "clamped");
+    }
+
+    #[test]
+    fn every_factory_preset_sounds_and_round_trips() {
+        let all = factory();
+        assert!(all.len() >= 14);
+        for c in 0..CATEGORIES.len() {
+            assert!(all.iter().any(|p| p.category == c), "category {c} has a preset");
+        }
+        for p in all {
+            let (back, skipped) = Patch::from_text(&p.to_text());
+            assert_eq!((&back, skipped), (&p, 0), "{}", p.name);
+            let mut s = Synth::new(44100.0);
+            s.patch = p.clone();
+            s.note_on(60, 0.9);
+            let (l, r) = run(&mut s, 12000);
+            assert!(l.iter().chain(&r).all(|v| v.is_finite()), "{}", p.name);
+            assert!(rms(&l) > 0.001, "{} is silent", p.name);
+            assert_eq!(s.patch, p, "render gives the patch back");
+        }
     }
 
     #[test]

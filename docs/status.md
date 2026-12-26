@@ -1116,3 +1116,21 @@ Built without ONNX, as the owner chose: no `ort`, no model files, no folder chec
 - **How it works** (`keymap.rs`, table in `keymap_table.rs`: 216 actions, from the menus and the keys the handlers read): handlers still read the shipped keys. `App::key` looks the key up first (a `HashMap`, nothing at all while the map is the shipped one): when it is the user's key of an action it is handed on as that action's shipped key, and when it is the shipped key of an action that was given another it is dropped. Menus (the popups and the menu bar) print the user's first key for each entry. The audio thread is not involved.
 - Tests: 7 in `keymap` (parsing of the menus' spellings, the table, translate/swallow, conflicts and Replace, file round trip and skipped lines, profiles, key conversions) and a window test (search by name, capture, the dropped old key, the menu text, conflict → Replace, search by key, profile, reset).
 - **Limits**: the table covers the actions that have a shortcut in a menu plus Space, Ctrl+Space, L, R and the piano roll's tool letters; **other keys read by the handlers (and the F8 family, which has its own Manage shortcuts window) are not in it**. A new shortcut is checked only against the table, not against keys that handlers read but are not listed. Keys that need the physical key (Shift+digit) are listed but a remapped Shift+digit may not reach its handler. Translation is skipped while text is typed in the playlist's text box or a find field, and the dialogs take their keys first. Text boxes elsewhere in the window were not each checked. No Cmd/Ctrl distinction beyond Ctrl in the table; no media or Numpad keys in the capture (the key list is the one the program reads: letters, digits, symbols, arrows, Home/End/PgUp/PgDn, Ins/Del, F1-F12, Space, Enter, Tab, Esc, Backspace); the Settings window has no page for it, the entry is in Options. Tooltips that print shortcuts were not found separately: only the menus follow. Not checked by eye.
+
+## Eros Synth
+
+Built-in synthesizer instrument (spec: `Instruments/EROS_SYNTH.md`), next to Eros Sampler.
+
+- Engine `os-dsp/src/synth.rs`: 16 voices, two oscillators (sine, triangle, saw, pulse, additive; PolyBLEP, no aliasing
+  test failures), 1-7 voice unison with detune and stereo spread, FM, noise (white, pink, crushed), 8 filters (LP/HP 12
+  and 24 dB, band, notch, comb, formant), amp and filter ADSR, one LFO (pitch, cutoff, amp, pulse width), glide. No
+  allocation after `Synth::new`. `Patch` saves as `.esynth` text (`to_text` / `from_text`); `factory()` has 14 presets
+  over the 7 categories.
+- Plugin `plugins/eros-synth` (nice-plug, VST3 + CLAP, `linked` feature): 35 host-visible parameters, MIDI notes, pitch
+  wheel (±2 st), all-notes-off; registered in `plugins::builtin()` as "Eros Synth". `patch_params(&Patch)` gives the
+  parameter values of a preset for a host that sets parameters by name.
+- Tested: os-dsp synth 9, eros-synth 3, os-session `the_built_in_synth_plays_and_its_parameters_shape_the_sound` (plays a
+  note through the host; Cutoff darkens it; every preset value names a parameter), os-session lib 227 passed, clippy clean.
+- Not done: own editor (host's generic parameter view only), presets menu in the rack, oversampling, SIMD dispatch,
+  modulation matrix, `.eaudio` resynthesis, Vibe Craft, `.erythm/.emodule/.esbundle`, oscilloscope and browser UI. Not
+  listened to by ear or loaded as a VST3 in another host.

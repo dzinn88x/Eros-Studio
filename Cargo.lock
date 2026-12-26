@@ -1158,6 +1158,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "eros-synth"
+version = "0.0.1"
+dependencies = [
+ "nice-plug",
+ "os-dsp",
+ "os-plugkit",
+]
+
+[[package]]
 name = "erosstudio"
 version = "0.0.1"
 dependencies = [
@@ -3015,6 +3024,7 @@ dependencies = [
  "chrono",
  "cpal",
  "crossbeam-queue",
+ "eros-synth",
  "flacenc",
  "lemon-sampler",
  "libc",

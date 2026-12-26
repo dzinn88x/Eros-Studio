@@ -377,8 +377,10 @@ const STASH_MAX: usize = 64;
 /// plugins/lemon-drum-sampler.md §4).
 pub fn builtin() -> Vec<Available> {
     static LIB: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
-    
-    linked(&LIB, &lemon_sampler::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, LEMON_SAMPLER)
+    static SYNTH: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
+    let mut all = linked(&LIB, &lemon_sampler::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, LEMON_SAMPLER);
+    all.extend(linked(&SYNTH, &eros_synth::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, EROS_SYNTH));
+    all
 }
 
 /// Eros Parametric EQ, Pulp Filter and Press, compiled in the same way (`FILE_MAPPED`): offered for every mixer slot,
@@ -1207,6 +1209,8 @@ pub fn retired_count() -> usize {
 
 /// Name of Eros Studio's sampler plugin: it plays and edits every sampler channel (spec: plugins/lemon-sampler.md §7).
 pub const LEMON_SAMPLER: &str = "Eros Sampler";
+/// Name of Eros Studio's synthesizer instrument (built in).
+pub const EROS_SYNTH: &str = "Eros Synth";
 /// A plugin name as it is now: an earlier name of a built-in plugin (`OLD_NAMES`: projects, presets and scripts made
 /// before a rename still say it; the class ids did not change) is the current one.
 pub fn canonical_name(name: &str) -> &str {
@@ -2127,6 +2131,45 @@ mod state_order_tests {
             // Without a state: activation only.
             pl.create_with(1, 0, None).unwrap();
             assert_eq!(take(&log), ["activate 48000"]);
+        }
+    }
+}
+
+#[cfg(test)]
+mod eros_synth_tests {
+    use super::*;
+
+    fn loudness(pl: &Plugins, row: usize, key: u8) -> f32 {
+        let h = pl.hosted.get(&row).unwrap();
+        let mut p = h.plugin.lock().unwrap();
+        p.note_on(0, key, 0.9);
+        let (mut l, mut r) = (vec![0.0f32; 512], vec![0.0f32; 512]);
+        let mut e = 0.0;
+        for _ in 0..16 {
+            p.process(48000, &mut l, &mut r);
+            e += l.iter().chain(&r).map(|v| v * v).sum::<f32>();
+        }
+        e
+    }
+
+    /// Eros Synth is built in next to the sampler, plays a note through the host, and its parameters change the sound.
+    #[test]
+    fn the_built_in_synth_plays_and_its_parameters_shape_the_sound() {
+        let mut pl = Plugins::builtins();
+        pl.rate = 48000;
+        let i = pl.available.iter().position(|a| a.desc.name == EROS_SYNTH).expect("Eros Synth is built in");
+        assert!(pl.available.iter().any(|a| a.desc.name == LEMON_SAMPLER), "the sampler is still there");
+        pl.create_with(0, i, None).unwrap();
+        let open = loudness(&pl, 0, 69);
+        assert!(open > 0.01, "a note makes sound: {open}");
+        pl.create_with(1, i, None).unwrap();
+        // Decimal parameters are set in the host's 0..1 range.
+        assert!(pl.set_param_named(1, "Cutoff", 0.0));
+        assert!(pl.set_param_named(1, "Filter", 1.0));
+        let shut = loudness(&pl, 1, 69);
+        assert!(shut < open * 0.5, "a low cutoff darkens the sound: {shut} vs {open}");
+        for (n, v) in eros_synth::patch_params(&os_dsp::synth::Patch::default()) {
+            assert!(pl.set_param_named(0, n, v as f64), "{n}");
         }
     }
 }

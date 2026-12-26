@@ -47,6 +47,7 @@ os-vst3 = { workspace = true, optional = true }
 os-vst2 = { workspace = true, optional = true }
 os-paths.workspace = true
 lemon-sampler = { path = "../../plugins/lemon-sampler", default-features = false, features = ["linked"] }
+eros-synth = { path = "../../plugins/eros-synth", features = ["linked"] }
 cpal = { version = "0.18", optional = true }
 crossbeam-queue = "0.3"
 midir = { version = "0.11", optional = true }

@@ -1,0 +1,23 @@
+[package]
+name = "eros-synth"
+description = "Eros Synth: Eros Studio's synthesizer instrument as a VST3 / CLAP plugin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+doctest = false
+
+[features]
+default = []
+# Compiled into Eros Studio: no exported plugin entry points (they would clash with the other built-in plugins).
+linked = []
+
+[dependencies]
+nice_plug = { package = "nice-plug", version = "0.4", default-features = false, features = ["vst3"] }
+os-dsp.workspace = true
+os-plugkit = { path = "../../crates/os-plugkit", default-features = false }
