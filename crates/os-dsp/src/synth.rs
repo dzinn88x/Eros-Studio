@@ -330,20 +330,20 @@ pub(crate) fn osc(wave: Wave, t: f32, dt: f32, pw: f32, harmonics: &[f32; HARMON
 
 /// A zero-delay-feedback state variable filter (the trapezoidal form).
 #[derive(Debug, Clone, Copy, Default)]
-struct Svf {
-    s1: f32,
-    s2: f32,
+pub(crate) struct Svf {
+    pub(crate) s1: f32,
+    pub(crate) s2: f32,
 }
 
 #[derive(Clone, Copy)]
-struct Outs {
-    lp: f32,
-    bp: f32,
-    hp: f32,
+pub(crate) struct Outs {
+    pub(crate) lp: f32,
+    pub(crate) bp: f32,
+    pub(crate) hp: f32,
 }
 
 impl Svf {
-    fn run(&mut self, x: f32, g: f32, k: f32) -> Outs {
+    pub(crate) fn run(&mut self, x: f32, g: f32, k: f32) -> Outs {
         let a1 = 1.0 / (1.0 + g * (g + k));
         let a2 = g * a1;
         let a3 = g * a2;
@@ -356,7 +356,7 @@ impl Svf {
     }
 }
 
-const VOWELS: [[(f32, f32); 3]; 5] = [
+pub(crate) const VOWELS: [[(f32, f32); 3]; 5] = [
     [(800.0, 1.0), (1150.0, 0.5), (2900.0, 0.25)],
     [(400.0, 1.0), (1600.0, 0.6), (2700.0, 0.25)],
     [(350.0, 1.0), (1700.0, 0.5), (2700.0, 0.3)],
