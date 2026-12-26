@@ -29,8 +29,9 @@ pub const PLUGINS_URL: &str = "https://getlemonstudio.app/wiki/plugins/";
 
 /// The wiki's page on each of Eros Studio's own plugins that can sit in a mixer slot, as (plugin, page under
 /// `PLUGINS_URL`).
-const PLUGIN_PAGES: [(&str, &str); 29] = [
+const PLUGIN_PAGES: [(&str, &str); 30] = [
     ("Eros Sampler", "instruments/lemon-sampler"),
+    ("Eros Synth", "instruments/eros-synth"),
     ("Eros Trio", "instruments/lemon-trio"),
     ("Citrus", "instruments/citrus"),
     ("Smith", "instruments/smith"),
