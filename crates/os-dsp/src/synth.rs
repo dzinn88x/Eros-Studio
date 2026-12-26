@@ -198,7 +198,7 @@ impl Patch {
         kv("lfo_dest", self.lfo_dest.name().into());
         kv("harmonics", self.harmonics.iter().map(|h| format!("{h}")).collect::<Vec<_>>().join(" "));
         for (p, a) in [("amp", self.amp), ("fenv", self.fenv)] {
-            kv(&format!("{p}"), format!("{} {} {} {}", a.attack, a.decay, a.sustain, a.release));
+            kv(p, format!("{} {} {} {}", a.attack, a.decay, a.sustain, a.release));
         }
         s
     }
@@ -642,7 +642,7 @@ impl Synth {
                 let q = 1.0 - p.resonance.clamp(0.0, 0.98);
                 let k = 2.0 * q.max(0.02);
                 let g = (PI * cut / rate).tan();
-                let mut filt = |x: f32, f: &mut [Svf; 2]| -> f32 {
+                let filt = |x: f32, f: &mut [Svf; 2]| -> f32 {
                     match p.filter {
                         Filter::Lp12 => f[0].run(x, g, k).lp,
                         Filter::Lp24 => {
@@ -662,8 +662,7 @@ impl Synth {
                         Filter::Comb | Filter::Formant => x,
                     }
                 };
-                let (mut yl, mut yr) = (x_l, x_r);
-                match p.filter {
+                let (yl, yr) = match p.filter {
                     Filter::Comb => {
                         let len = (rate / v.freq).clamp(2.0, (COMB_LEN - 1) as f32) as usize;
                         let rd = (v.comb_pos + COMB_LEN - len) % COMB_LEN;
@@ -673,8 +672,7 @@ impl Synth {
                         let fb = 0.9 + 0.099 * p.resonance;
                         v.comb[v.comb_pos] = (v.comb_lp * fb) + (x_l + x_r) * 0.5 * 0.02;
                         v.comb_pos = (v.comb_pos + 1) % COMB_LEN;
-                        yl = delayed;
-                        yr = delayed;
+                        (delayed, delayed)
                     }
                     Filter::Formant => {
                         let vow = &VOWELS[p.vowel.min(4)];
@@ -683,14 +681,12 @@ impl Synth {
                             let gg = (PI * fq / rate).tan();
                             a += v.formant[j].run(x_l, gg, 0.15).bp * 0.15 * amp * 4.0;
                         }
-                        yl = a;
-                        yr = a;
+                        (a, a)
                     }
                     _ => {
-                        yl = filt(x_l, &mut v.f1);
-                        yr = filt(x_r, &mut v.f2);
+                        (filt(x_l, &mut v.f1), filt(x_r, &mut v.f2))
                     }
-                }
+                };
                 let env = v.amp.step(&p.amp, rate);
                 let am = if p.lfo_dest == LfoDest::Amp { 1.0 - 0.5 * (lfo + p.lfo_depth) / (2.0 * p.lfo_depth.max(1e-6)) * p.lfo_depth.min(1.0) } else { 1.0 };
                 let a = env * v.vel * am;
