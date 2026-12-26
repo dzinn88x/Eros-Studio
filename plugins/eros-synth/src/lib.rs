@@ -232,7 +232,7 @@ impl SynthParams {
 }
 
 /// The parameter values (by parameter name) that make `p`, for a host that sets parameters by name (the presets menu):
-/// a decimal parameter is given in the host's 0..1 range, a choice or a whole number as its index or value.
+/// a decimal parameter is given in the host's 0..1 range, a choice or a whole number as its index (a whole number counts from its lowest value).
 pub fn patch_params(p: &Patch) -> Vec<(&'static str, f32)> {
     let wave = |w: Wave| WaveP::of_dsp(w) as usize as f32;
     let sp = SynthParams::default();
@@ -244,7 +244,7 @@ pub fn patch_params(p: &Patch) -> Vec<(&'static str, f32)> {
         ("Osc 1 semitones", n(&sp.semi1, p.semi1)),
         ("Osc 1 cents", n(&sp.cents1, p.cents1)),
         ("Pulse width", n(&sp.pulse_width, p.pulse_width)),
-        ("Unison voices", p.unison as f32),
+        ("Unison voices", p.unison.saturating_sub(1) as f32),
 
         ("Unison detune", n(&sp.detune, p.detune)),
         ("Unison spread", n(&sp.spread, p.spread)),

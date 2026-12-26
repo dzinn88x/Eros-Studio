@@ -1,0 +1,37 @@
+OSPRESET 1
+plugin=Eros Synth	id=clap:org.erosstudio.eros-synth	format=clap	body=params
+Osc 1 wave = 2
+Osc 1 level = 0.800000011920929
+Osc 1 semitones = 0.5
+Osc 1 cents = 0.5
+Pulse width = 0.5
+Unison voices = 4
+Unison detune = 0.18000000715255737
+Unison spread = 0.800000011920929
+Osc 2 wave = 0
+Osc 2 level = 0
+Osc 2 semitones = 0.5
+Osc 2 cents = 0.5
+FM amount = 0
+Noise = 0
+Noise level = 0
+Filter = 1
+Cutoff = 0.7877019047737122
+Resonance = 0.30000001192092896
+Filter envelope amount = 0.5
+Filter key tracking = 0
+Vowel (A E I O U) = 0
+Amp attack = 0.14953488111495972
+Amp decay = 0.3976353704929352
+Amp sustain = 0.8500000238418579
+Amp release = 0.3976353704929352
+Filter attack = 0.15811388194561005
+Filter decay = 0.44005587697029114
+Filter sustain = 0
+Filter release = 0.3760603070259094
+LFO shape = 0
+LFO rate = 0.5291696190834045
+LFO depth = 0
+LFO destination = 0
+Glide = 0.3760603070259094
+Master gain = 0.699999988079071

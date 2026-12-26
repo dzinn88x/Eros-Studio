@@ -2173,3 +2173,56 @@ mod eros_synth_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod eros_synth_preset_files {
+    use super::*;
+
+    /// `factory-presets/Eros Synth/<category>/<name>.ospreset` for every factory patch of the engine. The shipped files
+    /// must be what this makes; run with `WRITE_EROS_SYNTH_PRESETS=1` to write them again after the patches change.
+    fn files() -> Vec<(std::path::PathBuf, Vec<u8>)> {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("factory-presets").join(EROS_SYNTH);
+        let h = crate::presets::Header {
+            plugin: EROS_SYNTH.into(),
+            id: "clap:org.erosstudio.eros-synth".into(),
+            format: "clap".into(),
+            body: String::new(),
+        };
+        os_dsp::synth::factory()
+            .iter()
+            .map(|p| {
+                let params: Vec<(String, f64)> =
+                    eros_synth::patch_params(p).into_iter().map(|(n, v)| (n.to_string(), v as f64)).collect();
+                let folder = os_dsp::synth::CATEGORIES[p.category.min(6)].replace('/', "-").replace("  ", " ");
+                (root.join(folder).join(format!("{}.ospreset", p.name)), crate::presets::encode_params(&h, &params))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_shipped_files_are_the_engines_factory_patches() {
+        let write = std::env::var_os("WRITE_EROS_SYNTH_PRESETS").is_some();
+        for (path, bytes) in files() {
+            if write {
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(&path, &bytes).unwrap();
+            }
+            assert_eq!(std::fs::read(&path).ok().as_deref(), Some(&bytes[..]), "{}", path.display());
+        }
+    }
+
+    /// Loading a shipped preset into the built-in synth sets its parameters (a bright lead against the init sound).
+    #[test]
+    fn a_factory_preset_changes_the_synth() {
+        let mut pl = Plugins::builtins();
+        pl.rate = 48000;
+        let i = pl.available.iter().position(|a| a.desc.name == EROS_SYNTH).unwrap();
+        pl.create_with(0, i, None).unwrap();
+        let (_, bytes) = files().into_iter().next().unwrap();
+        let (_, body) = crate::presets::decode(&bytes).unwrap();
+        let params = crate::presets::parse_params(std::str::from_utf8(body).unwrap()).unwrap();
+        assert!(params.len() >= 30);
+        assert!(crate::presets::factory_plugins().contains(&EROS_SYNTH), "the presets are compiled in");
+        assert_eq!(pl.apply_params(0, &params), Some(Vec::new()), "every parameter of the preset exists");
+    }
+}

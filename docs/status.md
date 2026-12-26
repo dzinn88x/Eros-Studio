@@ -1131,6 +1131,9 @@ Built-in synthesizer instrument (spec: `Instruments/EROS_SYNTH.md`), next to Ero
   parameter values of a preset for a host that sets parameters by name.
 - Tested: os-dsp synth 9, eros-synth 3, os-session `the_built_in_synth_plays_and_its_parameters_shape_the_sound` (plays a
   note through the host; Cutoff darkens it; every preset value names a parameter), os-session lib 227 passed, clippy clean.
-- Not done: own editor (host's generic parameter view only), presets menu in the rack, oversampling, SIMD dispatch,
+- Presets: the 14 factory patches ship as `crates/os-session/factory-presets/Eros Synth/<category>/<name>.ospreset`, so they
+  show in the plugin's existing Presets list (and the arrows). A test keeps the files equal to the engine's patches
+  (`WRITE_EROS_SYNTH_PRESETS=1` rewrites them). The additive wave's harmonic list is not a parameter, so presets do not set it.
+- Not done: own editor (host's generic parameter view only), oversampling, SIMD dispatch,
   modulation matrix, `.eaudio` resynthesis, Vibe Craft, `.erythm/.emodule/.esbundle`, oscilloscope and browser UI. Not
   listened to by ear or loaded as a VST3 in another host.
