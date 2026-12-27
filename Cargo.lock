@@ -1175,6 +1175,7 @@ dependencies = [
  "os-dsp",
  "os-panel",
  "os-plugkit",
+ "serde_json",
 ]
 
 [[package]]

@@ -2,20 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Eros Studio: https://github.com/dzinn88/Eros-Studio (a fork of Lemon Studio)
 
-//! Eros Synth: Eros Studio's synthesizer instrument as a VST3 / CLAP plugin (nice-plug). The sound is
-//! `os_dsp::synth`; this crate is the parameters, the MIDI and the glue. Every control is a host-visible parameter (the
-//! host's own parameter view edits them; there is no editor of its own yet), and a preset is a set of parameter values
-//! (`patch_params`).
-
-#[cfg(all(feature = "editor", any(target_os = "linux", target_os = "macos")))]
-pub mod editor;
+//! Eros Synth: Eros Studio's modular synthesizer as a VST3 / CLAP plugin (nice-plug). The sound is `os_dsp::lego`: a
+//! graph of sources, processors and modulators. The graph is the plugin's saved state (its `.esynth` text, a persisted
+//! field) and is edited through [`Shared`]; what the host sees and automates is the output section and eight macros,
+//! which any modulator can be routed from.
 
 use std::num::NonZeroU32;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
 
 use nice_plug::midi::Key;
 use nice_plug::prelude::*;
-use os_dsp::synth::{Adsr, Filter, LfoDest, LfoShape, Noise, Patch, Synth, Wave, UNISON_MAX};
+use os_dsp::lego::{Adsr, Command, Graph, Lego, MACROS};
 
 /// The synth's name as the host shows it.
 pub const NAME_SHOWN: &str = "Eros Synth";
@@ -24,62 +22,28 @@ fn pct(name: &str, default: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max: 1.0 }).with_value_to_string(Arc::new(|v| format!("{:.0} %", v * 100.0)))
 }
 
-fn semis(name: &str, default: f32) -> FloatParam {
-    FloatParam::new(name, default, FloatRange::Linear { min: -24.0, max: 24.0 }).with_step_size(1.0).with_unit(" st")
-}
-
-fn cents(name: &str, default: f32) -> FloatParam {
-    FloatParam::new(name, default, FloatRange::Linear { min: -100.0, max: 100.0 }).with_unit(" ct")
-}
-
 fn secs(name: &str, default: f32, max: f32) -> FloatParam {
-    FloatParam::new(name, default, FloatRange::Skewed { min: 0.0, max, factor: FloatRange::skew_factor(-2.0) }).with_unit(" s").with_value_to_string(Arc::new(|v| format!("{v:.2}")))
+    FloatParam::new(name, default, FloatRange::Skewed { min: 0.0, max, factor: FloatRange::skew_factor(-2.0) })
+        .with_unit(" s")
+        .with_value_to_string(Arc::new(|v| format!("{v:.2}")))
+}
+
+#[derive(Enum, PartialEq, Clone, Copy)]
+pub enum OverP {
+    #[name = "1x"]
+    X1,
+    #[name = "2x"]
+    X2,
+    #[name = "4x"]
+    X4,
 }
 
 #[derive(Params)]
 pub struct SynthParams {
-    #[id = "wave1"]
-    pub wave1: EnumParam<WaveP>,
-    #[id = "level1"]
-    pub level1: FloatParam,
-    #[id = "semi1"]
-    pub semi1: FloatParam,
-    #[id = "cents1"]
-    pub cents1: FloatParam,
-    #[id = "pw"]
-    pub pulse_width: FloatParam,
-    #[id = "unison"]
-    pub unison: IntParam,
-    #[id = "detune"]
-    pub detune: FloatParam,
-    #[id = "spread"]
-    pub spread: FloatParam,
-    #[id = "wave2"]
-    pub wave2: EnumParam<WaveP>,
-    #[id = "level2"]
-    pub level2: FloatParam,
-    #[id = "semi2"]
-    pub semi2: FloatParam,
-    #[id = "cents2"]
-    pub cents2: FloatParam,
-    #[id = "fm"]
-    pub fm: FloatParam,
-    #[id = "noise"]
-    pub noise: EnumParam<NoiseP>,
-    #[id = "noiselvl"]
-    pub noise_level: FloatParam,
-    #[id = "filter"]
-    pub filter: EnumParam<FilterP>,
-    #[id = "cutoff"]
-    pub cutoff: FloatParam,
-    #[id = "reso"]
-    pub resonance: FloatParam,
-    #[id = "fenvamt"]
-    pub env_amount: FloatParam,
-    #[id = "keytrk"]
-    pub key_track: FloatParam,
-    #[id = "vowel"]
-    pub vowel: IntParam,
+    #[id = "gain"]
+    pub gain: FloatParam,
+    #[id = "glide"]
+    pub glide: FloatParam,
     #[id = "aa"]
     pub amp_a: FloatParam,
     #[id = "ad"]
@@ -88,224 +52,198 @@ pub struct SynthParams {
     pub amp_s: FloatParam,
     #[id = "ar"]
     pub amp_r: FloatParam,
-    #[id = "fa"]
-    pub fenv_a: FloatParam,
-    #[id = "fd"]
-    pub fenv_d: FloatParam,
-    #[id = "fs"]
-    pub fenv_s: FloatParam,
-    #[id = "fr"]
-    pub fenv_r: FloatParam,
-    #[id = "lfoshp"]
-    pub lfo_shape: EnumParam<LfoShapeP>,
-    #[id = "lforate"]
-    pub lfo_rate: FloatParam,
-    #[id = "lfodpt"]
-    pub lfo_depth: FloatParam,
-    #[id = "lfodst"]
-    pub lfo_dest: EnumParam<LfoDestP>,
-    #[id = "glide"]
-    pub glide: FloatParam,
-    #[id = "gain"]
-    pub gain: FloatParam,
-    /// The harmonic list of the additive wave, as `Patch::harmonics` text (sixteen numbers).
-    #[persist = "harmonics"]
-    pub harmonics: Arc<std::sync::RwLock<String>>,
+    #[id = "softclip"]
+    pub softclip: FloatParam,
+    #[id = "over"]
+    pub oversample: EnumParam<OverP>,
+    #[id = "dither"]
+    pub dither: BoolParam,
+    #[id = "m1"]
+    pub m1: FloatParam,
+    #[id = "m2"]
+    pub m2: FloatParam,
+    #[id = "m3"]
+    pub m3: FloatParam,
+    #[id = "m4"]
+    pub m4: FloatParam,
+    #[id = "m5"]
+    pub m5: FloatParam,
+    #[id = "m6"]
+    pub m6: FloatParam,
+    #[id = "m7"]
+    pub m7: FloatParam,
+    #[id = "m8"]
+    pub m8: FloatParam,
+    /// The graph, as `.esynth` text (empty: the Init sound).
+    #[persist = "graph"]
+    pub graph: Arc<RwLock<String>>,
 }
-
-macro_rules! param_enum {
-    ($name:ident, $target:ty, $($v:ident => $t:path),+ $(,)?) => {
-        #[derive(Enum, PartialEq, Clone, Copy)]
-        pub enum $name {
-            $($v),+
-        }
-        impl $name {
-            fn to_dsp(self) -> $target {
-                match self { $($name::$v => $t),+ }
-            }
-            fn of_dsp(v: $target) -> $name {
-                match v { $($t => $name::$v),+ }
-            }
-        }
-    };
-}
-param_enum!(WaveP, Wave, Sine => Wave::Sine, Triangle => Wave::Triangle, Saw => Wave::Saw, Pulse => Wave::Pulse, Additive => Wave::Additive);
-param_enum!(NoiseP, Noise, Off => Noise::Off, White => Noise::White, Pink => Noise::Pink, Crushed => Noise::Crushed);
-param_enum!(
-    FilterP, Filter, Lp12 => Filter::Lp12, Lp24 => Filter::Lp24, Hp12 => Filter::Hp12, Hp24 => Filter::Hp24, Band => Filter::Band,
-    Notch => Filter::Notch, Comb => Filter::Comb, Formant => Filter::Formant
-);
-param_enum!(LfoShapeP, LfoShape, Sine => LfoShape::Sine, Triangle => LfoShape::Triangle, Saw => LfoShape::Saw, Square => LfoShape::Square, Random => LfoShape::Random);
-param_enum!(LfoDestP, LfoDest, Pitch => LfoDest::Pitch, Cutoff => LfoDest::Cutoff, Amp => LfoDest::Amp, PulseWidth => LfoDest::PulseWidth);
 
 impl Default for SynthParams {
     fn default() -> SynthParams {
-        let d = Patch::default();
-        let hz = |name: &str, default: f32| {
-            FloatParam::new(name, default, FloatRange::Skewed { min: 20.0, max: 20000.0, factor: FloatRange::skew_factor(-2.5) }).with_unit(" Hz")
-        };
+        let d = Graph::default().master;
+        let m = |n: &str| pct(n, 0.0);
         SynthParams {
-            wave1: EnumParam::new("Osc 1 wave", WaveP::of_dsp(d.wave1)),
-            level1: pct("Osc 1 level", d.level1),
-            semi1: semis("Osc 1 semitones", d.semi1),
-            cents1: cents("Osc 1 cents", d.cents1),
-            pulse_width: FloatParam::new("Pulse width", d.pulse_width, FloatRange::Linear { min: 0.05, max: 0.95 }).with_value_to_string(Arc::new(|v| format!("{:.0} %", v * 100.0))),
-            unison: IntParam::new("Unison voices", d.unison as i32, IntRange::Linear { min: 1, max: UNISON_MAX as i32 }),
-            detune: FloatParam::new("Unison detune", d.detune, FloatRange::Linear { min: 0.0, max: 100.0 }).with_unit(" ct").with_value_to_string(Arc::new(|v| format!("{v:.0}"))),
-            spread: pct("Unison spread", d.spread),
-            wave2: EnumParam::new("Osc 2 wave", WaveP::of_dsp(d.wave2)),
-            level2: pct("Osc 2 level", d.level2),
-            semi2: semis("Osc 2 semitones", d.semi2),
-            cents2: cents("Osc 2 cents", d.cents2),
-            fm: FloatParam::new("FM amount", d.fm, FloatRange::Linear { min: 0.0, max: 4.0 }).with_value_to_string(Arc::new(|v| format!("{v:.2}"))),
-            noise: EnumParam::new("Noise", NoiseP::of_dsp(d.noise)),
-            noise_level: pct("Noise level", d.noise_level),
-            filter: EnumParam::new("Filter", FilterP::of_dsp(d.filter)),
-            cutoff: hz("Cutoff", d.cutoff),
-            resonance: pct("Resonance", d.resonance),
-            env_amount: FloatParam::new("Filter envelope amount", d.env_amount, FloatRange::Linear { min: -6.0, max: 6.0 }).with_unit(" oct").with_value_to_string(Arc::new(|v| format!("{v:.1}"))),
-            key_track: FloatParam::new("Filter key tracking", d.key_track, FloatRange::Linear { min: 0.0, max: 1.0 }).with_value_to_string(Arc::new(|v| format!("{v:.2}"))),
-            vowel: IntParam::new("Vowel (A E I O U)", d.vowel as i32, IntRange::Linear { min: 0, max: 4 })
-                .with_value_to_string(Arc::new(|v| ["A", "E", "I", "O", "U"][v.clamp(0, 4) as usize].to_string())),
+            gain: pct("Master gain", d.gain),
+            glide: secs("Glide", d.glide, 2.0),
             amp_a: secs("Amp attack", d.amp.attack, 8.0),
             amp_d: secs("Amp decay", d.amp.decay, 8.0),
             amp_s: pct("Amp sustain", d.amp.sustain),
             amp_r: secs("Amp release", d.amp.release, 10.0),
-            fenv_a: secs("Filter attack", d.fenv.attack, 8.0),
-            fenv_d: secs("Filter decay", d.fenv.decay, 8.0),
-            fenv_s: pct("Filter sustain", d.fenv.sustain),
-            fenv_r: secs("Filter release", d.fenv.release, 10.0),
-            lfo_shape: EnumParam::new("LFO shape", LfoShapeP::of_dsp(d.lfo_shape)),
-            lfo_rate: FloatParam::new("LFO rate", d.lfo_rate, FloatRange::Skewed { min: 0.05, max: 30.0, factor: FloatRange::skew_factor(-1.5) }).with_unit(" Hz").with_value_to_string(Arc::new(|v| format!("{v:.2}"))),
-            lfo_depth: pct("LFO depth", d.lfo_depth),
-            lfo_dest: EnumParam::new("LFO destination", LfoDestP::of_dsp(d.lfo_dest)),
-            glide: secs("Glide", d.glide, 2.0),
-            gain: pct("Master gain", d.gain),
-            harmonics: Arc::new(std::sync::RwLock::new(String::new())),
+            softclip: pct("Soft clip", d.softclip),
+            oversample: EnumParam::new("Oversampling", OverP::X1),
+            dither: BoolParam::new("Dither", d.dither),
+            m1: m("Macro 1"),
+            m2: m("Macro 2"),
+            m3: m("Macro 3"),
+            m4: m("Macro 4"),
+            m5: m("Macro 5"),
+            m6: m("Macro 6"),
+            m7: m("Macro 7"),
+            m8: m("Macro 8"),
+            graph: Arc::new(RwLock::new(String::new())),
         }
     }
 }
 
 impl SynthParams {
-    /// Writes the patch the parameters stand for into `p` (nothing is allocated: the name stays as it is).
-    pub fn fill(&self, p: &mut Patch) {
-        p.wave1 = self.wave1.value().to_dsp();
-        p.level1 = self.level1.value();
-        p.semi1 = self.semi1.value();
-        p.cents1 = self.cents1.value();
-        p.pulse_width = self.pulse_width.value();
-        p.unison = self.unison.value().clamp(1, UNISON_MAX as i32) as usize;
-        p.detune = self.detune.value();
-        p.spread = self.spread.value();
-        p.wave2 = self.wave2.value().to_dsp();
-        p.level2 = self.level2.value();
-        p.semi2 = self.semi2.value();
-        p.cents2 = self.cents2.value();
-        p.fm = self.fm.value();
-        p.noise = self.noise.value().to_dsp();
-        p.noise_level = self.noise_level.value();
-        p.filter = self.filter.value().to_dsp();
-        p.cutoff = self.cutoff.value();
-        p.resonance = self.resonance.value();
-        p.env_amount = self.env_amount.value();
-        p.key_track = self.key_track.value();
-        p.vowel = self.vowel.value().clamp(0, 4) as usize;
-        p.amp = Adsr { attack: self.amp_a.value(), decay: self.amp_d.value(), sustain: self.amp_s.value(), release: self.amp_r.value() };
-        p.fenv = Adsr { attack: self.fenv_a.value(), decay: self.fenv_d.value(), sustain: self.fenv_s.value(), release: self.fenv_r.value() };
-        p.lfo_shape = self.lfo_shape.value().to_dsp();
-        p.lfo_rate = self.lfo_rate.value();
-        p.lfo_depth = self.lfo_depth.value();
-        p.lfo_dest = self.lfo_dest.value().to_dsp();
-        p.glide = self.glide.value();
-        p.gain = self.gain.value();
+    fn macros(&self) -> [&FloatParam; MACROS] {
+        [&self.m1, &self.m2, &self.m3, &self.m4, &self.m5, &self.m6, &self.m7, &self.m8]
     }
 
-    /// The additive wave's harmonic list (saved with the project), read when the plugin starts.
-    pub fn read_harmonics(&self, p: &mut Patch) {
-        if let Ok(h) = self.harmonics.read() {
-            let v: Vec<f32> = h.split_whitespace().filter_map(|x| x.parse().ok()).collect();
-            if !v.is_empty() {
-                p.harmonics = [0.0; os_dsp::synth::HARMONICS];
-                for (d, s) in p.harmonics.iter_mut().zip(v) {
-                    *d = s;
-                }
-            }
+    /// Writes the output section the parameters stand for into `g` (nothing is allocated).
+    pub fn fill(&self, g: &mut Graph) {
+        let m = &mut g.master;
+        m.gain = self.gain.value();
+        m.glide = self.glide.value();
+        m.amp = Adsr { attack: self.amp_a.value(), decay: self.amp_d.value(), sustain: self.amp_s.value(), release: self.amp_r.value() };
+        m.softclip = self.softclip.value();
+        m.oversample = match self.oversample.value() {
+            OverP::X1 => 1,
+            OverP::X2 => 2,
+            OverP::X4 => 4,
+        };
+        m.dither = self.dither.value();
+        for (slot, p) in m.macros.iter_mut().zip(self.macros()) {
+            *slot = p.value();
         }
     }
 }
 
-/// The parameter values (by parameter name) that make `p`, for a host that sets parameters by name (the presets menu):
-/// a decimal parameter is given in the host's 0..1 range, a choice or a whole number as its index (a whole number counts from its lowest value).
-pub fn patch_params(p: &Patch) -> Vec<(&'static str, f32)> {
-    let wave = |w: Wave| WaveP::of_dsp(w) as usize as f32;
-    let sp = SynthParams::default();
-    let n = |param: &FloatParam, v: f32| param.preview_normalized(v);
-    vec![
-        ("Osc 1 wave", wave(p.wave1)),
+/// The state file of a plugin holding `g`: the parameters and the graph, as the host's state (`Body::State`) of a preset.
+pub fn state_json(g: &Graph) -> String {
+    let m = &g.master;
+    let mut params = serde_json::Map::new();
+    let mut f = |k: &str, v: f64| {
+        params.insert(k.into(), serde_json::json!(v));
+    };
+    f("gain", f64::from(m.gain));
+    f("glide", f64::from(m.glide));
+    f("aa", f64::from(m.amp.attack));
+    f("ad", f64::from(m.amp.decay));
+    f("as", f64::from(m.amp.sustain));
+    f("ar", f64::from(m.amp.release));
+    f("softclip", f64::from(m.softclip));
+    for (i, v) in m.macros.iter().enumerate() {
+        f(&format!("m{}", i + 1), f64::from(*v));
+    }
+    params.insert("over".into(), serde_json::json!(match m.oversample {
+        4 => 2,
+        2 => 1,
+        _ => 0,
+    }));
+    params.insert("dither".into(), serde_json::json!(m.dither));
+    let text = serde_json::to_string(&g.to_text()).unwrap_or_default();
+    serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "params": params, "fields": { "graph": text } }).to_string()
+}
 
-        ("Osc 1 level", n(&sp.level1, p.level1)),
-        ("Osc 1 semitones", n(&sp.semi1, p.semi1)),
-        ("Osc 1 cents", n(&sp.cents1, p.cents1)),
-        ("Pulse width", n(&sp.pulse_width, p.pulse_width)),
-        ("Unison voices", p.unison.saturating_sub(1) as f32),
+/// What the editor and the audio thread share: the editor's graph, and a mailbox that hands a copy over without a lock
+/// the audio thread would wait for (it only tries).
+pub struct Shared {
+    graph: Mutex<Graph>,
+    mailbox: Mutex<Box<Graph>>,
+    dirty: AtomicBool,
+    text: Arc<RwLock<String>>,
+}
 
-        ("Unison detune", n(&sp.detune, p.detune)),
-        ("Unison spread", n(&sp.spread, p.spread)),
-        ("Osc 2 wave", wave(p.wave2)),
+impl Shared {
+    fn new(text: Arc<RwLock<String>>) -> Shared {
+        Shared { graph: Mutex::new(Graph::default()), mailbox: Mutex::new(Box::new(Graph::default())), dirty: AtomicBool::new(false), text }
+    }
 
-        ("Osc 2 level", n(&sp.level2, p.level2)),
-        ("Osc 2 semitones", n(&sp.semi2, p.semi2)),
-        ("Osc 2 cents", n(&sp.cents2, p.cents2)),
-        ("FM amount", n(&sp.fm, p.fm)),
-        ("Noise", NoiseP::of_dsp(p.noise) as usize as f32),
+    /// The graph as it is now.
+    pub fn snapshot(&self) -> Graph {
+        self.graph.lock().map(|g| g.clone()).unwrap_or_default()
+    }
 
-        ("Noise level", n(&sp.noise_level, p.noise_level)),
-        ("Filter", FilterP::of_dsp(p.filter) as usize as f32),
+    fn publish(&self, g: &Graph) {
+        if let Ok(mut t) = self.text.write() {
+            *t = g.to_text();
+        }
+        if let Ok(mut mb) = self.mailbox.lock() {
+            **mb = g.clone();
+        }
+        self.dirty.store(true, Ordering::Release);
+    }
 
-        ("Cutoff", n(&sp.cutoff, p.cutoff)),
-        ("Resonance", n(&sp.resonance, p.resonance)),
-        ("Filter envelope amount", n(&sp.env_amount, p.env_amount)),
-        ("Filter key tracking", n(&sp.key_track, p.key_track)),
-        ("Vowel (A E I O U)", p.vowel as f32),
+    /// Applies an edit (the `EngineCommand`); false when it does not fit.
+    pub fn edit(&self, c: Command) -> bool {
+        let Ok(mut g) = self.graph.lock() else { return false };
+        let ok = g.apply(c);
+        if ok {
+            self.publish(&g);
+        }
+        ok
+    }
 
-        ("Amp attack", n(&sp.amp_a, p.amp.attack)),
-        ("Amp decay", n(&sp.amp_d, p.amp.decay)),
-        ("Amp sustain", n(&sp.amp_s, p.amp.sustain)),
-        ("Amp release", n(&sp.amp_r, p.amp.release)),
-        ("Filter attack", n(&sp.fenv_a, p.fenv.attack)),
-        ("Filter decay", n(&sp.fenv_d, p.fenv.decay)),
-        ("Filter sustain", n(&sp.fenv_s, p.fenv.sustain)),
-        ("Filter release", n(&sp.fenv_r, p.fenv.release)),
-        ("LFO shape", LfoShapeP::of_dsp(p.lfo_shape) as usize as f32),
+    /// Replaces the whole graph.
+    pub fn set(&self, g: Graph) {
+        if let Ok(mut cur) = self.graph.lock() {
+            *cur = g;
+            self.publish(&cur);
+        }
+    }
 
-        ("LFO rate", n(&sp.lfo_rate, p.lfo_rate)),
-        ("LFO depth", n(&sp.lfo_depth, p.lfo_depth)),
-        ("LFO destination", LfoDestP::of_dsp(p.lfo_dest) as usize as f32),
+    /// Takes the graph from the saved text (the Init sound when there is none).
+    fn load_text(&self) {
+        let text = self.text.read().map(|t| t.clone()).unwrap_or_default();
+        let g = if text.trim().is_empty() { Graph::default() } else { Graph::from_text(&text).0 };
+        self.set(g);
+    }
 
-        ("Glide", n(&sp.glide, p.glide)),
-        ("Master gain", n(&sp.gain, p.gain)),
-    ]
+    /// The audio thread: takes a new graph if the editor made one.
+    fn deliver(&self, engine: &mut Lego) {
+        if !self.dirty.swap(false, Ordering::Acquire) {
+            return;
+        }
+        match self.mailbox.try_lock() {
+            Ok(mut mb) => engine.swap_graph(&mut mb),
+            Err(_) => self.dirty.store(true, Ordering::Release),
+        }
+    }
 }
 
 pub struct ErosSynth {
     params: Arc<SynthParams>,
-    synth: Synth,
-    bend: f32,
+    shared: Arc<Shared>,
+    engine: Lego,
 }
 
 impl Default for ErosSynth {
     fn default() -> ErosSynth {
-        ErosSynth { params: Arc::new(SynthParams::default()), synth: Synth::new(44100.0), bend: 0.0 }
+        let params = Arc::new(SynthParams::default());
+        let shared = Arc::new(Shared::new(params.graph.clone()));
+        shared.load_text();
+        ErosSynth { params, shared, engine: Lego::new(44100.0) }
     }
 }
 
 impl ErosSynth {
     fn event(&mut self, ev: NoteEvent<()>) {
         match ev {
-            NoteEvent::NoteOn { key: Key::Number(note), velocity, .. } => self.synth.note_on(note, velocity),
-            NoteEvent::NoteOff { key: Key::Number(note), .. } => self.synth.note_off(note),
-            NoteEvent::MidiPitchBend { value, .. } => self.bend = (value * 2.0 - 1.0) * 2.0,
-            NoteEvent::MidiCC { cc: 120 | 123, .. } => self.synth.all_off(),
+            NoteEvent::NoteOn { key: Key::Number(note), velocity, .. } => self.engine.note_on(note, velocity),
+            NoteEvent::NoteOff { key: Key::Number(note), .. } => self.engine.note_off(note),
+            NoteEvent::MidiCC { cc: 120 | 123, .. } => self.engine.all_off(),
             _ => {}
         }
     }
@@ -326,9 +264,6 @@ impl Plugin for ErosSynth {
     const MIDI_INPUT: MidiConfig = MidiConfig::MidiCCs;
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
-    #[cfg(all(feature = "editor", any(target_os = "linux", target_os = "macos")))]
-    type Editor = editor::SynthEditor;
-    #[cfg(not(all(feature = "editor", any(target_os = "linux", target_os = "macos"))))]
     type Editor = ();
     type SysExMessage = ();
     type BackgroundTask = ();
@@ -337,19 +272,16 @@ impl Plugin for ErosSynth {
         self.params.clone()
     }
 
-    #[cfg(all(feature = "editor", any(target_os = "linux", target_os = "macos")))]
-    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
-        Some(editor::new(self.params.clone()))
-    }
-
     fn activate(&mut self, _layout: &AudioIOLayout, config: &BufferConfig, _ctx: &mut impl ActivateContext<Self>) -> bool {
-        self.synth.set_rate(config.sample_rate);
-        self.params.read_harmonics(&mut self.synth.patch);
+        self.engine.set_rate(config.sample_rate);
+        // The state the host restored names the graph.
+        self.shared.load_text();
+        self.shared.deliver(&mut self.engine);
         true
     }
 
     fn reset(&mut self) {
-        self.synth.all_off();
+        self.engine.all_off();
     }
 
     fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, ctx: &mut impl ProcessContext<Self>) -> ProcessStatus {
@@ -358,31 +290,33 @@ impl Plugin for ErosSynth {
         for ch in out.iter_mut() {
             ch.fill(0.0);
         }
-        // The pitch wheel (±2 semitones) moves oscillator 1 for the block.
+        self.shared.deliver(&mut self.engine);
         let params = self.params.clone();
-        params.fill(&mut self.synth.patch);
-        self.synth.patch.semi1 += self.bend;
+        params.fill(&mut self.engine.graph);
+        if let Some(t) = ctx.transport().tempo {
+            self.engine.set_tempo(t as f32);
+        }
         let mut at = 0;
         while let Some(ev) = ctx.next_event() {
             let t = (ev.timing() as usize).min(len);
             if t > at {
                 let (left, right) = out.split_at_mut(1);
-                self.synth.render(&mut left[0][at..t], &mut right[0][at..t]);
+                self.engine.render(&mut left[0][at..t], &mut right[0][at..t]);
                 at = t;
             }
             self.event(ev);
         }
         if at < len {
             let (left, right) = out.split_at_mut(1);
-            self.synth.render(&mut left[0][at..len], &mut right[0][at..len]);
+            self.engine.render(&mut left[0][at..len], &mut right[0][at..len]);
         }
-        if self.synth.active_voices() > 0 { ProcessStatus::KeepAlive } else { ProcessStatus::Normal }
+        if self.engine.active_voices() > 0 { ProcessStatus::KeepAlive } else { ProcessStatus::Normal }
     }
 }
 
 impl ClapPlugin for ErosSynth {
     const CLAP_ID: &'static str = "org.erosstudio.eros-synth";
-    const CLAP_DESCRIPTION: Option<&'static str> = Some("Eros Studio's synthesizer instrument");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("Eros Studio's modular synthesizer");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
     const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::Instrument, ClapFeature::Synthesizer, ClapFeature::Stereo];
@@ -402,30 +336,45 @@ os_plugkit::linked_clap_entry!(ErosSynth);
 #[cfg(test)]
 mod tests {
     use super::*;
+    use os_dsp::lego::{Filter, Proc};
 
     #[test]
-    fn the_defaults_make_the_init_patch() {
+    fn the_defaults_make_the_init_output_section() {
         let p = SynthParams::default();
-        let mut got = Patch::default();
-        p.fill(&mut got);
-        assert_eq!(got, Patch::default());
+        let mut g = Graph::default();
+        let before = g.master;
+        p.fill(&mut g);
+        assert_eq!(g.master, before);
     }
 
     #[test]
-    fn every_patch_value_names_a_parameter() {
+    fn an_edit_reaches_the_audio_thread_and_the_saved_text() {
+        let params = SynthParams::default();
+        let shared = Shared::new(params.graph.clone());
+        shared.load_text();
+        let mut engine = Lego::new(48000.0);
+        assert!(shared.edit(Command::AddProc(Proc::filter(Filter::Hp12))));
+        shared.deliver(&mut engine);
+        assert_eq!(engine.graph.n_proc, 2, "the engine has the edited graph");
+        assert!(params.graph.read().unwrap().contains("hp12"), "the text to save has it");
+        // A restored text gives the same graph back.
+        let again = Shared::new(params.graph.clone());
+        again.load_text();
+        assert_eq!(again.snapshot().n_proc, 2);
+        assert!(!shared.edit(Command::Remove(os_dsp::lego::Column::Proc, 9)));
+    }
+
+    #[test]
+    fn the_state_json_names_real_parameters_and_the_graph() {
+        let g = os_dsp::lego::factory().remove(0);
+        let v: serde_json::Value = serde_json::from_str(&state_json(&g)).unwrap();
         let p = SynthParams::default();
-        let names: Vec<String> = p.param_map().iter().map(|(_, ptr, _)| unsafe { ptr.name().to_string() }).collect();
-        for (n, _) in patch_params(&Patch::default()) {
-            assert!(names.iter().any(|x| x == n), "{n}");
+        let ids: Vec<String> = p.param_map().into_iter().map(|(id, _, _)| id).collect();
+        for k in v["params"].as_object().unwrap().keys() {
+            assert!(ids.contains(k), "{k}");
         }
-        assert_eq!(patch_params(&Patch::default()).len(), names.len(), "every parameter has a value in a patch");
-    }
-
-    #[test]
-    fn the_name_is_unchanged_by_filling() {
-        let p = SynthParams::default();
-        let mut x = Patch::named("Mine".into());
-        p.fill(&mut x);
-        assert_eq!(x.name, "Mine");
+        assert_eq!(ids.len(), v["params"].as_object().unwrap().len(), "a value for every parameter");
+        let text: String = serde_json::from_str(v["fields"]["graph"].as_str().unwrap()).unwrap();
+        assert_eq!(Graph::from_text(&text).0.name, g.name);
     }
 }

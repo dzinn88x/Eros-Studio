@@ -13,7 +13,7 @@ crate-type = ["cdylib", "lib"]
 doctest = false
 
 [features]
-default = ["editor"]
+default = []
 # The plugin's editor window (Linux and macOS; off: the host shows its own parameter view).
 editor = ["nice_plug/editor", "os-plugkit/gui", "dep:os-panel"]
 # Compiled into Eros Studio: no exported plugin entry points (they would clash with the other built-in plugins).
@@ -24,3 +24,4 @@ nice_plug = { package = "nice-plug", version = "0.4", default-features = false, 
 os-dsp.workspace = true
 os-plugkit = { path = "../../crates/os-plugkit", default-features = false }
 os-panel = { path = "../../crates/os-panel", optional = true }
+serde_json = "1"

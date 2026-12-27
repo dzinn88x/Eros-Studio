@@ -686,6 +686,12 @@ impl Graph {
             o1.fm_amt = p.fm;
             o2.level = 0.0;
         }
+        // The harmonic list is kept (and saved) only by an additive wave.
+        for o in [&mut o1, &mut o2] {
+            if o.wave != Wave::Additive {
+                o.harmonics = Source::osc().harmonics;
+            }
+        }
         g.apply(Command::AddSource(o1));
         g.apply(Command::AddSource(o2));
         if p.noise != Noise::Off && p.noise_level > 0.0 {
@@ -1407,6 +1413,77 @@ fn process(v: &mut Voice, p: &Proc, pi: usize, acc: [f32; 3], x: [f32; 2], slot:
     }
 }
 
+/// The presets Eros Synth ships with: the fixed-patch ones as graphs, and some that use the modular parts.
+pub fn factory() -> Vec<Graph> {
+    let mut v: Vec<Graph> = crate::synth::factory().iter().map(Graph::from_patch).collect();
+    let route = |src: u8, col: Column, node: u8, param: u8, amount: f32| Route { on: true, src, col, node, param, amount };
+    // A wide pad: two detuned saws, a width stage in parallel and a slow LFO on the filter.
+    let mut g = Graph::empty("Lego Wide Pad".into());
+    g.category = 1;
+    let mut a = Source::osc();
+    (a.unison, a.detune, a.spread, a.level) = (5, 18.0, 0.9, 0.5);
+    let mut b = Source::osc();
+    (b.wave, b.semi, b.level, b.cents) = (Wave::Pulse, 12.0, 0.25, 7.0);
+    g.apply(Command::AddSource(a));
+    g.apply(Command::AddSource(b));
+    g.apply(Command::AddProc(Proc { main: 1800.0, reso: 0.25, ..Proc::filter(Filter::Lp24) }));
+    g.apply(Command::AddProc(Proc { chain: Chain::Parallel, mix: 0.6, main: 1.6, ..Proc::effect(ProcKind::Width) }));
+    let mut lfo = Modulator::lfo();
+    (lfo.rate, lfo.shape) = (0.25, LfoShape::Triangle);
+    g.apply(Command::AddMod(lfo));
+    g.apply(Command::Connect(route(0, Column::Proc, 0, P_MAIN, 0.35)));
+    g.master.amp = Adsr { attack: 0.6, decay: 0.8, sustain: 0.85, release: 1.2 };
+    v.push(g);
+    // A pluck: an envelope closes the filter, a parallel bit crusher adds grit, the macro sets how much.
+    let mut g = Graph::empty("Lego Crush Pluck".into());
+    g.category = 2;
+    let mut a = Source::osc();
+    a.wave = Wave::Pulse;
+    g.apply(Command::AddSource(a));
+    g.apply(Command::AddProc(Proc { main: 400.0, reso: 0.4, ..Proc::filter(Filter::Lp24) }));
+    g.apply(Command::AddProc(Proc { chain: Chain::Parallel, mix: 0.0, main: 6.0, reso: 0.3, ..Proc::effect(ProcKind::Crush) }));
+    let mut env = Modulator::env();
+    env.adsr = Adsr { attack: 0.0, decay: 0.18, sustain: 0.0, release: 0.1 };
+    g.apply(Command::AddMod(env));
+    g.apply(Command::AddMod(Modulator::of(ModKind::Macro)));
+    g.apply(Command::Connect(route(0, Column::Proc, 0, P_MAIN, 0.7)));
+    g.apply(Command::Connect(route(1, Column::Proc, 1, P_MIX, 0.8)));
+    g.master.amp = Adsr { attack: 0.0, decay: 0.3, sustain: 0.0, release: 0.1 };
+    v.push(g);
+    // An FM bell: a sine bent by a second sine an octave and a fifth up, which dies away faster.
+    let mut g = Graph::empty("Lego FM Bell".into());
+    g.category = 2;
+    let mut car = Source::osc();
+    (car.wave, car.fm_from, car.fm_amt, car.level) = (Wave::Sine, 1, 2.0, 0.6);
+    let mut m = Source::osc();
+    (m.wave, m.semi, m.level) = (Wave::Sine, 19.0, 0.0);
+    g.apply(Command::AddSource(car));
+    g.apply(Command::AddSource(m));
+    let mut env = Modulator::env();
+    env.adsr = Adsr { attack: 0.0, decay: 0.8, sustain: 0.0, release: 0.3 };
+    g.apply(Command::AddMod(env));
+    g.apply(Command::Connect(route(0, Column::Source, 0, S_FM, 0.5)));
+    g.master.amp = Adsr { attack: 0.0, decay: 2.5, sustain: 0.0, release: 0.5 };
+    v.push(g);
+    // A noise sweep: filtered noise straight in a band-pass, the LFO moving it, plus a direct sine.
+    let mut g = Graph::empty("Lego Noise Sweep".into());
+    g.category = 6;
+    let mut n = Source::noise(Noise::Pink);
+    n.level = 0.7;
+    g.apply(Command::AddSource(n));
+    let mut sine = Source::osc();
+    (sine.wave, sine.out, sine.level) = (Wave::Sine, Pin::Direct, 0.2);
+    g.apply(Command::AddSource(sine));
+    g.apply(Command::AddProc(Proc { main: 600.0, reso: 0.8, ..Proc::filter(Filter::Band) }));
+    let mut lfo = Modulator::lfo();
+    (lfo.rate, lfo.shape) = (0.4, LfoShape::Sine);
+    g.apply(Command::AddMod(lfo));
+    g.apply(Command::Connect(route(0, Column::Proc, 0, P_MAIN, 0.6)));
+    g.master.amp = Adsr { attack: 0.8, decay: 0.5, sustain: 0.8, release: 1.5 };
+    v.push(g);
+    v
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1655,6 +1732,25 @@ mod tests {
         assert_eq!(back, g);
         let (p, skipped) = Graph::from_text("format = 2\nsource = nonsense\nname = Ok\nproc = 1 filter serial sum 1 800 0.2 0 0 lp12\nbogus\n");
         assert_eq!((p.name.as_str(), p.n_proc, p.n_src, skipped), ("Ok", 1, 0, 2));
+    }
+
+    #[test]
+    fn every_factory_graph_sounds_round_trips_and_every_category_has_one() {
+        let all = factory();
+        for c in 0..7 {
+            assert!(all.iter().any(|g| g.category == c), "category {c}");
+        }
+        for g in all {
+            let (back, skipped) = Graph::from_text(&g.to_text());
+            assert_eq!((skipped, &back), (0, &g), "{}", g.name);
+            let name = g.name.clone();
+            let mut e = engine(g);
+            e.note_on(48, 0.9);
+            e.note_on(55, 0.9);
+            let (l, r) = run(&mut e, 36000);
+            assert!(l.iter().chain(&r).all(|v| v.is_finite() && v.abs() < 2.0), "{name}");
+            assert!(rms(&l[2400..14400]) > 0.003, "{name} sounds: {}", rms(&l[2400..14400]));
+        }
     }
 
     #[test]
