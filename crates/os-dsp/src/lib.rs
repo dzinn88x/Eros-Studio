@@ -26,6 +26,7 @@ pub mod articulator;
 pub mod stems;
 pub mod synth;
 pub mod lego;
+pub mod lego_tools;
 pub mod bass;
 pub mod channel_filter;
 pub mod curve;

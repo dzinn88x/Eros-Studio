@@ -1120,7 +1120,7 @@ Built without ONNX, as the owner chose: no `ort`, no model files, no folder chec
 ## Eros Synth
 
 Built-in modular synthesizer (spec: `EROS_SYNTH.md`, the "Lego" architecture), next to Eros Sampler. Done in phases; this
-is phases 1 and 2 (engine, format, plugin, presets, editor). The first, fixed-patch engine (`os-dsp/src/synth.rs`) is kept: old
+is phases 1 to 3 (engine, format, plugin, presets, editor, tools). The first, fixed-patch engine (`os-dsp/src/synth.rs`) is kept: old
 `.esynth` format 1 files still open (converted to a graph).
 
 - Engine `os-dsp/src/lego.rs`: a `Graph` of up to 32 sources, 32 processors and 32 modulators (pre-allocated, nothing
@@ -1148,7 +1148,17 @@ is phases 1 and 2 (engine, format, plugin, presets, editor). The first, fixed-pa
   reset / wheel, pin-to-knob route and bar, keyboard and scroll, 39 random graphs sound and round-trip; the picture was
   looked at as a PNG. Not tried in a running host window, so mouse handling on the real X11 window is unchecked. Not in the
   editor yet: the additive wave's harmonic list, an in-editor preset browser, a spectrum view.
-- Not done yet (phase 3): resynthesis audio -> `.esynth`, browser, `.emodule/.esbundle/.erythm`, keyword "Vibe" generator.
+- Tools (phase 3, `os-dsp/src/lego_tools.rs`, library level, 5 tests): `resynth(samples, rate)` turns a clip into an additive
+  graph (YIN pitch, FFT harmonics 1-16, ADSR from the loudness, pink noise for the non-harmonic part, a low-pass at the
+  spectrum centroid, a suggested category; tested on a synthetic pluck: pitch within 4 Hz, harmonics near 1/k, played back at
+  the clip's note within 6 Hz); `.emodule` (picked blocks with the routes among them: `module_of`, `module_text`,
+  `module_from_text`, `insert_module`, refuses when it does not fit); `.esbundle` (`bundle_pack` / `bundle_unpack`, length
+  prefixed, a cut file is refused); `.erythm` (`Rhythm` with `arp` Up/Down/UpDown, text round trip, offline `render`);
+  `vibe(words, seed)`, a keyword generator (English and Portuguese words: warm, dark, bright, wide, evolving, dirty, pad,
+  lead, pluck, bell, keys, noise; deterministic; no learned model). The editor has a **Vibe** button that tries the next sample
+  phrase (tested).
+- Not wired into the editor / plugin yet (no file dialog or text box there): resynthesis from a file, saving and loading
+  modules, bundles and rhythm patterns, the side browser with search and waveform preview, an arpeggiator inside the plugin.
   Not planned: runtime SIMD dispatch (the graph is per sample), ONNX Vibe Craft (no model), theme sync. Not listened to by
   ear nor loaded in another host.
 

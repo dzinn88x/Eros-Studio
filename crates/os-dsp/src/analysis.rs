@@ -163,7 +163,7 @@ fn chromagram(left: &[f32], right: &[f32], rate: u32) -> Option<Vec<f64>> {
 }
 
 /// In-place radix-2 FFT (`re.len()` a power of two).
-fn fft(re: &mut [f64], im: &mut [f64]) {
+pub(crate) fn fft(re: &mut [f64], im: &mut [f64]) {
     let n = re.len();
     let mut j = 0;
     for i in 1..n {

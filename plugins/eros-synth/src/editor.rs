@@ -14,6 +14,7 @@
 use std::sync::Arc;
 
 use nice_plug::context::gui::GuiContext;
+use os_dsp::lego_tools::{vibe, VIBE_WORDS};
 use os_dsp::lego::{
     param_names, Chain, Column, Command, Filter, Graph, Input, LfoShape, ModKind, Modulator, Noise, Pin, Proc, ProcKind, Route, Source, SourceKind, Wave, MACROS,
     MAX_NODES, UNISON_MAX,
@@ -466,6 +467,7 @@ enum Act {
     Key(u8),
     Random,
     Init,
+    Vibe,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -488,6 +490,8 @@ pub struct SynthUi {
     hover: Option<Act>,
     held: Option<u8>,
     mouse: (f32, f32),
+    /// The next word the Vibe button tries.
+    vibe: usize,
 }
 
 const MASTER: &[(&str, &str)] = &[
@@ -514,7 +518,7 @@ impl SynthUi {
         let g = shared.snapshot();
         // The parameter pointers the logic holds point into `params`, which the editor keeps alive.
         let logic = Logic::new(&*params, ctx);
-        SynthUi { _params: params, shared, logic, g, hits: Vec::new(), scroll: [0.0; 3], content: [0.0; 3], drag: Drag::None, hover: None, held: None, mouse: (0.0, 0.0) }
+        SynthUi { _params: params, shared, logic, g, hits: Vec::new(), scroll: [0.0; 3], content: [0.0; 3], drag: Drag::None, hover: None, held: None, mouse: (0.0, 0.0), vibe: 0 }
     }
 
     fn at(&self, x: f32, y: f32) -> Option<Act> {
@@ -722,6 +726,8 @@ impl SynthUi {
         c.text(Font::new(10), 14.0, 30.0, DIM, if self.g.name.is_empty() { "modular" } else { &self.g.name });
         self.button(c, clip, Rect::new(14.0, 50.0, 64.0, 22.0), "Random", SRC, Act::Random);
         self.button(c, clip, Rect::new(84.0, 50.0, 44.0, 22.0), "Init", DIM, Act::Init);
+        self.button(c, clip, Rect::new(14.0, 74.0, 64.0, 20.0), "Vibe", MOD, Act::Vibe);
+        c.text(Font::new(9), 84.0, 78.0, DIM, VIBE_WORDS[self.vibe % VIBE_WORDS.len()]);
         for (k, (id, label)) in MASTER.iter().enumerate() {
             self.param_knob(c, clip, 150.0 + k as f32 * 58.0, 2.0, id, label, SRC);
         }
@@ -934,6 +940,17 @@ impl SynthUi {
                 self.shared.set(randomize(seed));
                 self.g = self.shared.snapshot();
                 self.scroll = [0.0; 3];
+                true
+            }
+            Act::Vibe => {
+                let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+                let word = VIBE_WORDS[self.vibe % VIBE_WORDS.len()];
+                self.vibe += 1;
+                if let Some(g) = vibe(word, seed) {
+                    self.shared.set(g);
+                    self.g = self.shared.snapshot();
+                    self.scroll = [0.0; 3];
+                }
                 true
             }
             Act::Init => {
@@ -1198,6 +1215,18 @@ mod tests {
         u.down(pin.cx(), pin.cy(), false, false);
         u.up(5.0, 5.0);
         assert_eq!(u.g.n_route, 0);
+    }
+
+    #[test]
+    fn the_vibe_button_makes_a_graph_from_the_next_word() {
+        let mut u = ui();
+        click_on(&mut u, |a| *a == Act::Vibe);
+        assert_eq!(u.g.name, VIBE_WORDS[0]);
+        click_on(&mut u, |a| *a == Act::Vibe);
+        assert_eq!(u.g.name, VIBE_WORDS[1]);
+        let mut e = Lego::new(48000.0);
+        u.shared.deliver(&mut e);
+        assert_eq!(e.graph.n_src, u.g.n_src);
     }
 
     #[test]
