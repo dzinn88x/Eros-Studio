@@ -7,6 +7,8 @@
 //! go to the next choice (right click: the one before). The window is a plain painted canvas (`os_ui`), opened through
 //! `os_plugkit`'s window loop on Linux and macOS; Windows hosts show the host's own parameter view.
 
+pub mod app;
+
 use std::any::Any;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};

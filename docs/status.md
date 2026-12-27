@@ -1120,7 +1120,7 @@ Built without ONNX, as the owner chose: no `ort`, no model files, no folder chec
 ## Eros Synth
 
 Built-in modular synthesizer (spec: `EROS_SYNTH.md`, the "Lego" architecture), next to Eros Sampler. Done in phases; this
-is phase 1 (engine, format, plugin, presets). The first, fixed-patch engine (`os-dsp/src/synth.rs`) is kept: old
+is phases 1 and 2 (engine, format, plugin, presets, editor). The first, fixed-patch engine (`os-dsp/src/synth.rs`) is kept: old
 `.esynth` format 1 files still open (converted to a graph).
 
 - Engine `os-dsp/src/lego.rs`: a `Graph` of up to 32 sources, 32 processors and 32 modulators (pre-allocated, nothing
@@ -1138,10 +1138,19 @@ is phase 1 (engine, format, plugin, presets). The first, fixed-patch engine (`os
 - Tested: os-dsp lego 14 (routing, freeze, modulation, tempo sync, FM, commands, text round trip, old patches, extremes
   with every oversampling, aliasing lowered by oversampling, voice steal, graph swap), eros-synth 3, os-session lib 229
   (a graph loaded as host state darkens the note; presets load), clippy clean.
-- Not done yet: the editor (phase 2: 3 columns, drag-to-modulate, header with meters and keyboard; for now the host's own
-  parameter view, so graphs are chosen by preset), resynthesis audio -> `.esynth`, browser, `.emodule/.esbundle/.erythm`,
-  keyword "Vibe" generator (phase 3). Not planned: runtime SIMD dispatch (the graph is per sample), ONNX Vibe Craft (no
-  model), theme sync. Not listened to by ear nor loaded in another host.
+- Editor (phase 2, `plugins/eros-synth/src/editor.rs` on the new `os-panel::app` window shell; Linux and macOS, Windows
+  hosts show their own parameter view): header with the output section, 8 macros (host parameters), Random / Init, an
+  oscilloscope and CPU / voice meters (lock-free, written by the audio thread); three scrolling columns of cards with
+  "+ add" buttons, freeze switch, move up/down, remove; knobs (drag, Shift fine, wheel, double-click reset) and chips (click
+  next, right click back); drag a modulator's pin onto a knob to make a route (ring on the knob, a bar in the modulator's card
+  for the amount, `x` removes it); a 3-octave keyboard that plays through the audio thread. Tests (editor 7): every host
+  parameter has a control, nothing outside the window or overlapping, add/chip/freeze/remove reach the engine, knob drag /
+  reset / wheel, pin-to-knob route and bar, keyboard and scroll, 39 random graphs sound and round-trip; the picture was
+  looked at as a PNG. Not tried in a running host window, so mouse handling on the real X11 window is unchecked. Not in the
+  editor yet: the additive wave's harmonic list, an in-editor preset browser, a spectrum view.
+- Not done yet (phase 3): resynthesis audio -> `.esynth`, browser, `.emodule/.esbundle/.erythm`, keyword "Vibe" generator.
+  Not planned: runtime SIMD dispatch (the graph is per sample), ONNX Vibe Craft (no model), theme sync. Not listened to by
+  ear nor loaded in another host.
 
 ## Eros Bass
 

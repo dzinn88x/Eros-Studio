@@ -7,8 +7,11 @@
 //! field) and is edited through [`Shared`]; what the host sees and automates is the output section and eight macros,
 //! which any modulator can be routed from.
 
+#[cfg(all(feature = "editor", any(target_os = "linux", target_os = "macos")))]
+pub mod editor;
+
 use std::num::NonZeroU32;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 use nice_plug::midi::Key;
@@ -155,7 +158,21 @@ pub fn state_json(g: &Graph) -> String {
 
 /// What the editor and the audio thread share: the editor's graph, and a mailbox that hands a copy over without a lock
 /// the audio thread would wait for (it only tries).
+/// Samples the oscilloscope keeps (each is 8 output samples apart).
+pub const SCOPE: usize = 256;
+/// The virtual keyboard's lowest note and how many keys it has.
+pub const KEY_LOW: u8 = 48;
+pub const KEY_COUNT: u8 = 37;
+
 pub struct Shared {
+    /// Meters the audio thread writes and the editor reads.
+    cpu: AtomicU32,
+    voices: AtomicU32,
+    scope: Vec<AtomicU32>,
+    scope_at: AtomicUsize,
+    /// Keys the editor's keyboard pressed / released since the audio thread last looked (bit n: note `KEY_LOW + n`).
+    keys_on: AtomicU64,
+    keys_off: AtomicU64,
     graph: Mutex<Graph>,
     mailbox: Mutex<Box<Graph>>,
     dirty: AtomicBool,
@@ -164,7 +181,16 @@ pub struct Shared {
 
 impl Shared {
     fn new(text: Arc<RwLock<String>>) -> Shared {
-        Shared { graph: Mutex::new(Graph::default()), mailbox: Mutex::new(Box::new(Graph::default())), dirty: AtomicBool::new(false), text }
+        Shared {
+            cpu: AtomicU32::new(0),
+            voices: AtomicU32::new(0),
+            scope: (0..SCOPE).map(|_| AtomicU32::new(0)).collect(),
+            scope_at: AtomicUsize::new(0),
+            keys_on: AtomicU64::new(0),
+            keys_off: AtomicU64::new(0),
+            graph: Mutex::new(Graph::default()), mailbox: Mutex::new(Box::new(Graph::default())), dirty: AtomicBool::new(false),
+            text,
+        }
     }
 
     /// The graph as it is now.
@@ -207,6 +233,61 @@ impl Shared {
         self.set(g);
     }
 
+    /// The share of the block's time the audio thread used (0..1, smoothed).
+    pub fn cpu(&self) -> f32 {
+        f32::from_bits(self.cpu.load(Ordering::Relaxed))
+    }
+
+    /// Voices sounding.
+    pub fn voices(&self) -> u32 {
+        self.voices.load(Ordering::Relaxed)
+    }
+
+    /// The last `SCOPE` output samples, oldest first.
+    pub fn scope(&self) -> Vec<f32> {
+        let at = self.scope_at.load(Ordering::Relaxed);
+        (0..SCOPE).map(|i| f32::from_bits(self.scope[(at + i) % SCOPE].load(Ordering::Relaxed))).collect()
+    }
+
+    /// The editor's keyboard: a key goes down / up.
+    pub fn press(&self, note: u8) {
+        if (KEY_LOW..KEY_LOW + KEY_COUNT).contains(&note) {
+            self.keys_on.fetch_or(1 << (note - KEY_LOW), Ordering::AcqRel);
+        }
+    }
+
+    pub fn release(&self, note: u8) {
+        if (KEY_LOW..KEY_LOW + KEY_COUNT).contains(&note) {
+            self.keys_off.fetch_or(1 << (note - KEY_LOW), Ordering::AcqRel);
+        }
+    }
+
+    /// The audio thread: the notes the editor's keyboard played, and the meters.
+    fn keys(&self, engine: &mut Lego) {
+        let (on, off) = (self.keys_on.swap(0, Ordering::AcqRel), self.keys_off.swap(0, Ordering::AcqRel));
+        for n in 0..KEY_COUNT {
+            if on >> n & 1 == 1 {
+                engine.note_on(KEY_LOW + n, 0.8);
+            }
+            if off >> n & 1 == 1 {
+                engine.note_off(KEY_LOW + n);
+            }
+        }
+    }
+
+    fn meter(&self, left: &[f32], took: f32, voices: usize) {
+        let at = self.scope_at.load(Ordering::Relaxed);
+        let mut n = 0;
+        for v in left.iter().step_by(8) {
+            self.scope[(at + n) % SCOPE].store(v.to_bits(), Ordering::Relaxed);
+            n += 1;
+        }
+        self.scope_at.store((at + n) % SCOPE, Ordering::Relaxed);
+        let old = self.cpu();
+        self.cpu.store((old * 0.9 + took.clamp(0.0, 1.0) * 0.1).to_bits(), Ordering::Relaxed);
+        self.voices.store(voices as u32, Ordering::Relaxed);
+    }
+
     /// The audio thread: takes a new graph if the editor made one.
     fn deliver(&self, engine: &mut Lego) {
         if !self.dirty.swap(false, Ordering::Acquire) {
@@ -223,6 +304,7 @@ pub struct ErosSynth {
     params: Arc<SynthParams>,
     shared: Arc<Shared>,
     engine: Lego,
+    rate: f32,
 }
 
 impl Default for ErosSynth {
@@ -230,7 +312,7 @@ impl Default for ErosSynth {
         let params = Arc::new(SynthParams::default());
         let shared = Arc::new(Shared::new(params.graph.clone()));
         shared.load_text();
-        ErosSynth { params, shared, engine: Lego::new(44100.0) }
+        ErosSynth { params, shared, engine: Lego::new(44100.0), rate: 44100.0 }
     }
 }
 
@@ -260,6 +342,9 @@ impl Plugin for ErosSynth {
     const MIDI_INPUT: MidiConfig = MidiConfig::MidiCCs;
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
+    #[cfg(all(feature = "editor", any(target_os = "linux", target_os = "macos")))]
+    type Editor = os_panel::app::AppEditor;
+    #[cfg(not(all(feature = "editor", any(target_os = "linux", target_os = "macos"))))]
     type Editor = ();
     type SysExMessage = ();
     type BackgroundTask = ();
@@ -268,7 +353,13 @@ impl Plugin for ErosSynth {
         self.params.clone()
     }
 
+    #[cfg(all(feature = "editor", any(target_os = "linux", target_os = "macos")))]
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        Some(editor::new(self.params.clone(), self.shared.clone()))
+    }
+
     fn activate(&mut self, _layout: &AudioIOLayout, config: &BufferConfig, _ctx: &mut impl ActivateContext<Self>) -> bool {
+        self.rate = config.sample_rate;
         self.engine.set_rate(config.sample_rate);
         // The state the host restored names the graph.
         self.shared.load_text();
@@ -281,12 +372,14 @@ impl Plugin for ErosSynth {
     }
 
     fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, ctx: &mut impl ProcessContext<Self>) -> ProcessStatus {
+        let started = std::time::Instant::now();
         let len = buffer.samples();
         let out = buffer.as_slice();
         for ch in out.iter_mut() {
             ch.fill(0.0);
         }
         self.shared.deliver(&mut self.engine);
+        self.shared.keys(&mut self.engine);
         let params = self.params.clone();
         params.fill(&mut self.engine.graph);
         if let Some(t) = ctx.transport().tempo {
@@ -306,7 +399,9 @@ impl Plugin for ErosSynth {
             let (left, right) = out.split_at_mut(1);
             self.engine.render(&mut left[0][at..len], &mut right[0][at..len]);
         }
-        if self.engine.active_voices() > 0 { ProcessStatus::KeepAlive } else { ProcessStatus::Normal }
+        let voices = self.engine.active_voices();
+        self.shared.meter(&out[0][..len], started.elapsed().as_secs_f32() / (len as f32 / self.rate).max(1e-6), voices);
+        if voices > 0 { ProcessStatus::KeepAlive } else { ProcessStatus::Normal }
     }
 }
 
