@@ -2166,15 +2166,15 @@ mod eros_synth_tests {
         pl.create_with(0, i, None).unwrap();
         let open = loudness(&pl, 0, 69);
         assert!(open > 0.01, "a note makes sound: {open}");
+        // A graph with a low-pass filter shut down darkens the note; the state is how the host hands a graph over.
+        let bright = os_dsp::lego::Graph::default();
+        let mut dark = bright.clone();
+        dark.procs[0].main = 0.0;
         pl.create_with(1, i, None).unwrap();
-        // Decimal parameters are set in the host's 0..1 range.
-        assert!(pl.set_param_named(1, "Cutoff", 0.0));
-        assert!(pl.set_param_named(1, "Filter", 1.0));
+        assert!(pl.set_state(1, eros_synth::state_json(&dark).as_bytes()));
         let shut = loudness(&pl, 1, 69);
-        assert!(shut < open * 0.5, "a low cutoff darkens the sound: {shut} vs {open}");
-        for (n, v) in eros_synth::patch_params(&os_dsp::synth::Patch::default()) {
-            assert!(pl.set_param_named(0, n, v as f64), "{n}");
-        }
+        assert!(shut < open * 0.5, "a closed filter darkens the sound: {shut} vs {open}");
+        assert!(pl.set_param_named(0, "Macro 1", 0.5), "the macros are host parameters");
     }
 }
 
@@ -2200,11 +2200,15 @@ mod eros_synth_preset_files {
     }
 
     fn synth_files() -> Files {
-        let patches = os_dsp::synth::factory()
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("factory-presets").join(EROS_SYNTH);
+        let h = crate::presets::Header { plugin: EROS_SYNTH.into(), id: "clap:org.erosstudio.eros-synth".into(), format: "clap".into(), body: String::new() };
+        os_dsp::lego::factory()
             .iter()
-            .map(|p| (p.name.clone(), os_dsp::synth::CATEGORIES[p.category.min(6)].to_string(), eros_synth::patch_params(p)))
-            .collect();
-        files_of(EROS_SYNTH, "clap:org.erosstudio.eros-synth", patches)
+            .map(|g| {
+                let folder = os_dsp::lego::CATEGORIES[g.category.min(6)].replace('/', "-").replace("  ", " ");
+                (root.join(folder).join(format!("{}.ospreset", g.name)), crate::presets::encode(&h, eros_synth::state_json(g).as_bytes()))
+            })
+            .collect()
     }
 
     fn bass_files() -> Files {
@@ -2244,10 +2248,14 @@ mod eros_synth_preset_files {
             pl.create_with(0, i, None).unwrap();
             assert!(crate::presets::factory_plugins().contains(&name), "{name}: the presets are compiled in");
             for (_, bytes) in files {
-                let (_, body) = crate::presets::decode(&bytes).unwrap();
-                let params = crate::presets::parse_params(std::str::from_utf8(body).unwrap()).unwrap();
-                assert!(params.len() >= 30);
-                assert_eq!(pl.apply_params(0, &params), Some(Vec::new()), "{name}: every parameter of the preset exists");
+                let (h, body) = crate::presets::decode(&bytes).unwrap();
+                if h.body == crate::presets::PARAMS_BODY {
+                    let params = crate::presets::parse_params(std::str::from_utf8(body).unwrap()).unwrap();
+                    assert!(params.len() >= 30);
+                    assert_eq!(pl.apply_params(0, &params), Some(Vec::new()), "{name}: every parameter of the preset exists");
+                } else {
+                    assert!(pl.set_state(0, body), "{name}: the host takes the state");
+                }
             }
         }
     }

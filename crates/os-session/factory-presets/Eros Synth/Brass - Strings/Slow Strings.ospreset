@@ -1,37 +1,3 @@
 OSPRESET 1
-plugin=Eros Synth	id=clap:org.erosstudio.eros-synth	format=clap	body=params
-Osc 1 wave = 2
-Osc 1 level = 0.800000011920929
-Osc 1 semitones = 0.5
-Osc 1 cents = 0.5
-Pulse width = 0.5
-Unison voices = 6
-Unison detune = 0.14000000059604645
-Unison spread = 0.8999999761581421
-Osc 2 wave = 0
-Osc 2 level = 0
-Osc 2 semitones = 0.5
-Osc 2 cents = 0.5
-FM amount = 0
-Noise = 0
-Noise level = 0
-Filter = 1
-Cutoff = 0.722607433795929
-Resonance = 0.20000000298023224
-Filter envelope amount = 0.5
-Filter key tracking = 0
-Vowel (A E I O U) = 0
-Amp attack = 0.5
-Amp decay = 0.472870796918869
-Amp sustain = 0.8500000238418579
-Amp release = 0.547722578048706
-Filter attack = 0.15811388194561005
-Filter decay = 0.44005587697029114
-Filter sustain = 0
-Filter release = 0.3760603070259094
-LFO shape = 0
-LFO rate = 0.5291696190834045
-LFO depth = 0
-LFO destination = 0
-Glide = 0
-Master gain = 0.699999988079071
+plugin=Eros Synth	id=clap:org.erosstudio.eros-synth	format=clap
+{"fields":{"graph":"\"# Eros Synth preset (.esynth)\\nformat = 2\\nname = Slow Strings\\ncategory = Brass / Strings\\nmaster = 0.7 0 0.5 0.4 0.85 0.9 0.3 1 0\\nmacros = 0 0 0 0 0 0 0 0\\nsource = 1 osc all 0.8 saw 0 0 0.5 7 14 0.9 -1 0 white\\nsource = 1 osc all 0 sine 0 0 0.5 1 12 0.6 -1 0 white\\nproc = 1 filter serial sum 1 3200 0.2 0 0 lp24\\nmod = 1 env sine 5 0 0.005 0.3 0 0.2 0\\nmod = 1 lfo sine 5 0 0.01 0.3 0 0.2 0\\n\""},"params":{"aa":{"f32":0.5},"ad":{"f32":0.4000000059604645},"ar":{"f32":0.8999999761581421},"as":{"f32":0.8500000238418579},"dither":{"bool":false},"gain":{"f32":0.699999988079071},"glide":{"f32":0.0},"m1":{"f32":0.0},"m2":{"f32":0.0},"m3":{"f32":0.0},"m4":{"f32":0.0},"m5":{"f32":0.0},"m6":{"f32":0.0},"m7":{"f32":0.0},"m8":{"f32":0.0},"over":{"i32":0},"softclip":{"f32":0.30000001192092896}},"version":"0.0.1"}

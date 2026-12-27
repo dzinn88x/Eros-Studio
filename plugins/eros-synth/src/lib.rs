@@ -135,7 +135,7 @@ pub fn state_json(g: &Graph) -> String {
     let m = &g.master;
     let mut params = serde_json::Map::new();
     let mut f = |k: &str, v: f64| {
-        params.insert(k.into(), serde_json::json!(v));
+        params.insert(k.into(), serde_json::json!({ "f32": v }));
     };
     f("gain", f64::from(m.gain));
     f("glide", f64::from(m.glide));
@@ -147,12 +147,8 @@ pub fn state_json(g: &Graph) -> String {
     for (i, v) in m.macros.iter().enumerate() {
         f(&format!("m{}", i + 1), f64::from(*v));
     }
-    params.insert("over".into(), serde_json::json!(match m.oversample {
-        4 => 2,
-        2 => 1,
-        _ => 0,
-    }));
-    params.insert("dither".into(), serde_json::json!(m.dither));
+    params.insert("over".into(), serde_json::json!({ "i32": match m.oversample { 4 => 2, 2 => 1, _ => 0 } }));
+    params.insert("dither".into(), serde_json::json!({ "bool": m.dither }));
     let text = serde_json::to_string(&g.to_text()).unwrap_or_default();
     serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "params": params, "fields": { "graph": text } }).to_string()
 }

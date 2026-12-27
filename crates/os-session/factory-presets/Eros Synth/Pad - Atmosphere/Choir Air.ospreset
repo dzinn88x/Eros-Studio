@@ -1,37 +1,3 @@
 OSPRESET 1
-plugin=Eros Synth	id=clap:org.erosstudio.eros-synth	format=clap	body=params
-Osc 1 wave = 2
-Osc 1 level = 0.800000011920929
-Osc 1 semitones = 0.5
-Osc 1 cents = 0.5
-Pulse width = 0.5
-Unison voices = 2
-Unison detune = 0.11999999731779099
-Unison spread = 0.6000000238418579
-Osc 2 wave = 0
-Osc 2 level = 0
-Osc 2 semitones = 0.5
-Osc 2 cents = 0.5
-FM amount = 0
-Noise = 2
-Noise level = 0.05000000074505806
-Filter = 7
-Cutoff = 0.8502333164215088
-Resonance = 0.20000000298023224
-Filter envelope amount = 0.5
-Filter key tracking = 0
-Vowel (A E I O U) = 3
-Amp attack = 0.5233175754547119
-Amp decay = 0.5
-Amp sustain = 0.800000011920929
-Amp release = 0.611690878868103
-Filter attack = 0.15811388194561005
-Filter decay = 0.44005587697029114
-Filter sustain = 0
-Filter release = 0.3760603070259094
-LFO shape = 0
-LFO rate = 0.5291696190834045
-LFO depth = 0
-LFO destination = 0
-Glide = 0
-Master gain = 0.699999988079071
+plugin=Eros Synth	id=clap:org.erosstudio.eros-synth	format=clap
+{"fields":{"graph":"\"# Eros Synth preset (.esynth)\\nformat = 2\\nname = Choir Air\\ncategory = Pad / Atmosphere\\nmaster = 0.7 0 0.6 0.5 0.8 1.4 0.3 1 0\\nmacros = 0 0 0 0 0 0 0 0\\nsource = 1 osc all 0.8 saw 0 0 0.5 3 12 0.6 -1 0 white\\nsource = 1 osc all 0 sine 0 0 0.5 1 12 0.6 -1 0 white\\nsource = 1 noise all 0.05 saw 0 0 0.5 1 12 0.6 -1 0 pink\\nproc = 1 filter serial sum 1 8000 0.2 3 0 formant\\nmod = 1 env sine 5 0 0.005 0.3 0 0.2 0\\nmod = 1 lfo sine 5 0 0.01 0.3 0 0.2 0\\n\""},"params":{"aa":{"f32":0.6000000238418579},"ad":{"f32":0.5},"ar":{"f32":1.399999976158142},"as":{"f32":0.800000011920929},"dither":{"bool":false},"gain":{"f32":0.699999988079071},"glide":{"f32":0.0},"m1":{"f32":0.0},"m2":{"f32":0.0},"m3":{"f32":0.0},"m4":{"f32":0.0},"m5":{"f32":0.0},"m6":{"f32":0.0},"m7":{"f32":0.0},"m8":{"f32":0.0},"over":{"i32":0},"softclip":{"f32":0.30000001192092896}},"version":"0.0.1"}

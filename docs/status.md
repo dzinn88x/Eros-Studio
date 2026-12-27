@@ -1119,30 +1119,29 @@ Built without ONNX, as the owner chose: no `ort`, no model files, no folder chec
 
 ## Eros Synth
 
-Built-in synthesizer instrument (spec: `Instruments/EROS_SYNTH.md`), next to Eros Sampler.
+Built-in modular synthesizer (spec: `EROS_SYNTH.md`, the "Lego" architecture), next to Eros Sampler. Done in phases; this
+is phase 1 (engine, format, plugin, presets). The first, fixed-patch engine (`os-dsp/src/synth.rs`) is kept: old
+`.esynth` format 1 files still open (converted to a graph).
 
-- Engine `os-dsp/src/synth.rs`: 16 voices, two oscillators (sine, triangle, saw, pulse, additive; PolyBLEP, no aliasing
-  test failures), 1-7 voice unison with detune and stereo spread, FM, noise (white, pink, crushed), 8 filters (LP/HP 12
-  and 24 dB, band, notch, comb, formant), amp and filter ADSR, one LFO (pitch, cutoff, amp, pulse width), glide. No
-  allocation after `Synth::new`. `Patch` saves as `.esynth` text (`to_text` / `from_text`); `factory()` has 14 presets
-  over the 7 categories.
-- Plugin `plugins/eros-synth` (nice-plug, VST3 + CLAP, `linked` feature): 35 host-visible parameters, MIDI notes, pitch
-  wheel (±2 st), all-notes-off; registered in `plugins::builtin()` as "Eros Synth". `patch_params(&Patch)` gives the
-  parameter values of a preset for a host that sets parameters by name.
-- Tested: os-dsp synth 9, eros-synth 3, os-session `the_built_in_synth_plays_and_its_parameters_shape_the_sound` (plays a
-  note through the host; Cutoff darkens it; every preset value names a parameter), os-session lib 227 passed, clippy clean.
-- Presets: the 14 factory patches ship as `crates/os-session/factory-presets/Eros Synth/<category>/<name>.ospreset`, so they
-  show in the plugin's existing Presets list (and the arrows). A test keeps the files equal to the engine's patches
-  (`WRITE_EROS_PRESETS=1` rewrites them). The additive wave's harmonic list is not a parameter, so presets do not set it.
-- Editor (`plugins/eros-synth/src/editor.rs`, Linux and macOS; Windows hosts show their own parameter view): 8 cards with
-  a knob for every decimal parameter and a stepper for every choice (35 controls). Drag (Shift: fine), wheel, double-click
-  resets; click steps a choice (right click: back). Edits go to the host through the GUI context. Tests: 5 (every parameter
-  has a control and no control lacks one, nothing overlaps or leaves the window, picture not blank, drag / step / wheel /
-  reset logic); the picture was looked at as a PNG. Not tried inside a running host window, so mouse handling on the real
-  X11 window is unchecked. No preset name or arrows in the editor (the host's Presets list has them), no type-in box.
-- Not done: oversampling, SIMD dispatch,
-  modulation matrix, `.eaudio` resynthesis, Vibe Craft, `.erythm/.emodule/.esbundle`, oscilloscope and browser UI. Not
-  listened to by ear or loaded as a VST3 in another host.
+- Engine `os-dsp/src/lego.rs`: a `Graph` of up to 32 sources, 32 processors and 32 modulators (pre-allocated, nothing
+  allocated while playing) plus up to 128 modulation routes. Sources: oscillator (sine/triangle/saw/pulse/additive, PolyBLEP,
+  1-7 voice unison, detune, spread, FM from another source) and noise; output pin All / Group A / Group B / Direct.
+  Processors: 8 filter types incl. comb and formant, drive, bit crusher, stereo width; Serial or Parallel, input A / B / Sum.
+  Modulators: LFO (Hz or tempo-synced beats, 5 shapes incl. random), envelope, 8 macros, velocity, key. Per-node Freeze
+  (skipped, state kept). Output: gain, glide, amp ADSR, soft clipper, 1x/2x/4x oversampling (half-band FIR), dither.
+  `Command` (Add/Remove/Move/Set/ToggleFreeze/Connect/Disconnect/SetMaster) edits a graph and keeps routes valid.
+  `.esynth` format 2 text (7 categories); `factory()` has 18 graphs (the 14 old patches + 4 new).
+- Plugin `plugins/eros-synth` (nice-plug, VST3 + CLAP): host parameters are the output section and 8 macros (18); the
+  graph is the saved state (persisted `.esynth` text). `Shared::edit(Command)` hands a graph to the audio thread through a
+  try-lock mailbox. `state_json(&Graph)` makes the state of a preset. 18 factory presets ship as state presets in
+  `crates/os-session/factory-presets/Eros Synth/` (a test keeps them equal to the engine; `WRITE_EROS_PRESETS=1` rewrites).
+- Tested: os-dsp lego 14 (routing, freeze, modulation, tempo sync, FM, commands, text round trip, old patches, extremes
+  with every oversampling, aliasing lowered by oversampling, voice steal, graph swap), eros-synth 3, os-session lib 229
+  (a graph loaded as host state darkens the note; presets load), clippy clean.
+- Not done yet: the editor (phase 2: 3 columns, drag-to-modulate, header with meters and keyboard; for now the host's own
+  parameter view, so graphs are chosen by preset), resynthesis audio -> `.esynth`, browser, `.emodule/.esbundle/.erythm`,
+  keyword "Vibe" generator (phase 3). Not planned: runtime SIMD dispatch (the graph is per sample), ONNX Vibe Craft (no
+  model), theme sync. Not listened to by ear nor loaded in another host.
 
 ## Eros Bass
 
