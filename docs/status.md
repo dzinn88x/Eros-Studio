@@ -1210,3 +1210,19 @@ Built-in bass instrument (spec: `Instruments/EROS_BASS.md`), next to Eros Sample
   Eros Bass has no "Send to Eros DrumPad" button yet, so tabs open from the list, not automatically. The browser is a panel over the grid (not a retractable
   side panel), has no `.edrumkit` categories (Kick, Snare...) and no drag&drop; previews play only for bass sounds, not for drum samples.
   Never opened in a real host window; never heard.
+
+## Eros Drum (EROS_DRUMSYNTH, phase 1: engine + plugin + audio -> .edrum + export to DrumPad)
+
+- `crates/os-dsp/src/drumsynth.rs`: drum sounds from maths. `Patch` = category (Kick, 808, Snare, Clap, Hi-Hat, Open Hat, Cymbal, Tom, Perc, FX) + 18 numbers
+  (tune, sweep, sweep time, decay, tone, click, drive, noise, cutoff, reso, body 2, bursts, spread, FM, metal, glide, volume, pan), saved as `.edrum` text.
+  Engines: kick/808 (sine-triangle with pitch sweep, click, drive, melodic + glide), snare (two bodies + band-passed noise), clap (multi-burst noise),
+  hat/cymbal (six inharmonic squares with FM through a ZDF filter), tom/perc (modal partials + cowbell squares). `DrumKit` = 16 patches, `.edrumkit`
+  (`kind = synth`, name/author/genre, `by_category()`); 16 pads on keys 36+n, 8 stereo outputs, choke groups, a melodic 808 plays on the keys above the pads.
+- `analyze(left, right, rate, name)`: a recording becomes a patch: category from length, pitch, spectral centroid / flatness, low-band share and burst
+  count; tune, sweep, decay, cutoff, bursts set to match. Heuristic: tested on the engine's own sounds, not on real recordings.
+- `plugins/eros-drum`: VST3/CLAP built in ("Eros Drum"); host-automatable master gain + each pad's volume/pan; kit in the state; `Shared::load_audio` (audio ->
+  sound, off the audio thread), `Shared::export_to_drumpad` (renders every pad to WAV + writes an Eros DrumPad `.edrumkit` of samples, hats choke each
+  other). Tests: engine 7, plugin 4; os-session lib 229 pass; clippy clean.
+- NOT done: editor (phase 2: grid of lit pads, envelope editors, category chooser, conversion indicator, Create .edrumkit / -> DrumPad buttons), automatic
+  "send to open DrumPad" (no Host Bridge: export writes files instead), `.erythm` patterns, `.emodule` input, kit indexing in a default kits folder.
+  Nothing heard or opened in a real host. The old Eros Drum Sampler stays (it was not removed).

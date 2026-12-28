@@ -1168,6 +1168,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "eros-drum"
+version = "0.0.1"
+dependencies = [
+ "nice-plug",
+ "os-dsp",
+ "os-engine",
+ "os-panel",
+ "os-plugkit",
+ "os-theme",
+ "os-ui",
+]
+
+[[package]]
 name = "eros-drumpad"
 version = "0.0.1"
 dependencies = [
@@ -2869,6 +2882,7 @@ dependencies = [
  "chrono",
  "crossbeam-queue",
  "eros-bass",
+ "eros-drum",
  "eros-drumpad",
  "eros-synth",
  "jpeg-decoder",
@@ -3066,6 +3080,7 @@ dependencies = [
  "cpal",
  "crossbeam-queue",
  "eros-bass",
+ "eros-drum",
  "eros-drumpad",
  "eros-synth",
  "flacenc",
