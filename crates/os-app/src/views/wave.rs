@@ -13,12 +13,13 @@ use super::{FrameInfo, Look};
 use crate::app::{Action, State, Ui, Win};
 use crate::icons::{self, Icon};
 use crate::wave_ui::{Mode, Op, WaveAct};
+use os_dsp::wave::beat_markers;
 
 pub const W: f32 = 780.0;
-pub const H: f32 = 480.0;
+pub const H: f32 = 506.0;
 pub const SIZE: (f32, f32) = (W, H);
 const LEFT: f32 = 52.0;
-const PLOT_Y: f32 = 98.0;
+const PLOT_Y: f32 = 124.0;
 const PLOT_B: f32 = H - 76.0;
 const MINI_Y: f32 = H - 70.0;
 const MINI_H: f32 = 30.0;
@@ -135,12 +136,37 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     button(ui, at(x, 32.0, 54.0, 20.0), "Undo", WaveAct::Undo, false, !w.undo.is_empty(), "Undo the last edit");
     button(ui, at(x + 56.0, 32.0, 54.0, 20.0), "Redo", WaveAct::Redo, false, !w.redo.is_empty(), "Redo");
     button(ui, at(x + 122.0, 32.0, 54.0, 20.0), "Play", WaveAct::Play, false, w.buf.is_some(), "Play the selection, or all of it");
+    button(ui, at(x + 182.0, 32.0, 54.0, 20.0), "Take", WaveAct::LoadTake, false, !w.job.is_some(), "Open the newest recording of the Recorded folder");
     button(ui, at(W - 322.0, 32.0, 150.0, 20.0), "Apply to channel", WaveAct::Apply, false, w.channel.is_some() && w.buf.is_some(), "Save the sound as a new file and load it into the channel (one undo step)");
     button(ui, at(W - 166.0, 32.0, 158.0, 20.0), "Send to new channel", WaveAct::NewChannel, false, w.buf.is_some(), "Save the sound as a new file in a new audio clip channel");
     // Row 2: the edits.
     for (i, op) in Op::ALL.into_iter().enumerate() {
         button(ui, at(8.0 + 77.0 * i as f32, 56.0, 74.0, 20.0), op.label(), WaveAct::Op(op), false, w.buf.is_some(), op.hint());
     }
+
+    // Row 3: noise, stretch, pitch, and what goes to the rest of Eros Studio. A running job leaves only Cancel.
+    let busy = w.job.is_some();
+    let has = w.buf.is_some();
+    let step = |ui: &mut Ui, x: f32, text: &str, minus: WaveAct, plus: WaveAct| {
+        button(ui, at(x, 80.0, 18.0, 20.0), "-", minus, false, has && !busy, "Less");
+        label(ui, Font::new(11), x + 18.0 + 22.0, y0 + 90.0, 0, t.text, text);
+        button(ui, at(x + 62.0, 80.0, 18.0, 20.0), "+", plus, false, has && !busy, "More");
+    };
+    if let Some(j) = &w.job {
+        button(ui, at(8.0, 80.0, 150.0, 20.0), &format!("Cancel {}", j.kind.label()), WaveAct::Cancel, true, true, "Stop the job; the sound stays as it was");
+    } else {
+        button(ui, at(8.0, 80.0, 70.0, 20.0), "Profile", WaveAct::Profile, w.noise.is_some(), has, "Learn the background noise from the selection (a stretch of only noise)");
+        button(ui, at(80.0, 80.0, 70.0, 20.0), "Denoise", WaveAct::Denoise, false, has && w.noise.is_some(), "Remove the learned noise from the selection (or all), on its own thread");
+    }
+    step(ui, 158.0, &format!("{:.0} dB", w.reduction_db()), WaveAct::DenoiseDb(-1), WaveAct::DenoiseDb(1));
+    button(ui, at(244.0, 80.0, 60.0, 20.0), "Stretch", WaveAct::Stretch, false, has && !busy, "Change the length of the selection (or all) by the ratio, keeping its pitch");
+    step(ui, 306.0, &format!("x{:.2}", w.stretch_ratio()), WaveAct::Ratio(-1), WaveAct::Ratio(1));
+    button(ui, at(392.0, 80.0, 50.0, 20.0), "Pitch", WaveAct::Pitch, false, has && !busy, "Shift the pitch of the selection (or all) by the semitones, keeping its length");
+    step(ui, 444.0, &format!("{:+.1}", w.semis), WaveAct::Semis(-1), WaveAct::Semis(1));
+    button(ui, at(530.0, 80.0, 62.0, 20.0), "Formants", WaveAct::Formants, !w.formants_off, has && !busy, "On: the colour of a voice stays where it was while the pitch moves");
+    button(ui, at(596.0, 80.0, 44.0, 20.0), "Beats", WaveAct::Beats, w.beats, has, "Show the project's beats on the ruler");
+    button(ui, at(644.0, 80.0, 62.0, 20.0), "To Synth", WaveAct::ToSynth, false, has && !busy, "Make an Eros Synth channel that sounds like the selection (or all)");
+    button(ui, at(710.0, 80.0, 62.0, 20.0), "To List", WaveAct::ToPlaylist, false, has && !busy, "Put the selection (or all) on the Playlist as a clip");
 
     let (wp, sp) = parts(s);
     let p = plot(s);
@@ -158,6 +184,16 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
         ui.c.fill_rect(Rect::new(x.round(), ruler.y + 8.0, 1.0, 5.0), t.text_dim);
         label(ui, Font::new(10), x + 3.0, ruler.y + 6.0, -1, t.text_dim, &format!("{tm:.2}s"));
         tm += step;
+    }
+    if w.beats && b > a {
+        let bpm = s.session.tempo() as f32;
+        for (f, bar) in beat_markers(w.rate(), bpm, 0, w.frames(), 4) {
+            if f < a || f > b {
+                continue;
+            }
+            let x = p.x + ((f - a) as f64 / (b - a) as f64) as f32 * p.w;
+            ui.c.fill_rect(Rect::new(x.round(), p.y, 1.0, p.h), if bar { Color::rgb(0xffffff).with_alpha(70) } else { Color::rgb(0xffffff).with_alpha(26) });
+        }
     }
     // The wave.
     if wp.h > 0.0 {

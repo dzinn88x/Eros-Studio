@@ -8,6 +8,8 @@
 //! (a new WAV, one undo step) or into a new audio clip channel. Eros Studio's design: the original's Tesla is gone.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc};
 
 use os_dsp::wave::{self, Buf};
 
@@ -86,6 +88,53 @@ pub enum WaveAct {
     Play,
     Apply,
     NewChannel,
+    /// Learn the background noise from the selection.
+    Profile,
+    Denoise,
+    /// Stretch / pitch of the selection (or all).
+    Stretch,
+    Pitch,
+    /// The steppers: noise reduction in dB, stretch ratio, semitones (one step up or down).
+    DenoiseDb(i8),
+    Ratio(i8),
+    Semis(i8),
+    Formants,
+    Beats,
+    /// Stop the job that is running.
+    Cancel,
+    /// The selection (or all) becomes an Eros Synth channel by resynthesis.
+    ToSynth,
+    /// The selection (or all) goes on the Playlist as a clip.
+    ToPlaylist,
+    /// Open the newest take of the Recorded folder.
+    LoadTake,
+}
+
+/// The work that runs on its own thread so the window and the audio stay free.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JobKind {
+    Denoise,
+    Stretch,
+    Pitch,
+}
+
+impl JobKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            JobKind::Denoise => "Denoise",
+            JobKind::Stretch => "Stretch",
+            JobKind::Pitch => "Pitch shift",
+        }
+    }
+}
+
+type JobResult = Result<(Buf, (usize, usize)), String>;
+
+/// A running job: its answer comes on `rx`.
+pub struct Job {
+    pub kind: JobKind,
+    pub cancel: Arc<AtomicBool>,
+    pub rx: mpsc::Receiver<JobResult>,
 }
 
 /// A selection: frames `a..b` and, from the spectrogram, a frequency range.
@@ -123,6 +172,15 @@ pub struct WaveUi {
     pub version: u64,
     pub status: String,
     pub dirty: bool,
+    /// The noise the Profile button learned.
+    pub noise: Option<wave::NoiseProfile>,
+    /// Steppers; 0 stands for the default (18 dB, x1).
+    pub den_db: f32,
+    pub ratio: f32,
+    pub semis: f32,
+    pub formants_off: bool,
+    pub beats: bool,
+    pub job: Option<Job>,
 }
 
 impl WaveUi {
@@ -250,6 +308,106 @@ impl WaveUi {
         self.sel = self.sel.filter(|s| s.b <= n);
     }
 
+
+    pub fn reduction_db(&self) -> f32 {
+        if self.den_db == 0.0 { 18.0 } else { self.den_db }
+    }
+
+    pub fn stretch_ratio(&self) -> f32 {
+        if self.ratio == 0.0 { 1.0 } else { self.ratio }
+    }
+
+    /// Learns the noise from the selection (it must be quiet but for the noise).
+    pub fn learn_noise(&mut self) -> Result<String, String> {
+        let buf = self.buf.as_ref().ok_or("No sound is open.")?;
+        let sel = self.sel.filter(|s| s.b > s.a).ok_or("Profile: select a stretch of only noise first (at least 50 ms).")?;
+        let p = wave::noise_profile(buf, sel.a, sel.b).ok_or("Profile: the selection is too short, take at least 50 ms of noise.")?;
+        self.noise = Some(p);
+        Ok(format!("Noise profile taken from {:.2} s; select what to clean (or nothing for all) and press Denoise", (sel.b - sel.a) as f64 / f64::from(buf.rate)))
+    }
+
+    /// Starts `kind` on the selection (else all) on a thread of its own.
+    pub fn start_job(&mut self, kind: JobKind) -> Result<String, String> {
+        if self.job.is_some() {
+            return Err("Wait for the job that is running, or cancel it.".into());
+        }
+        let buf = self.buf.clone().ok_or("No sound is open.")?;
+        let (a, b) = self.span();
+        let (ratio, semis, formants) = (self.stretch_ratio(), self.semis, !self.formants_off);
+        let (db, profile) = (self.reduction_db(), self.noise.clone());
+        match kind {
+            JobKind::Denoise if profile.is_none() => return Err("Denoise: press Profile first, with a stretch of only noise selected.".into()),
+            JobKind::Stretch if (ratio - 1.0).abs() < 1e-3 => return Err("Stretch: set a ratio other than x1.00 with the - and + beside it.".into()),
+            JobKind::Pitch if semis.abs() < 0.01 => return Err("Pitch shift: set the semitones with the - and + beside it.".into()),
+            _ => {}
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        let c2 = cancel.clone();
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut out = buf;
+            let range = match kind {
+                JobKind::Denoise => {
+                    let p = profile.expect("checked");
+                    if !wave::denoise(&mut out, a, b, &p, db, &c2) {
+                        let _ = tx.send(Err("cancelled".into()));
+                        return;
+                    }
+                    (a, b)
+                }
+                JobKind::Stretch => wave::stretch_pitch(&mut out, a, b, ratio, 0.0, formants),
+                JobKind::Pitch => wave::stretch_pitch(&mut out, a, b, 1.0, semis, formants),
+            };
+            let _ = tx.send(Ok((out, range)));
+        });
+        self.job = Some(Job { kind, cancel, rx });
+        Ok(format!("{}: working on its own thread...", kind.label()))
+    }
+
+    /// Takes the answer of the running job if it is there: the new sound is one undo step.
+    pub fn poll_job(&mut self) -> Option<String> {
+        let job = self.job.as_ref()?;
+        let got = match job.rx.try_recv() {
+            Ok(r) => r,
+            Err(mpsc::TryRecvError::Empty) => return None,
+            Err(mpsc::TryRecvError::Disconnected) => Err("the job stopped without an answer".into()),
+        };
+        let kind = job.kind;
+        self.job = None;
+        Some(match got {
+            Ok((next, range)) => {
+                let old = self.frames();
+                self.undo.push(std::mem::replace(self.buf.as_mut()?, next));
+                if self.undo.len() > MAX_UNDO {
+                    self.undo.remove(0);
+                }
+                self.redo.clear();
+                self.dirty = true;
+                self.version += 1;
+                if self.frames() != old {
+                    self.view = (0, self.frames());
+                }
+                self.sel = Some(Sel { a: range.0, b: range.1, hz: None }).filter(|s| s.b > s.a);
+                format!("{} done", kind.label())
+            }
+            Err(e) if e == "cancelled" => format!("{} cancelled", kind.label()),
+            Err(e) => format!("{}: {e}", kind.label()),
+        })
+    }
+
+    pub fn cancel_job(&mut self) {
+        if let Some(j) = &self.job {
+            j.cancel.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// The selection (else all), as a mono mix.
+    fn mono(&self) -> Option<(Vec<f32>, u32)> {
+        let b = self.buf.as_ref()?;
+        let (x, z) = b.range(self.span().0, self.span().1);
+        Some(((x..z).map(|i| 0.5 * (b.left[i] + b.right[i])).collect(), b.rate))
+    }
+
     /// Zooms the view by `factor` (below 1 in) around frame `at`.
     pub fn zoom(&mut self, at: usize, factor: f32) {
         let n = self.frames();
@@ -370,6 +528,37 @@ impl App {
             WaveAct::Play => self.wave_play(),
             WaveAct::Apply => self.wave_apply(false),
             WaveAct::NewChannel => self.wave_apply(true),
+            WaveAct::Profile => {
+                self.state.wave.status = self.state.wave.learn_noise().unwrap_or_else(|e| e);
+            }
+            WaveAct::Denoise => self.state.wave.status = self.state.wave.start_job(JobKind::Denoise).unwrap_or_else(|e| e),
+            WaveAct::Stretch => self.state.wave.status = self.state.wave.start_job(JobKind::Stretch).unwrap_or_else(|e| e),
+            WaveAct::Pitch => self.state.wave.status = self.state.wave.start_job(JobKind::Pitch).unwrap_or_else(|e| e),
+            WaveAct::DenoiseDb(d) => {
+                let w = &mut self.state.wave;
+                w.den_db = (w.reduction_db() + 3.0 * f32::from(d)).clamp(3.0, 40.0);
+            }
+            WaveAct::Ratio(d) => {
+                let w = &mut self.state.wave;
+                let r = w.stretch_ratio() * if d > 0 { 1.0 + 0.05 } else { 1.0 / 1.05 };
+                w.ratio = ((r * 100.0).round() / 100.0).clamp(0.25, 4.0);
+            }
+            WaveAct::Semis(d) => {
+                let w = &mut self.state.wave;
+                w.semis = (w.semis + 0.5 * f32::from(d)).clamp(-24.0, 24.0);
+            }
+            WaveAct::Formants => self.state.wave.formants_off = !self.state.wave.formants_off,
+            WaveAct::Beats => self.state.wave.beats = !self.state.wave.beats,
+            WaveAct::Cancel => {
+                self.state.wave.cancel_job();
+                self.state.wave.status = "Cancelling...".into();
+            }
+            WaveAct::ToSynth => self.wave_to_synth(),
+            WaveAct::ToPlaylist => self.wave_to_playlist(),
+            WaveAct::LoadTake => {
+                let m = self.wave_load_take();
+                self.state.wave.status = m;
+            }
         }
         self.wave_refresh();
         self.damage_win(Win::Wave);
@@ -429,6 +618,113 @@ impl App {
             Ok(()) => self.preview_sample(&path.to_string_lossy()),
             Err(e) => self.state.wave.status = e,
         }
+    }
+
+
+    /// Each tick: a finished job lands in the window.
+    pub fn wave_tick(&mut self) {
+        if let Some(m) = self.state.wave.poll_job() {
+            self.state.wave.status = m;
+            self.wave_refresh();
+            self.damage_win(Win::Wave);
+            self.invalidate();
+        }
+    }
+
+    /// The selection (else all) becomes an Eros Synth channel: its pitch, harmonics and envelope are found
+    /// (`os_dsp::lego_tools::resynth`), the graph is saved next to the edits as `<name>.esynth` and the channel is made
+    /// with it. One undo step.
+    fn wave_to_synth(&mut self) {
+        let Some((mono, rate)) = self.state.wave.mono() else { return };
+        let Some(found) = os_dsp::lego_tools::resynth(&mono, rate) else {
+            self.state.wave.status = "To Eros Synth: needs at least 0.1 s of a clear pitched sound, not silence or noise.".into();
+            return;
+        };
+        let dir = folder(&self.state);
+        let _ = std::fs::create_dir_all(&dir);
+        let name = format!("{} ({})", self.state.wave.name, found.graph.name);
+        let file = dir.join(format!("{name}.esynth"));
+        let saved = std::fs::write(&file, found.graph.to_text()).is_ok();
+        crate::control_ui::settle_ids(&mut self.state);
+        let cmd = Command::AddChannel {
+            name: Some(name.clone()),
+            plugin: Some(crate::plugins::EROS_SYNTH.into()),
+            sample: None,
+            track: None,
+            kind: None,
+            color: None,
+            target: None,
+            points: Vec::new(),
+            children: Vec::new(),
+            state: None,
+        };
+        // The sound goes in as a preset the new instance takes as soon as it is hosted.
+        let preset = dir.join(format!("{name}.ospreset"));
+        let header = crate::presets::Header { plugin: crate::plugins::EROS_SYNTH.into(), id: "clap:org.erosstudio.eros-synth".into(), format: "clap".into(), body: String::new() };
+        let wrote = std::fs::write(&preset, crate::presets::encode(&header, eros_synth::state_json(&found.graph).as_bytes())).is_ok();
+        self.state.wave.status = match crate::control_ui::command(&mut self.state, "Eros Wave: to Eros Synth", None, vec![cmd]) {
+            Ok(_) if !wrote => "To Eros Synth: the channel was made but its sound could not be written.".into(),
+            Ok(_) => {
+                let key = self.state.session.project.channels.len() - 1;
+                self.state.session.plugins.preset_waits.push((key, preset, std::time::Instant::now()));
+                self.invalidate();
+                format!("Eros Synth channel made: {:.1} Hz{}", found.hz, if saved { format!(", saved as {}", file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()) } else { String::new() })
+            }
+            Err(e) => e,
+        };
+    }
+
+    /// The selection (else all) is written as a WAV and put on the Playlist from tick 0, on the track below the selected
+    /// clip's (else the first). The channel's mixer link is the Playlist's own audio link.
+    fn wave_to_playlist(&mut self) {
+        let Some(buf) = self.state.wave.buf.clone() else { return };
+        let (a, b) = self.state.wave.span();
+        let mut part = buf;
+        part.trim(a, b);
+        if part.frames() == 0 {
+            self.state.wave.status = "To Playlist: nothing to put there.".into();
+            return;
+        }
+        let dir = folder(&self.state);
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            self.state.wave.status = format!("{}: {e}", dir.display());
+            return;
+        }
+        let file = free_wav(&dir, &format!("{} (clip)", self.state.wave.name));
+        if let Err(e) = write_wav(&part, &file) {
+            self.state.wave.status = e;
+            return;
+        }
+        let track = crate::playlist_merge::selected_tracks(&self.state).first().map_or(0, |t| t + 1);
+        crate::control_ui::settle_ids(&mut self.state);
+        self.state.wave.status = match crate::playlist::add_audio_clip(&mut self.state, &file.to_string_lossy(), track, 0) {
+            Some(_) => format!("On the Playlist (track {}) as {}", track + 1, file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()),
+            None => "To Playlist: the clip could not be added.".into(),
+        };
+    }
+
+    /// The newest sound of the Recorded folder opens in the window (so a take can be cleaned at once).
+    fn wave_load_take(&mut self) -> String {
+        let dir = crate::track_rec::folder(&self.state.session);
+        let newest = std::fs::read_dir(&dir).ok().into_iter().flatten().flatten().filter(|e| e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("wav"))).filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).max();
+        let Some((_, file)) = newest else { return format!("No take found in {}", dir.display()) };
+        let sample = match os_engine::sample::load(&file) {
+            Ok(s) => s,
+            Err(e) => return format!("{}: {e}", file.display()),
+        };
+        let w = &mut self.state.wave;
+        let buf = Buf { rate: sample.rate, left: sample.left, right: sample.right };
+        w.channel = None;
+        w.name = file.file_stem().map_or("Take".into(), |n| n.to_string_lossy().into_owned());
+        w.view = (0, buf.frames());
+        w.buf = Some(buf);
+        w.undo.clear();
+        w.redo.clear();
+        w.sel = None;
+        w.spec = None;
+        w.dirty = false;
+        w.version += 1;
+        format!("Take {} opened", w.name)
     }
 
     /// Writes the sound to a new WAV in the Edited folder and puts it into the channel (one undo step), or, with

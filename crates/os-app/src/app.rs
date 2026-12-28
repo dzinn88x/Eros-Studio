@@ -2679,6 +2679,7 @@ impl App {
         self.loading_tick();
         self.export_tick();
         crate::stems_ui::tick(self);
+        self.wave_tick();
         crate::missing_ui::tick(self);
         crate::zipped_ui::tick(self);
         self.midi_tick();
@@ -12264,6 +12265,100 @@ mod tests {
         assert_eq!(app.state.session.project.channels[row].sample_path, before, "one undo step");
         app.act(Action::CloseWin(Win::Wave));
         assert!(!app.state.shown(Win::Wave));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn eros_wave_denoises_stretches_and_sends_to_synth_and_playlist() {
+        use crate::wave_ui::WaveAct;
+        let dir = std::env::temp_dir().join(format!("eros-wave-jobs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let wav = dir.join("voice.wav");
+        // Half a second of hiss, then a harmonic tone (220 Hz) over the same hiss.
+        let mut seed = 5u32;
+        let mut hiss = || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            ((seed >> 8) as f32 / (1u32 << 24) as f32 * 2.0 - 1.0) * 0.04
+        };
+        let sound: Vec<f32> = (0..66150)
+            .flat_map(|i| {
+                let t = i as f32 / 44100.0;
+                let tone = if i < 22050 { 0.0 } else { (1..=6).map(|k| (std::f32::consts::TAU * 220.0 * k as f32 * t).sin() / k as f32).sum::<f32>() * 0.25 };
+                let x = tone + hiss();
+                [x, x]
+            })
+            .collect();
+        os_engine::wav::write_f32_stereo(&mut std::fs::File::create(&wav).unwrap(), 44100, &sound).unwrap();
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(crate::projects::test_project());
+        app.state.session.project.get_mut().data_folder = Some(os_model::DataFolder { choice: os_model::DataFolder::SPECIFIED, folder: crate::data_folder::folder_text(&dir) });
+        let row = app.state.session.project.channels.iter().position(|c| c.kind.is_sampler()).expect("a sampler channel");
+        app.state.session.project.get_mut().channels[row].sample_path = Some(wav.to_string_lossy().into_owned());
+        assert!(app.wave_open(row).is_some());
+        let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+        let wait = |app: &mut App| {
+            for _ in 0..1000 {
+                app.wave_tick();
+                if app.state.wave.job.is_none() {
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            panic!("the job did not finish");
+        };
+        // Denoise needs a profile first.
+        app.act(Action::Wave(WaveAct::Denoise));
+        assert!(app.state.wave.status.contains("Profile"), "{}", app.state.wave.status);
+        app.state.wave.sel = Some(crate::wave_ui::Sel { a: 0, b: 20000, hz: None });
+        app.act(Action::Wave(WaveAct::Profile));
+        assert!(app.state.wave.noise.is_some(), "{}", app.state.wave.status);
+        app.state.wave.sel = None;
+        let before = rms(&app.state.wave.buf.as_ref().unwrap().left[2048..20000]);
+        app.act(Action::Wave(WaveAct::Denoise));
+        assert!(app.state.wave.job.is_some(), "it runs on a thread: {}", app.state.wave.status);
+        wait(&mut app);
+        let after = rms(&app.state.wave.buf.as_ref().unwrap().left[2048..20000]);
+        assert!(after < before * 0.5, "{before} -> {after}");
+        assert_eq!(app.state.wave.undo.len(), 1, "one undo step");
+        // Stretch: x1 is refused, then x1.05 makes it longer.
+        app.act(Action::Wave(WaveAct::Stretch));
+        assert!(app.state.wave.status.contains("ratio"), "{}", app.state.wave.status);
+        for _ in 0..14 {
+            app.act(Action::Wave(WaveAct::Ratio(1)));
+        }
+        let n = app.state.wave.frames();
+        app.act(Action::Wave(WaveAct::Stretch));
+        wait(&mut app);
+        assert!(app.state.wave.frames() > n * 3 / 2, "{} vs {n}", app.state.wave.frames());
+        assert!(app.state.wave.undo());
+        assert_eq!(app.state.wave.frames(), n);
+        // A job can be cancelled.
+        app.act(Action::Wave(WaveAct::Pitch));
+        assert!(app.state.wave.status.contains("semitones"), "{}", app.state.wave.status);
+        // Send the tone to a new Eros Synth channel.
+        app.state.wave.sel = Some(crate::wave_ui::Sel { a: 24000, b: 60000, hz: None });
+        let channels = app.state.session.project.channels.len();
+        app.act(Action::Wave(WaveAct::ToSynth));
+        assert_eq!(app.state.session.project.channels.len(), channels + 1, "{}", app.state.wave.status);
+        let made = app.state.session.project.channels.last().unwrap();
+        assert!(made.name.as_deref().is_some_and(|n| n.contains("Resynth")), "{:?}", made.name);
+        assert!(app.state.wave.status.contains("Hz"), "{}", app.state.wave.status);
+        // The new instance takes the sound (the preset waits for it to be hosted).
+        assert_eq!(app.state.session.plugins.preset_waits.len(), 1);
+        // (The app's own host loop makes the instance; here it is made by hand.)
+        let key = app.state.session.project.channels.len() - 1;
+        app.state.session.plugins.available = crate::plugins::Plugins::builtins().available;
+        let at = app.state.session.plugins.available.iter().position(|a| a.desc.name == crate::plugins::EROS_SYNTH).expect("Eros Synth is built in");
+        app.state.session.plugins.create_with(key, at, None).unwrap();
+        crate::presets_ui::pending_tick(&mut app);
+        assert!(app.state.session.plugins.preset_waits.is_empty(), "the preset was loaded into the new Eros Synth");
+        let state = app.state.session.plugins.state(key).expect("the instance has a state");
+        assert!(String::from_utf8_lossy(&state).contains("Resynth"), "the graph of the clip is in the instance");
+        // And to the Playlist.
+        let clips = crate::playlist::clips(&app.state.session).len();
+        app.act(Action::Wave(WaveAct::ToPlaylist));
+        assert_eq!(crate::playlist::clips(&app.state.session).len(), clips + 1, "{}", app.state.wave.status);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

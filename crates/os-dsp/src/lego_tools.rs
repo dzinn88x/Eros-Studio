@@ -87,12 +87,12 @@ pub fn resynth(samples: &[f32], rate: u32) -> Option<Found> {
     let residual = (1.0 - harmonic_energy / total.max(1e-12)).clamp(0.0, 1.0) as f32;
     // Envelope.
     let hop_s = hop as f32 / rate_f;
-    let last = env.iter().rposition(|v| *v >= peak * 0.05).unwrap_or(env.len() - 1).max(at_peak + 1);
+    let last = env.iter().rposition(|v| *v >= peak * 0.05).unwrap_or(env.len() - 1).max(at_peak + 1).min(env.len() - 1);
     let attack = (at_peak as f32 * hop_s).clamp(0.002, 4.0);
-    let mid = (at_peak + (last - at_peak) / 2).min(env.len() - 1);
+    let mid = (at_peak + last.saturating_sub(at_peak) / 2).min(env.len() - 1);
     let sustain = (env[mid] / peak).clamp(0.0, 1.0);
-    let decay = env[at_peak..=last].iter().position(|v| *v <= peak * (sustain + 0.1).min(1.0)).map_or(0.2, |p| p as f32 * hop_s).clamp(0.02, 4.0);
-    let tail_from = (last as f32 - (last - at_peak) as f32 * 0.2) as usize;
+    let decay = env[at_peak.min(last)..=last].iter().position(|v| *v <= peak * (sustain + 0.1).min(1.0)).map_or(0.2, |p| p as f32 * hop_s).clamp(0.02, 4.0);
+    let tail_from = (last as f32 - last.saturating_sub(at_peak) as f32 * 0.2) as usize;
     let release = ((env.len() - tail_from.min(env.len() - 1)) as f32 * hop_s).clamp(0.02, 6.0).max((env.len() - 1 - last) as f32 * hop_s);
     let adsr = Adsr { attack, decay, sustain, release };
     // A graph: an additive oscillator, noise for what is not a harmonic, a gentle low-pass at the spectrum's centroid.
@@ -500,6 +500,9 @@ mod tests {
         e.render(&mut l, &mut r);
         let hz = pitch::yin(&l[4000..8096], RATE).expect("pitched output");
         assert!((hz - 220.0).abs() < 6.0, "{hz}");
+        // A steady tone whose loudest frame is the last one still works.
+        let steady: Vec<f32> = (0..RATE as usize / 2).map(|i| (std::f32::consts::TAU * 220.0 * i as f32 / RATE as f32).sin() * (0.2 + 0.2 * i as f32 / (RATE as f32 / 2.0))).collect();
+        assert!(resynth(&steady, RATE).is_some());
         // Silence and too-short clips are refused.
         assert!(resynth(&vec![0.0; 48000], RATE).is_none());
         assert!(resynth(&pluck(220.0, 1.0)[..100], RATE).is_none());
