@@ -1196,5 +1196,9 @@ Built-in bass instrument (spec: `Instruments/EROS_BASS.md`), next to Eros Sample
   in the state as `.edrumkit` text with the samples' paths (read again on activation, never on the audio thread); multi-out (main + 7 stereo aux).
   3 tests (defaults, load -> audio thread -> saved text -> restore, editor pads and lights).
 - Tested: `cargo test -p os-dsp drumpad`, `cargo test -p eros-drumpad --features linked`, os-session lib (229 pass), clippy clean.
-- NOT done yet: the editor (phase 2: 4x4 grid, tabs, side column), Bass/808/Log Drum tabs, Scale Highlighting, `.drumsession`, side browser (phase 3).
+- Phase 2 (editor, `plugins/eros-drumpad/src/editor.rs`, Linux/macOS): 4x4 grid (pad 1 bottom left, lights while a voice plays, outline of the sound),
+  column of the selected pad (waveform with start/end, volume/pan/pitch as host params, start/end, fades, ADSR, filter, cutoff, reso, filter/repeat/group/cut-by/out chips,
+  reverse/gate/cut-self), master gain, built-in file list (folders + wav/flac/ogg/mp3/aiff; double-click a pad or Load) since the repo has no file dialog. 5 editor tests.
+  Picture checked by dumping the canvas (`EROS_DRUMPAD_PICTURE`); never opened in a real host window.
+- NOT done yet: tabs, Bass/808/Log Drum tabs, Scale Highlighting, `.drumsession`, side browser (phase 3).
   Never run in a real host or by ear; no Host Bridge / theme sync / runtime SIMD dispatch exists.
