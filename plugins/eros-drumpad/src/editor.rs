@@ -13,7 +13,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use nice_plug::context::gui::GuiContext;
 use nice_plug::prelude::Params;
+use os_dsp::bass::{self, Patch};
 use os_dsp::drumpad::{FilterKind, Kit, Pad, Repeat, BASE_NOTE, OUTS, PADS};
+use os_dsp::rack::{BassTab, Scale, MAX_TABS};
 use os_panel::app::{App, AppEditor, Event};
 use os_panel::{dragged, Hit, Logic};
 use os_theme::Color;
@@ -22,7 +24,7 @@ use os_ui::{Canvas, Font, Rect};
 use crate::{DrumParams, Shared};
 
 pub const W: u32 = 880;
-pub const H: u32 = 540;
+pub const H: u32 = 576;
 
 const BG: Color = Color::rgb(0x16181c);
 const PANEL: Color = Color::rgb(0x20242a);
@@ -37,7 +39,7 @@ const LIT: Color = Color::rgb(0xffd27a);
 const WAVE: Color = Color::rgb(0x3fc4b0);
 
 const GRID_X: f32 = 14.0;
-const GRID_Y: f32 = 62.0;
+const GRID_Y: f32 = 98.0;
 const PAD_W: f32 = 128.0;
 const PAD_H: f32 = 108.0;
 const GAP: f32 = 8.0;
@@ -82,10 +84,31 @@ enum Act {
     Pick(Pick),
     Load,
     Clear,
-    /// A row of the file list (index into the entries shown).
+    /// A tab of the bar (0: drums), its close box, and the "+".
+    Tab(usize),
+    CloseTab(usize),
+    NewTab,
+    Bass(BassPick),
+    /// Header buttons.
+    SaveKit,
+    SaveSession,
+    Files,
+    /// A row of the file list or the preset list (index into the entries shown).
     Entry(usize),
     Up,
     Close,
+}
+
+/// The controls of a bass tab.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum BassPick {
+    Patch,
+    Octave(i8),
+    Semi(i8),
+    Scale,
+    ScaleRoot,
+    Highlight,
+    Lock,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -110,6 +133,7 @@ fn pad_ids() -> &'static Vec<[&'static str; 3]> {
 }
 
 const AUDIO: [&str; 6] = ["wav", "flac", "ogg", "mp3", "aif", "aiff"];
+const KITS: [&str; 3] = ["edrumkit", "ebass", "drumsession"];
 
 /// What the file list shows for `dir`: folders first, then the sounds, each by name.
 fn list_dir(dir: &Path) -> Vec<(String, bool)> {
@@ -123,7 +147,7 @@ fn list_dir(dir: &Path) -> Vec<(String, bool)> {
                 return None;
             }
             let dir = e.file_type().ok()?.is_dir() || (e.file_type().ok()?.is_symlink() && e.path().is_dir());
-            let sound = e.path().extension().and_then(|x| x.to_str()).is_some_and(|x| AUDIO.contains(&x.to_ascii_lowercase().as_str()));
+            let sound = e.path().extension().and_then(|x| x.to_str()).is_some_and(|x| AUDIO.contains(&x.to_ascii_lowercase().as_str()) || KITS.contains(&x.to_ascii_lowercase().as_str()));
             (dir || sound).then_some((name, dir))
         })
         .collect();
@@ -137,7 +161,14 @@ fn last_dir() -> &'static Mutex<Option<PathBuf>> {
     D.get_or_init(|| Mutex::new(None))
 }
 
+enum Kind {
+    Files,
+    /// Eros Bass's factory patches by category: an entry's index is into `bass::factory()`, a header has none.
+    Presets(Vec<Option<usize>>),
+}
+
 struct Browser {
+    kind: Kind,
     dir: PathBuf,
     entries: Vec<(String, bool)>,
     scroll: f32,
@@ -154,6 +185,9 @@ pub struct DrumUi {
     hover: Option<Act>,
     mouse: (f32, f32),
     browser: Option<Browser>,
+    /// The tab shown (0: drums, n: bass tab n) and the bass tabs as the kit last was.
+    tab: usize,
+    tabs: Vec<BassTab>,
     /// A pad's waveform outline, kept while its sample stays the same one.
     peaks: Vec<Option<(usize, Vec<f32>)>>,
     note: String,
@@ -162,6 +196,10 @@ pub struct DrumUi {
 fn note_name(key: u8) -> String {
     const N: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     format!("{}{}", N[(key % 12) as usize], key as i32 / 12 - 1)
+}
+
+fn home() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(PathBuf::from)
 }
 
 fn pad_rect(n: usize) -> Rect {
@@ -283,6 +321,8 @@ impl DrumUi {
             hover: None,
             mouse: (0.0, 0.0),
             browser: None,
+            tab: 0,
+            tabs: Vec::new(),
             peaks: vec![None; PADS],
             note: String::new(),
         }
@@ -357,6 +397,8 @@ impl DrumUi {
     fn draw(&mut self, c: &mut Canvas) {
         self.hits.clear();
         self.kit = self.shared.snapshot();
+        self.tabs = self.shared.tabs();
+        self.tab = self.tab.min(self.tabs.len());
         c.clear(BG);
         let big = Font::new(15);
         let small = Font::new(10);
@@ -367,13 +409,75 @@ impl DrumUi {
         let kit_name = if self.kit.name.is_empty() { "untitled kit" } else { self.kit.name.as_str() };
         c.text(mid, 130.0, 18.0, DIM, kit_name);
         c.text_right(small, W as f32 - 90.0, 12.0, FAINT, &format!("{:.0} % cpu", self.shared.cpu() * 100.0));
-        if !self.note.is_empty() {
-            let note = self.note.clone();
-            c.text_clip(small, 330.0, 20.0, 300.0, ACCENT, &note);
-        }
+        self.chip(c, Rect::new(250.0, 16.0, 56.0, ROW), "Files", None, Act::Files);
+        self.chip(c, Rect::new(312.0, 16.0, 78.0, ROW), "Save kit", None, Act::SaveKit);
+        self.chip(c, Rect::new(396.0, 16.0, 100.0, ROW), "Save session", None, Act::SaveSession);
+        self.tab_bar(c);
         self.param_knob(c, W as f32 - 76.0, 0.0, "Master", "gain");
 
-        // Pads
+        if self.tab == 0 {
+            self.draw_drum_pads(c);
+        } else {
+            self.draw_bass_pads(c);
+        }
+
+        if self.tab == 0 {
+            self.draw_drum_side(c);
+        } else {
+            self.draw_bass_side(c);
+        }
+
+        if self.browser.is_some() {
+            self.draw_browser(c);
+        }
+        self.logic.hits = self
+            .hits
+            .iter()
+            .filter_map(|(r, a)| match a {
+                Act::Param(id) => Some(Hit { id, r: *r, stepped: false }),
+                _ => None,
+            })
+            .collect();
+    }
+
+    fn tab_bar(&mut self, c: &mut Canvas) {
+        let font = Font::new(12);
+        let y = 62.0;
+        let mut x = 14.0;
+        let mut tab = |me: &mut DrumUi, c: &mut Canvas, i: usize, label: &str, w: f32, close: bool| {
+            let r = Rect::new(x, y, w, 28.0);
+            let on = me.tab == i;
+            c.fill_rrect(r, 6.0, if on { PANEL } else { CARD });
+            c.stroke_rrect(r, 6.0, 1.0, if on { ACCENT } else { EDGE });
+            c.text_clip(font, r.x + 10.0, r.y + 7.0, w - if close { 32.0 } else { 20.0 }, if on { TEXT } else { DIM }, label);
+            me.hits.push((r, Act::Tab(i)));
+            if close {
+                let cr = Rect::new(r.right() - 22.0, r.y + 5.0, 18.0, 18.0);
+                c.text_center(font, cr, if me.hover == Some(Act::CloseTab(i)) { ACCENT } else { FAINT }, "x");
+                me.hits.push((cr, Act::CloseTab(i)));
+            }
+            x += w + 6.0;
+        };
+        tab(self, c, 0, "Drums", 92.0, false);
+        for i in 0..self.tabs.len() {
+            let name = if self.tabs[i].patch.name.is_empty() { "Bass".to_string() } else { self.tabs[i].patch.name.clone() };
+            tab(self, c, i + 1, &name, 150.0, true);
+        }
+        if self.tabs.len() < MAX_TABS {
+            let r = Rect::new(x, y, 30.0, 28.0);
+            c.fill_rrect(r, 6.0, if self.hover == Some(Act::NewTab) { EDGE } else { CARD });
+            c.text_center(font, r, DIM, "+");
+            self.hits.push((r, Act::NewTab));
+        }
+        if !self.note.is_empty() {
+            let note = self.note.clone();
+            c.text_right(Font::new(10), W as f32 - 14.0, y + 9.0, ACCENT, &note);
+        }
+    }
+
+    fn draw_drum_pads(&mut self, c: &mut Canvas) {
+        let small = Font::new(10);
+        let mid = Font::new(12);
         let lit = self.shared.lit();
         for n in 0..PADS {
             let r = pad_rect(n);
@@ -398,6 +502,61 @@ impl DrumUi {
             self.hits.push((r, Act::Pad(n)));
         }
 
+    }
+
+    fn draw_bass_pads(&mut self, c: &mut Canvas) {
+        let small = Font::new(10);
+        let big = Font::new(16);
+        let Some(tab) = self.tabs.get(self.tab - 1).cloned() else { return };
+        for n in 0..PADS {
+            let r = pad_rect(n);
+            let note = tab.note_of_pad(n);
+            let held = matches!(self.drag, Drag::Pad(d) if d == n);
+            let rel = (note as i32 - tab.scale_root as i32).rem_euclid(12);
+            let in_scale = tab.in_scale(note);
+            let fill = if held { Color::rgb(0x4a3a1c) } else if tab.highlight && rel == 0 { Color::rgb(0x3d3320) } else if tab.highlight && in_scale { Color::rgb(0x2d323b) } else { CARD };
+            c.fill_rrect(r, 6.0, fill);
+            let edge = if held { LIT } else if tab.highlight && in_scale { ACCENT } else { EDGE };
+            c.stroke_rrect(r, 6.0, if tab.highlight && rel == 0 { 2.0 } else { 1.0 }, edge);
+            c.text(small, r.x + 8.0, r.y + 7.0, FAINT, &format!("{}", n + 1));
+            c.text_center(big, r, if tab.highlight && !in_scale { FAINT } else { TEXT }, &note_name(note));
+            if tab.highlight && in_scale {
+                c.text_center(small, Rect::new(r.x, r.bottom() - 24.0, r.w, 14.0), DIM, if rel == 0 { "root" } else { "scale" });
+            }
+            self.hits.push((r, Act::Pad(n)));
+        }
+    }
+
+    fn draw_bass_side(&mut self, c: &mut Canvas) {
+        let mid = Font::new(12);
+        let small = Font::new(10);
+        c.fill_rrect(Rect::new(SIDE_X - 8.0, GRID_Y - 8.0, SIDE_W + 16.0, 4.0 * PAD_H + 3.0 * GAP + 16.0), 8.0, PANEL);
+        let Some(tab) = self.tabs.get(self.tab - 1).cloned() else { return };
+        let category = bass::CATEGORIES[tab.patch.category.min(6)];
+        c.text_clip(mid, SIDE_X, GRID_Y, SIDE_W, TEXT, &format!("{}  ·  {category}", if tab.patch.name.is_empty() { "Bass" } else { &tab.patch.name }));
+        c.text_clip(small, SIDE_X, GRID_Y + 20.0, SIDE_W, DIM, &format!("The 16 pads play this sound as {} to {}. MIDI channel {} plays it too.", note_name(tab.note_of_pad(0)), note_name(tab.note_of_pad(15)), self.tab + 1));
+        let half = (SIDE_W - 8.0) / 2.0;
+        let left = |row: f32| Rect::new(SIDE_X, GRID_Y + 46.0 + row * (ROW + 8.0), half, ROW);
+        let right = |row: f32| Rect::new(SIDE_X + half + 8.0, GRID_Y + 46.0 + row * (ROW + 8.0), half, ROW);
+        let full = |row: f32| Rect::new(SIDE_X, GRID_Y + 46.0 + row * (ROW + 8.0), SIDE_W, ROW);
+        let scale = format!("Scale: {}", tab.scale.name());
+        let sroot = format!("Scale root: {}", ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][tab.scale_root as usize % 12]);
+        self.chip(c, full(0.0), "Change sound…", None, Act::Bass(BassPick::Patch));
+        self.chip(c, left(1.0), "Octave -", None, Act::Bass(BassPick::Octave(-1)));
+        self.chip(c, right(1.0), "Octave +", None, Act::Bass(BassPick::Octave(1)));
+        self.chip(c, left(2.0), "Note -", None, Act::Bass(BassPick::Semi(-1)));
+        self.chip(c, right(2.0), "Note +", None, Act::Bass(BassPick::Semi(1)));
+        self.chip(c, left(3.0), &scale, None, Act::Bass(BassPick::Scale));
+        self.chip(c, right(3.0), &sroot, None, Act::Bass(BassPick::ScaleRoot));
+        self.chip(c, left(4.0), "Scale highlighting", Some(tab.highlight), Act::Bass(BassPick::Highlight));
+        self.chip(c, right(4.0), "Lock to scale", Some(tab.lock), Act::Bass(BassPick::Lock));
+        self.chip(c, full(5.0), "Close this tab", None, Act::CloseTab(self.tab));
+        c.text_clip(small, SIDE_X, GRID_Y + 46.0 + 6.0 * (ROW + 8.0) + 6.0, SIDE_W, FAINT, "The scale is chosen here: the Piano Roll's scale is not sent to plugins.");
+    }
+
+    fn draw_drum_side(&mut self, c: &mut Canvas) {
+        let small = Font::new(10);
+        let mid = Font::new(12);
         // The selected pad
         c.fill_rrect(Rect::new(SIDE_X - 8.0, GRID_Y - 8.0, SIDE_W + 16.0, 4.0 * PAD_H + 3.0 * GAP + 16.0), 8.0, PANEL);
         let p = self.kit.pads[self.sel].clone();
@@ -457,17 +616,6 @@ impl DrumUi {
             }
         }
 
-        if self.browser.is_some() {
-            self.draw_browser(c);
-        }
-        self.logic.hits = self
-            .hits
-            .iter()
-            .filter_map(|(r, a)| match a {
-                Act::Param(id) => Some(Hit { id, r: *r, stepped: false }),
-                _ => None,
-            })
-            .collect();
     }
 
     fn draw_browser(&mut self, c: &mut Canvas) {
@@ -476,10 +624,18 @@ impl DrumUi {
         c.stroke_rrect(area, 8.0, 1.0, ACCENT);
         let Some(b) = &self.browser else { return };
         let (dir, entries, scroll) = (b.dir.to_string_lossy().into_owned(), b.entries.clone(), b.scroll);
+        let heads: Vec<bool> = match &b.kind {
+            Kind::Files => Vec::new(),
+            Kind::Presets(v) => v.iter().map(Option::is_none).collect(),
+        };
+        let presets = matches!(b.kind, Kind::Presets(_));
         let small = Font::new(11);
-        c.text_clip(small, area.x + 12.0, area.y + 10.0, area.w - 120.0, TEXT, &format!("Sound for pad {}:  {dir}", self.sel + 1));
+        let title = if presets { "Eros Bass sounds: click one to hear it and use it".to_string() } else { format!("Sound or kit for pad {}:  {dir}", self.sel + 1) };
+        c.text_clip(small, area.x + 12.0, area.y + 10.0, area.w - 120.0, TEXT, &title);
         self.chip(c, Rect::new(area.right() - 86.0, area.y + 6.0, 74.0, ROW), "Close", None, Act::Close);
-        self.chip(c, Rect::new(area.x + 12.0, area.y + 34.0, 60.0, ROW), "Up ..", None, Act::Up);
+        if !presets {
+            self.chip(c, Rect::new(area.x + 12.0, area.y + 34.0, 60.0, ROW), "Up ..", None, Act::Up);
+        }
         let list = Rect::new(area.x + 12.0, area.y + 64.0, area.w - 24.0, area.h - 76.0);
         c.fill_rrect(list, 4.0, TRACK);
         c.push_clip(list);
@@ -489,11 +645,16 @@ impl DrumUi {
                 continue;
             }
             let r = Rect::new(list.x + 4.0, y, list.w - 8.0, 19.0);
+            if heads.get(i).copied().unwrap_or(false) {
+                c.text(Font::new(10), r.x + 8.0, y + 4.0, FAINT, &name.to_uppercase());
+                continue;
+            }
             let act = Act::Entry(i);
             if self.hover == Some(act) {
                 c.fill_rrect(r, 3.0, EDGE);
             }
-            c.text_clip(small, r.x + 8.0, y + 3.0, r.w - 16.0, if *is_dir { ACCENT } else { TEXT }, &if *is_dir { format!("{name}/") } else { name.clone() });
+            let color = if *is_dir { ACCENT } else if name.ends_with(".edrumkit") || name.ends_with(".ebass") || name.ends_with(".drumsession") { WAVE } else { TEXT };
+            c.text_clip(small, r.x + 8.0 + if presets { 10.0 } else { 0.0 }, y + 3.0, r.w - 16.0, color, &if *is_dir { format!("{name}/") } else { name.clone() });
             self.hits.push((r.intersect(&list), act));
         }
         if entries.is_empty() {
@@ -507,8 +668,7 @@ impl DrumUi {
     fn open_browser(&mut self) {
         let from = Path::new(&self.kit.pads[self.sel].path).parent().filter(|d| d.is_dir()).map(Path::to_path_buf);
         let last = last_dir().lock().ok().and_then(|d| d.clone());
-        let home = std::env::var_os("HOME").map(PathBuf::from);
-        let dir = from.or(last).or(home).unwrap_or_else(|| PathBuf::from("/"));
+        let dir = from.or(last).or_else(home).unwrap_or_else(|| PathBuf::from("/"));
         self.go(dir);
     }
 
@@ -517,24 +677,137 @@ impl DrumUi {
             *l = Some(dir.clone());
         }
         let entries = list_dir(&dir);
-        self.browser = Some(Browser { dir, entries, scroll: 0.0 });
+        self.browser = Some(Browser { kind: Kind::Files, dir, entries, scroll: 0.0 });
+    }
+
+    /// Eros Bass's factory sounds by category.
+    fn open_presets(&mut self) {
+        let all = bass::factory();
+        let (mut entries, mut idx) = (Vec::new(), Vec::new());
+        for (cat, name) in bass::CATEGORIES.iter().enumerate() {
+            entries.push((name.to_string(), false));
+            idx.push(None);
+            for (i, p) in all.iter().enumerate().filter(|(_, p)| p.category == cat) {
+                entries.push((p.name.clone(), false));
+                idx.push(Some(i));
+            }
+        }
+        self.browser = Some(Browser { kind: Kind::Presets(idx), dir: PathBuf::new(), entries, scroll: 0.0 });
+    }
+
+    /// The patch is the sound of the tab shown (on the drums tab a new tab takes it), and plays once.
+    fn use_patch(&mut self, patch: Patch) {
+        if self.tab == 0 {
+            if self.tabs.len() >= MAX_TABS {
+                self.note = format!("at most {MAX_TABS} bass tabs");
+                return;
+            }
+            self.shared.edit_tabs(|t| t.push(BassTab::new(patch)));
+            self.tabs = self.shared.tabs();
+            self.tab = self.tabs.len();
+        } else {
+            let i = self.tab - 1;
+            self.shared.edit_tabs(|t| {
+                if let Some(tab) = t.get_mut(i) {
+                    tab.patch = patch;
+                }
+            });
+            self.tabs = self.shared.tabs();
+        }
+        self.preview();
+    }
+
+    /// A short note on the bass tab shown, so a sound can be heard when it is picked.
+    fn preview(&mut self) {
+        if self.tab > 0 {
+            self.shared.set_tab(self.tab);
+            self.shared.press(0);
+            self.shared.release(0);
+        }
+    }
+
+    fn edit_tab(&mut self, f: impl FnOnce(&mut BassTab)) {
+        let i = self.tab.saturating_sub(1);
+        self.shared.edit_tabs(|t| {
+            if let Some(tab) = t.get_mut(i) {
+                f(tab);
+            }
+        });
+        self.tabs = self.shared.tabs();
+    }
+
+    fn close_tab(&mut self, i: usize) {
+        if i == 0 {
+            return;
+        }
+        self.shared.edit_tabs(|t| {
+            if i - 1 < t.len() {
+                t.remove(i - 1);
+            }
+        });
+        self.tabs = self.shared.tabs();
+        if self.tab >= i {
+            self.tab = self.tab.saturating_sub(1).min(self.tabs.len());
+        }
+        self.shared.set_tab(self.tab);
+    }
+
+    fn save_file(&mut self, ext: &str, name: &str, text: String) {
+        let shown = self.browser.as_ref().filter(|b| matches!(b.kind, Kind::Files)).map(|b| b.dir.clone());
+        let dir = shown.or_else(|| last_dir().lock().ok().and_then(|d| d.clone())).or_else(home).unwrap_or_else(|| PathBuf::from("."));
+        let name = if name.is_empty() { ext } else { name };
+        let name: String = name.chars().map(|ch| if ch.is_alphanumeric() || " -_".contains(ch) { ch } else { '_' }).collect();
+        let mut path = dir.join(format!("{name}.{ext}"));
+        let mut n = 2;
+        while path.exists() {
+            path = dir.join(format!("{name} {n}.{ext}"));
+            n += 1;
+        }
+        self.note = match std::fs::write(&path, text) {
+            Ok(()) => format!("saved {}", path.display()),
+            Err(e) => format!("could not save: {e}"),
+        };
     }
 
     fn choose(&mut self, i: usize) {
         let Some(b) = &self.browser else { return };
+        if let Kind::Presets(idx) = &b.kind {
+            if let Some(Some(k)) = idx.get(i).copied()
+                && let Some(p) = bass::factory().into_iter().nth(k)
+            {
+                self.use_patch(p);
+            }
+            return;
+        }
         let Some((name, is_dir)) = b.entries.get(i).cloned() else { return };
         let path = b.dir.join(&name);
         if is_dir {
             self.go(path);
             return;
         }
-        match self.shared.load_pad(self.sel, &path.to_string_lossy()) {
+        let ext = path.extension().and_then(|x| x.to_str()).unwrap_or("").to_ascii_lowercase();
+        let result = match ext.as_str() {
+            "edrumkit" => std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| self.shared.set_kit_text(&t)),
+            "drumsession" => std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| self.shared.set_session_text(&t)),
+            "ebass" => std::fs::read_to_string(&path).map_err(|e| e.to_string()).map(|t| {
+                let (patch, _) = Patch::from_text(&t);
+                self.use_patch(patch);
+            }),
+            _ if self.tab == 0 => self.shared.load_pad(self.sel, &path.to_string_lossy()),
+            _ => Err("sounds go on the Drums tab".into()),
+        };
+        match result {
             Ok(()) => {
                 self.note = format!("loaded {name}");
                 self.browser = None;
                 self.kit = self.shared.snapshot();
-                self.shared.press(self.sel);
-                self.shared.release(self.sel);
+                self.tabs = self.shared.tabs();
+                self.tab = self.tab.min(self.tabs.len());
+                if ext != "ebass" && ext != "edrumkit" && ext != "drumsession" {
+                    self.shared.set_tab(0);
+                    self.shared.press(self.sel);
+                    self.shared.release(self.sel);
+                }
             }
             Err(e) => self.note = e,
         }
@@ -547,11 +820,17 @@ impl DrumUi {
         let Some(a) = self.at(x, y) else { return false };
         match a {
             Act::Param(_) => self.logic.down(x, y, right, dbl && !right),
+            Act::Pad(_) if self.browser.is_some() => false,
             Act::Pad(n) => {
-                self.sel = n;
-                if dbl && !right {
-                    self.open_browser();
-                } else if !right && self.browser.is_none() {
+                if self.tab == 0 {
+                    self.sel = n;
+                    if dbl && !right {
+                        self.open_browser();
+                        return true;
+                    }
+                }
+                if !right && self.browser.is_none() {
+                    self.shared.set_tab(self.tab);
                     self.shared.press(n);
                     self.drag = Drag::Pad(n);
                 }
@@ -578,6 +857,41 @@ impl DrumUi {
                 self.edit(|p| *p = Pad { volume: p.volume, pan: p.pan, pitch: p.pitch, ..Pad::default() });
                 true
             }
+            Act::Tab(i) => {
+                self.tab = i.min(self.tabs.len());
+                self.shared.set_tab(self.tab);
+                true
+            }
+            Act::CloseTab(i) => {
+                self.close_tab(i);
+                true
+            }
+            Act::NewTab => {
+                self.tab = 0;
+                self.open_presets();
+                true
+            }
+            Act::Bass(k) => {
+                self.bass_pick(k, right);
+                true
+            }
+            Act::SaveKit => {
+                self.kit = self.shared.snapshot();
+                let text = self.kit.to_text();
+                let name = self.kit.name.clone();
+                self.save_file("edrumkit", &name, text);
+                true
+            }
+            Act::SaveSession => {
+                self.kit = self.shared.snapshot();
+                let (text, name) = (self.shared.session_text(), self.kit.name.clone());
+                self.save_file("drumsession", &name, text);
+                true
+            }
+            Act::Files => {
+                self.open_browser();
+                true
+            }
             Act::Entry(i) => {
                 self.choose(i);
                 true
@@ -592,6 +906,22 @@ impl DrumUi {
                 self.browser = None;
                 true
             }
+        }
+    }
+
+    fn bass_pick(&mut self, k: BassPick, right: bool) {
+        match k {
+            BassPick::Patch => self.open_presets(),
+            BassPick::Octave(d) => self.edit_tab(|t| t.root = (t.root as i32 + 12 * d as i32).clamp(0, 111) as u8),
+            BassPick::Semi(d) => self.edit_tab(|t| t.root = (t.root as i32 + d as i32).clamp(0, 111) as u8),
+            BassPick::Scale => self.edit_tab(|t| {
+                let all = Scale::ALL;
+                let i = all.iter().position(|s| *s == t.scale).unwrap_or(0);
+                t.scale = all[if right { (i + all.len() - 1) % all.len() } else { (i + 1) % all.len() }];
+            }),
+            BassPick::ScaleRoot => self.edit_tab(|t| t.scale_root = ((t.scale_root as i32 + if right { 11 } else { 1 }) % 12) as u8),
+            BassPick::Highlight => self.edit_tab(|t| t.highlight = !t.highlight),
+            BassPick::Lock => self.edit_tab(|t| t.lock = !t.lock),
         }
     }
 
@@ -808,6 +1138,100 @@ mod tests {
     }
 
     #[test]
+    fn bass_tabs_open_from_the_sound_list_play_on_the_pads_and_close() {
+        let mut ui = ui();
+        click_on(&mut ui, |a| matches!(a, Act::NewTab));
+        assert!(matches!(ui.browser.as_ref().unwrap().kind, Kind::Presets(_)));
+        // The first entry is a category header: it does nothing; the next is a sound.
+        assert!(!ui.hits.iter().any(|(_, a)| matches!(a, Act::Entry(0))), "a header is not clickable");
+        ui.choose(0);
+        assert!(ui.shared.tabs().is_empty());
+        click_on(&mut ui, |a| matches!(a, Act::Entry(1)));
+        assert_eq!(ui.shared.tabs().len(), 1);
+        assert_eq!(ui.tab, 1, "the new tab is shown");
+        assert_eq!(ui.shared.pads_on.load(Ordering::Relaxed), 1, "the sound is played once to hear it");
+        assert_eq!(ui.shared.cur_tab.load(Ordering::Relaxed), 1);
+        click_on(&mut ui, |a| matches!(a, Act::Close));
+        assert!(ui.browser.is_none());
+        // The pads now carry 16 consecutive notes from the tab's root.
+        let r = pad_rect(3);
+        ui.shared.pads_on.store(0, Ordering::Relaxed);
+        ui.down(r.cx(), r.cy(), false, false, false);
+        ui.up();
+        assert_eq!(ui.shared.pads_on.load(Ordering::Relaxed), 1 << 3);
+        // Octave, note, scale, highlighting and lock edit the tab.
+        click_on(&mut ui, |a| matches!(a, Act::Bass(BassPick::Octave(1))));
+        click_on(&mut ui, |a| matches!(a, Act::Bass(BassPick::Semi(-1))));
+        click_on(&mut ui, |a| matches!(a, Act::Bass(BassPick::Lock)));
+        click_on(&mut ui, |a| matches!(a, Act::Bass(BassPick::ScaleRoot)));
+        click_on(&mut ui, |a| matches!(a, Act::Bass(BassPick::Highlight)));
+        let t = ui.shared.tabs()[0].clone();
+        assert_eq!((t.root, t.lock, t.scale_root, t.highlight), (47, true, 1, false));
+        assert!(t.in_scale(t.note_of_pad(0)) && t.in_scale(t.note_of_pad(15)));
+        // A second tab from the + on the bar; the tabs show in the saved state; closing goes back to a neighbour.
+        click_on(&mut ui, |a| matches!(a, Act::NewTab));
+        click_on(&mut ui, |a| matches!(a, Act::Entry(2)));
+        click_on(&mut ui, |a| matches!(a, Act::Close));
+        assert_eq!((ui.shared.tabs().len(), ui.tab), (2, 2));
+        assert!(ui.shared.text.read().unwrap().matches("[tab]").count() == 2);
+        click_on(&mut ui, |a| matches!(a, Act::CloseTab(1)));
+        assert_eq!((ui.shared.tabs().len(), ui.tab), (1, 1));
+        click_on(&mut ui, |a| matches!(a, Act::Tab(0)));
+        assert_eq!(ui.shared.cur_tab.load(Ordering::Relaxed), 0);
+        // On the drums tab a sound from Change sound / + adds a tab again, up to the limit.
+        for _ in 0..6 {
+            click_on(&mut ui, |a| matches!(a, Act::Tab(0)));
+            ui.open_presets();
+            redraw(&mut ui);
+            if ui.hits.iter().any(|(_, a)| matches!(a, Act::Entry(1))) {
+                click_on(&mut ui, |a| matches!(a, Act::Entry(1)));
+            }
+        }
+        assert_eq!(ui.shared.tabs().len(), MAX_TABS);
+    }
+
+    #[test]
+    fn kits_sessions_and_patches_load_from_the_file_list_and_save_back() {
+        let d = std::env::temp_dir().join(format!("eros-drumpad-sess-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        wav(&d, "kick.wav");
+        let mut ui = ui();
+        ui.shared.load_pad(0, &d.join("kick.wav").to_string_lossy()).unwrap();
+        ui.shared.edit(|k| k.name = "Mine".into());
+        ui.shared.edit_tabs(|t| t.push(BassTab::new(bass::factory().remove(0))));
+        ui.go(d.clone());
+        click_on(&mut ui, |a| matches!(a, Act::SaveKit));
+        click_on(&mut ui, |a| matches!(a, Act::SaveSession));
+        click_on(&mut ui, |a| matches!(a, Act::SaveSession));
+        std::fs::write(d.join("riser.ebass"), bass::factory().remove(3).to_text()).unwrap();
+        for f in ["Mine.edrumkit", "Mine.drumsession", "Mine 2.drumsession"] {
+            assert!(d.join(f).exists(), "{f} was not saved");
+        }
+        // A fresh instance reads the session back, kit and tabs.
+        let mut other = DrumUi::new(Arc::new(DrumParams::default()), Arc::new(Shared::new(Arc::new(RwLock::new(String::new())))), None);
+        other.go(d.clone());
+        let pos = |ui: &DrumUi, n: &str| ui.browser.as_ref().unwrap().entries.iter().position(|(e, _)| e == n).unwrap();
+        let i = pos(&other, "Mine.drumsession");
+        other.choose(i);
+        assert_eq!(other.shared.snapshot().name, "Mine");
+        assert_eq!(other.shared.snapshot().pads[0].clip.as_ref().map(|c| c.frames()), Some(9600));
+        assert_eq!(other.shared.tabs().len(), 1);
+        // A kit alone keeps the tabs; a .ebass opens a tab with that sound.
+        other.go(d.clone());
+        let i = pos(&other, "Mine.edrumkit");
+        other.choose(i);
+        assert_eq!(other.shared.tabs().len(), 1);
+        other.go(d.clone());
+        let i = pos(&other, "riser.ebass");
+        other.tab = 0;
+        other.choose(i);
+        assert_eq!(other.shared.tabs().len(), 2);
+        assert_eq!(other.shared.tabs()[1].patch.name, bass::factory().remove(3).name);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn a_picture_can_be_dumped() {
         let mut ui = ui();
         let d = std::env::temp_dir().join(format!("eros-drumpad-pic-{}", std::process::id()));
@@ -817,6 +1241,10 @@ mod tests {
             ui.shared.load_pad(n, &d.join("kick.wav").to_string_lossy()).unwrap();
         }
         ui.shared.edit(|k| k.pads[0].reverse = true);
+        ui.shared.edit_tabs(|t| t.push(BassTab::new(bass::factory().remove(0))));
+        if std::env::var_os("EROS_DRUMPAD_BASS").is_some() {
+            ui.tab = 1;
+        }
         redraw(&mut ui);
         let mut c = Canvas::new(W, H, 1.0).unwrap();
         ui.draw(&mut c);

@@ -1200,5 +1200,13 @@ Built-in bass instrument (spec: `Instruments/EROS_BASS.md`), next to Eros Sample
   column of the selected pad (waveform with start/end, volume/pan/pitch as host params, start/end, fades, ADSR, filter, cutoff, reso, filter/repeat/group/cut-by/out chips,
   reverse/gate/cut-self), master gain, built-in file list (folders + wav/flac/ogg/mp3/aiff; double-click a pad or Load) since the repo has no file dialog. 5 editor tests.
   Picture checked by dumping the canvas (`EROS_DRUMPAD_PICTURE`); never opened in a real host window.
-- NOT done yet: tabs, Bass/808/Log Drum tabs, Scale Highlighting, `.drumsession`, side browser (phase 3).
-  Never run in a real host or by ear; no Host Bridge / theme sync / runtime SIMD dispatch exists.
+- Phase 3 (`crates/os-dsp/src/rack.rs` + editor): Chrome-style tab bar (Drums | up to 4 Bass/808/Log Drum tabs | +). A bass tab plays one Eros Bass patch
+  (`os_dsp::bass`) on the 16 pads as 16 consecutive notes from a root (octave/note buttons), or as the notes of a scale ("Lock to scale"); "Scale
+  highlighting" marks root / scale notes on the pads. Scales: chromatic, major, minor, dorian, phrygian, lydian, mixolydian, harmonic minor, pentatonics, blues.
+  MIDI channel 1 = drums, channel n+1 = bass tab n (keys 36-51 map like the pads, other keys play as they are). `.drumsession` = kit + every tab (patch
+  embedded as `.ebass` text) saved in the plugin state and by "Save session"; "Save kit" writes `.edrumkit`. The file list opens `.edrumkit`, `.ebass`,
+  `.drumsession` and sounds; "+" / "Change sound" list Eros Bass's factory sounds by category and play one note when picked. Tests: rack 3, plugin 4, editor 7.
+- NOT done: Scale Highlighting does NOT follow the Piano Roll (plugins get no scale from it, there is no Host Bridge): the scale is chosen in the tab.
+  Eros Bass has no "Send to Eros DrumPad" button yet, so tabs open from the list, not automatically. The browser is a panel over the grid (not a retractable
+  side panel), has no `.edrumkit` categories (Kick, Snare...) and no drag&drop; previews play only for bass sounds, not for drum samples.
+  Never opened in a real host window; never heard.

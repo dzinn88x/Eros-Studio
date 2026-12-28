@@ -13,12 +13,13 @@ pub mod editor;
 
 use std::num::NonZeroU32;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 use nice_plug::midi::Key;
 use nice_plug::prelude::*;
 use os_dsp::drumpad::{Clip, DrumPad, Kit, BASE_NOTE, OUTS, PADS};
+use os_dsp::rack::{BassRack, BassTab, Session, MAX_TABS};
 
 pub const NAME_SHOWN: &str = "Eros DrumPad";
 
@@ -75,6 +76,12 @@ pub struct Shared {
     kit: Mutex<Kit>,
     mailbox: Mutex<Box<Kit>>,
     dirty: AtomicBool,
+    /// The bass tabs, the same way.
+    tabs: Mutex<Vec<BassTab>>,
+    tabs_mailbox: Mutex<Vec<BassTab>>,
+    tabs_dirty: AtomicBool,
+    /// The tab the editor's pads play: 0 is the drums, n the bass tab n.
+    cur_tab: AtomicUsize,
     text: Arc<RwLock<String>>,
     /// Pads the editor pressed / released since the audio thread looked (bit n: pad n).
     pads_on: AtomicU16,
@@ -90,6 +97,10 @@ impl Shared {
             kit: Mutex::new(Kit::default()),
             mailbox: Mutex::new(Box::default()),
             dirty: AtomicBool::new(false),
+            tabs: Mutex::new(Vec::new()),
+            tabs_mailbox: Mutex::new(Vec::new()),
+            tabs_dirty: AtomicBool::new(false),
+            cur_tab: AtomicUsize::new(0),
             text,
             pads_on: AtomicU16::new(0),
             pads_off: AtomicU16::new(0),
@@ -103,10 +114,25 @@ impl Shared {
         self.kit.lock().map(|k| k.clone()).unwrap_or_default()
     }
 
-    fn publish(&self, k: &Kit) {
+    /// The bass tabs as they are now.
+    pub fn tabs(&self) -> Vec<BassTab> {
+        self.tabs.lock().map(|t| t.clone()).unwrap_or_default()
+    }
+
+    /// The whole session (kit and tabs) as `.drumsession` text.
+    pub fn session_text(&self) -> String {
+        Session { kit: self.snapshot(), tabs: self.tabs() }.to_text()
+    }
+
+    fn save_text(&self, kit: &Kit) {
+        let text = Session { kit: kit.clone(), tabs: self.tabs() }.to_text();
         if let Ok(mut t) = self.text.write() {
-            *t = k.to_text();
+            *t = text;
         }
+    }
+
+    fn publish(&self, k: &Kit) {
+        self.save_text(k);
         if let Ok(mut mb) = self.mailbox.lock() {
             **mb = k.clone();
         }
@@ -120,6 +146,24 @@ impl Shared {
             k.clamp();
             self.publish(&k);
         }
+    }
+
+    /// Changes the bass tabs (`f` edits the list; at most [`MAX_TABS`] stay) and hands them to the audio thread.
+    pub fn edit_tabs(&self, f: impl FnOnce(&mut Vec<BassTab>)) {
+        if let Ok(mut t) = self.tabs.lock() {
+            f(&mut t);
+            t.truncate(MAX_TABS);
+            for tab in t.iter_mut() {
+                tab.root = tab.root.min(127);
+                tab.scale_root %= 12;
+            }
+            if let Ok(mut mb) = self.tabs_mailbox.lock() {
+                mb.clone_from(&t);
+            }
+            self.tabs_dirty.store(true, Ordering::Release);
+        }
+        let kit = self.snapshot();
+        self.save_text(&kit);
     }
 
     /// Loads the sound of `path` into pad `pad` (on this thread: call it from the editor or the loading code, never the
@@ -143,7 +187,21 @@ impl Shared {
     /// Replaces the whole kit (`.edrumkit` text); the samples named in it are loaded. The pads whose file cannot be read are
     /// listed in the error (the rest of the kit is in).
     pub fn set_kit_text(&self, text: &str) -> Result<(), String> {
-        let (mut kit, _) = Kit::from_text(text);
+        let (session, _) = Session::from_text(text);
+        self.set_session(session, false)
+    }
+
+    /// Replaces the kit and the tabs (`.drumsession` text).
+    pub fn set_session_text(&self, text: &str) -> Result<(), String> {
+        let (session, _) = Session::from_text(text);
+        self.set_session(session, true)
+    }
+
+    fn set_session(&self, session: Session, tabs: bool) -> Result<(), String> {
+        let mut kit = session.kit;
+        if tabs {
+            self.edit_tabs(|t| *t = session.tabs);
+        }
         let mut missing = Vec::new();
         for (i, p) in kit.pads.iter_mut().enumerate() {
             if p.path.is_empty() {
@@ -165,13 +223,14 @@ impl Shared {
     fn load_text(&self) {
         let text = self.text.read().map(|t| t.clone()).unwrap_or_default();
         if !text.trim().is_empty() {
-            let _ = self.set_kit_text(&text);
+            let _ = self.set_session_text(&text);
         }
     }
 
     /// The editor's pad goes down / up.
     pub fn press(&self, pad: usize) {
         if pad < PADS {
+            self.pads_off.fetch_and(!(1 << pad), Ordering::AcqRel);
             self.pads_on.fetch_or(1 << pad, Ordering::AcqRel);
         }
     }
@@ -180,6 +239,11 @@ impl Shared {
         if pad < PADS {
             self.pads_off.fetch_or(1 << pad, Ordering::AcqRel);
         }
+    }
+
+    /// Which tab the editor's pads play from now on (0: drums, n: bass tab n).
+    pub fn set_tab(&self, tab: usize) {
+        self.cur_tab.store(tab, Ordering::Relaxed);
     }
 
     /// Bit n: pad n has a voice playing.
@@ -201,14 +265,32 @@ impl Shared {
         }
     }
 
-    fn keys(&self, engine: &mut DrumPad) {
+    fn deliver_tabs(&self, rack: &mut BassRack) {
+        if !self.tabs_dirty.swap(false, Ordering::Acquire) {
+            return;
+        }
+        match self.tabs_mailbox.try_lock() {
+            Ok(mut mb) => rack.swap_tabs(&mut mb),
+            Err(_) => self.tabs_dirty.store(true, Ordering::Release),
+        }
+    }
+
+    fn keys(&self, engine: &mut DrumPad, rack: &mut BassRack) {
         let (on, off) = (self.pads_on.swap(0, Ordering::AcqRel), self.pads_off.swap(0, Ordering::AcqRel));
+        let tab = self.cur_tab.load(Ordering::Relaxed);
         for n in 0..PADS {
+            let key = BASE_NOTE + n as u8;
             if on >> n & 1 == 1 {
-                engine.note_on(BASE_NOTE + n as u8, 0.9);
+                match tab {
+                    0 => engine.note_on(key, 0.9),
+                    t => rack.note_on(t - 1, key, 0.9),
+                }
             }
             if off >> n & 1 == 1 {
-                engine.note_off(BASE_NOTE + n as u8);
+                match tab {
+                    0 => engine.note_off(key),
+                    t => rack.note_off(t - 1, key),
+                }
             }
         }
     }
@@ -242,6 +324,7 @@ pub struct ErosDrumPad {
     params: Arc<DrumParams>,
     shared: Arc<Shared>,
     engine: DrumPad,
+    rack: BassRack,
     rate: f32,
 }
 
@@ -249,7 +332,7 @@ impl Default for ErosDrumPad {
     fn default() -> ErosDrumPad {
         let params = Arc::new(DrumParams::default());
         let shared = Arc::new(Shared::new(params.kit.clone()));
-        ErosDrumPad { params, shared, engine: DrumPad::new(44100.0), rate: 44100.0 }
+        ErosDrumPad { params, shared, engine: DrumPad::new(44100.0), rack: BassRack::new(44100.0), rate: 44100.0 }
     }
 }
 
@@ -291,14 +374,17 @@ impl Plugin for ErosDrumPad {
     fn activate(&mut self, _layout: &AudioIOLayout, config: &BufferConfig, _ctx: &mut impl ActivateContext<Self>) -> bool {
         self.rate = config.sample_rate;
         self.engine.set_rate(config.sample_rate);
+        self.rack.set_rate(config.sample_rate);
         // The state the host restored names the samples; they are read here, not while playing.
         self.shared.load_text();
         self.shared.deliver(&mut self.engine);
+        self.shared.deliver_tabs(&mut self.rack);
         true
     }
 
     fn reset(&mut self) {
         self.engine.all_off();
+        self.rack.all_off();
     }
 
     fn process(&mut self, buffer: &mut Buffer, aux: &mut AuxiliaryBuffers, ctx: &mut impl ProcessContext<Self>) -> ProcessStatus {
@@ -313,7 +399,8 @@ impl Plugin for ErosDrumPad {
             }
         }
         self.shared.deliver(&mut self.engine);
-        self.shared.keys(&mut self.engine);
+        self.shared.deliver_tabs(&mut self.rack);
+        self.shared.keys(&mut self.engine, &mut self.rack);
         let params = self.params.clone();
         let mut gain = 0.0;
         {
@@ -328,26 +415,36 @@ impl Plugin for ErosDrumPad {
         while let Some(ev) = ctx.next_event() {
             let t = (ev.timing() as usize).min(len);
             if t > at {
-                render(&mut self.engine, buffer, aux, at, t);
+                render(&mut self.engine, &mut self.rack, buffer, aux, at, t);
                 at = t;
             }
             match ev {
-                NoteEvent::NoteOn { key: Key::Number(note), velocity, .. } => self.engine.note_on(note, velocity),
-                NoteEvent::NoteOff { key: Key::Number(note), .. } => self.engine.note_off(note),
-                NoteEvent::MidiCC { cc: 120 | 123, .. } => self.engine.all_off(),
+                // MIDI channel 1 plays the drums, channel 2 the first bass tab, and so on.
+                NoteEvent::NoteOn { key: Key::Number(note), velocity, channel, .. } => match channel.number().unwrap_or(0) {
+                    0 => self.engine.note_on(note, velocity),
+                    c => self.rack.note_on(c as usize - 1, note, velocity),
+                },
+                NoteEvent::NoteOff { key: Key::Number(note), channel, .. } => match channel.number().unwrap_or(0) {
+                    0 => self.engine.note_off(note),
+                    c => self.rack.note_off(c as usize - 1, note),
+                },
+                NoteEvent::MidiCC { cc: 120 | 123, .. } => {
+                    self.engine.all_off();
+                    self.rack.all_off();
+                }
                 _ => {}
             }
         }
         if at < len {
-            render(&mut self.engine, buffer, aux, at, len);
+            render(&mut self.engine, &mut self.rack, buffer, aux, at, len);
         }
         self.shared.meter(&self.engine, started.elapsed().as_secs_f32() / (len as f32 / self.rate).max(1e-6));
-        if self.engine.active_voices() > 0 { ProcessStatus::KeepAlive } else { ProcessStatus::Normal }
+        if self.engine.active_voices() > 0 || self.rack.active() { ProcessStatus::KeepAlive } else { ProcessStatus::Normal }
     }
 }
 
 /// Renders frames `a..b` into the main output and the auxiliary ones.
-fn render(engine: &mut DrumPad, buffer: &mut Buffer, aux: &mut AuxiliaryBuffers, a: usize, b: usize) {
+fn render(engine: &mut DrumPad, rack: &mut BassRack, buffer: &mut Buffer, aux: &mut AuxiliaryBuffers, a: usize, b: usize) {
     let mut outs: [&mut [f32]; 2 * OUTS] = std::array::from_fn(|_| &mut [][..]);
     let mut n = 0;
     for ch in buffer.as_slice().iter_mut().take(2) {
@@ -361,6 +458,9 @@ fn render(engine: &mut DrumPad, buffer: &mut Buffer, aux: &mut AuxiliaryBuffers,
         }
     }
     engine.render(&mut outs[..n]);
+    if let [l, r, ..] = buffer.as_slice() {
+        rack.render(&mut l[a..b], &mut r[a..b]);
+    }
 }
 
 impl ClapPlugin for ErosDrumPad {
@@ -448,14 +548,52 @@ mod tests {
         let shared = Shared::new(Arc::new(RwLock::new(String::new())));
         shared.load_pad(3, &a).unwrap();
         let mut engine = DrumPad::new(48000.0);
+        let mut rack = BassRack::new(48000.0);
         shared.deliver(&mut engine);
         shared.press(3);
         shared.press(9);
-        shared.keys(&mut engine);
+        shared.keys(&mut engine, &mut rack);
         shared.meter(&engine, 0.01);
         assert_eq!(shared.lit(), 1 << 3, "only pad 4 has a sound");
         shared.release(3);
-        shared.keys(&mut engine);
+        shared.keys(&mut engine, &mut rack);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn bass_tabs_play_from_the_editor_pads_and_come_back_with_the_saved_state() {
+        let text = Arc::new(RwLock::new(String::new()));
+        let shared = Shared::new(text.clone());
+        let patch = os_dsp::bass::factory().into_iter().next().unwrap();
+        shared.edit_tabs(|t| {
+            let mut tab = BassTab::new(patch.clone());
+            tab.root = 30;
+            t.push(tab);
+        });
+        let (mut engine, mut rack) = (DrumPad::new(48000.0), BassRack::new(48000.0));
+        shared.deliver_tabs(&mut rack);
+        assert_eq!(rack.tabs().len(), 1);
+        shared.set_tab(1);
+        shared.press(4);
+        shared.keys(&mut engine, &mut rack);
+        assert_eq!(engine.active_voices(), 0, "the pad played the bass tab, not the drums");
+        assert!(rack.active());
+        let (mut l, mut r) = (vec![0.0; 4800], vec![0.0; 4800]);
+        rack.render(&mut l, &mut r);
+        assert!(l.iter().any(|v| v.abs() > 0.01));
+        // The state the host saves holds the tabs, and a new instance gets them back.
+        let saved = text.read().unwrap().clone();
+        assert!(saved.contains("[tab]") && saved.contains("root = 30"));
+        let again = Shared::new(Arc::new(RwLock::new(saved)));
+        again.load_text();
+        assert_eq!(again.tabs()[0].root, 30);
+        assert_eq!(again.tabs()[0].patch, patch);
+        // A kit loaded alone leaves the tabs as they are; a session replaces them.
+        again.set_kit_text("name = Solo\n").unwrap();
+        assert_eq!(again.tabs().len(), 1);
+        again.set_session_text("name = Solo\n[tab]\nroot = 40\n[patch]\nname = x\n").unwrap();
+        assert_eq!(again.tabs()[0].root, 40);
+        again.edit_tabs(|t| t.resize(9, BassTab::new(patch.clone())));
+        assert_eq!(again.tabs().len(), MAX_TABS);
     }
 }
