@@ -1186,3 +1186,15 @@ Built-in bass instrument (spec: `Instruments/EROS_BASS.md`), next to Eros Sample
 - Not done: resynthesis from audio (`Audio -> .ebass`), "Send to Eros DrumPad" and its Chrome-style tab (there is no
   Eros DrumPad yet), piano-roll slide notes through the host link, SIMD dispatch, the low-frequency oscilloscope and the
   harmonics analyser, the `.ebass` browser (the Presets list has the categories as folders). Not listened to by ear.
+
+## Eros DrumPad (EROS_DRUMPAD, phase 1: engine + plugin)
+
+- `crates/os-dsp/src/drumpad.rs`: 16 pads (key 36 + n), 32 voices, per-pad volume/pan/pitch, start/end, fades, ADSR, LP/HP/BP filter, reverse,
+  choke groups (+ cut itself), gate mode, sample-accurate note repeat (1/8, 1/16, 1/32, triplets, follows the tempo), 8 stereo outputs,
+  `.edrumkit` text (`Kit::to_text/from_text`). 8 tests.
+- `plugins/eros-drumpad`: VST3/CLAP, built in (`Eros DrumPad`). Host-automatable master gain and each pad's volume/pan/pitch; the rest of the kit is saved
+  in the state as `.edrumkit` text with the samples' paths (read again on activation, never on the audio thread); multi-out (main + 7 stereo aux).
+  3 tests (defaults, load -> audio thread -> saved text -> restore, editor pads and lights).
+- Tested: `cargo test -p os-dsp drumpad`, `cargo test -p eros-drumpad --features linked`, os-session lib (229 pass), clippy clean.
+- NOT done yet: the editor (phase 2: 4x4 grid, tabs, side column), Bass/808/Log Drum tabs, Scale Highlighting, `.drumsession`, side browser (phase 3).
+  Never run in a real host or by ear; no Host Bridge / theme sync / runtime SIMD dispatch exists.

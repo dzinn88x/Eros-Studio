@@ -379,9 +379,11 @@ pub fn builtin() -> Vec<Available> {
     static LIB: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
     static SYNTH: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
     static BASS: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
+    static DRUMPAD: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
     let mut all = linked(&LIB, &lemon_sampler::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, LEMON_SAMPLER);
     all.extend(linked(&SYNTH, &eros_synth::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, EROS_SYNTH));
     all.extend(linked(&BASS, &eros_bass::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, EROS_BASS));
+    all.extend(linked(&DRUMPAD, &eros_drumpad::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, EROS_DRUMPAD));
     all
 }
 
@@ -1215,6 +1217,7 @@ pub const LEMON_SAMPLER: &str = "Eros Sampler";
 pub const EROS_SYNTH: &str = "Eros Synth";
 /// Name of Eros Studio's bass instrument (808, bass and log drum; built in).
 pub const EROS_BASS: &str = "Eros Bass";
+pub const EROS_DRUMPAD: &str = "Eros DrumPad";
 /// A plugin name as it is now: an earlier name of a built-in plugin (`OLD_NAMES`: projects, presets and scripts made
 /// before a rename still say it; the class ids did not change) is the current one.
 pub fn canonical_name(name: &str) -> &str {
