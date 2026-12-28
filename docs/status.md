@@ -1223,6 +1223,11 @@ Built-in bass instrument (spec: `Instruments/EROS_BASS.md`), next to Eros Sample
 - `plugins/eros-drum`: VST3/CLAP built in ("Eros Drum"); host-automatable master gain + each pad's volume/pan; kit in the state; `Shared::load_audio` (audio ->
   sound, off the audio thread), `Shared::export_to_drumpad` (renders every pad to WAV + writes an Eros DrumPad `.edrumkit` of samples, hats choke each
   other). Tests: engine 7, plugin 4; os-session lib 229 pass; clippy clean.
-- NOT done: editor (phase 2: grid of lit pads, envelope editors, category chooser, conversion indicator, Create .edrumkit / -> DrumPad buttons), automatic
+- Phase 2 (editor, `plugins/eros-drum/src/editor.rs`, Linux/macOS): 4x4 grid of pads that light while they sound, each with the shape of its sound drawn by the
+  engine; column of the selected pad: type chip (changing it starts from that type's settings, keeps name/level/pan/out), the sound's shape with its length, only the
+  knobs that matter for the type (drag, Shift fine, wheel, double-click resets), host volume/pan, Melodic, Choke, Out, Hear; "Audio..." / browser turns a recording
+  into the sound on another thread (dot on the pad + "analysing" text); Save sound (`.edrum`), Save kit (`.edrumkit`, kits folder `~/.local/share/eros-studio/drumkits`),
+  "-> DrumPad" (WAVs + sample kit under `for DrumPad/`). 6 editor tests, picture checked. The envelope is shown, not edited by dragging its points.
+- NOT done: dragging points of the pitch/amplitude envelopes, automatic
   "send to open DrumPad" (no Host Bridge: export writes files instead), `.erythm` patterns, `.emodule` input, kit indexing in a default kits folder.
   Nothing heard or opened in a real host. The old Eros Drum Sampler stays (it was not removed).
