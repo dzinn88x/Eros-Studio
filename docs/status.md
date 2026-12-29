@@ -1250,3 +1250,8 @@ Scope chosen with the user: a formant (source-filter) voice with notes and sylla
 - Tests: engine 6, plugin 6; os-session lib 229 pass; clippy clean.
 - Caveat: it sounds like a formant synthesizer (a voice, not a human one); nothing was listened to. Extraction is a heuristic tested on the engine's own voice, not on real recordings.
 - NOT done yet: the editor (Timbre tab, Sample tab with note blocks / lyrics / NewTone-style editing), `.erythm` note generator, background-voice arranger from the beat map, scale snapping from the project.
+
+### Eros Voice, fase 2b: partitura (Sample tab, sem editor ainda)
+- `os_dsp::voice_score`: `Score` (notas com início/duração em tempos, altura, velocidade, texto), escala + snap, `distribute_lyric`, notas-fantasma (terça/quinta da escala), gerador de fluxos (Pop, Balada, Rap, Trap, Reggaeton) por seed, formato texto `.escore`-like (`note = start len pitch vel text`). 4 testes.
+- Plugin: `score` persistido no estado; `Shared::edit_score`/`score()`; a thread de áudio toca as notas sincronizadas com a posição em tempos do host (início/pulo de posição silencia, ataque/fim com offset de amostra). Nota sem texto usa a próxima sílaba da letra; harmonias valem também para a partitura. 7 testes.
+- Testado: `cargo test -p os-dsp --lib voice` e `cargo test -p eros-voice --features linked`, clippy `-D warnings`. NÃO testado: reprodução da partitura num host real (o `process` com transporte só foi verificado por compilação e pela lógica do mailbox, não por áudio).

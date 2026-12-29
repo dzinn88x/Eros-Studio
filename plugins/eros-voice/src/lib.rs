@@ -18,6 +18,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use nice_plug::midi::Key;
 use nice_plug::prelude::*;
 use os_dsp::voice::{extract, Profile, Singer, Syllable, Voicing};
+use os_dsp::voice_score::Score;
 
 pub const NAME_SHOWN: &str = "Eros Voice";
 /// Lead voices at once; each can bring two harmony voices.
@@ -75,6 +76,9 @@ pub struct VoiceParams {
     pub profile: Arc<RwLock<String>>,
     #[persist = "lyric"]
     pub lyric: Arc<RwLock<String>>,
+    /// The notes of the Sample tab (the score's text).
+    #[persist = "score"]
+    pub score: Arc<RwLock<String>>,
 }
 
 impl Default for VoiceParams {
@@ -90,6 +94,7 @@ impl Default for VoiceParams {
             harmony_mix: FloatParam::new("Harmony level", 0.6, FloatRange::Linear { min: 0.0, max: 1.0 }).with_value_to_string(Arc::new(|v| format!("{:.0} %", v * 100.0))),
             profile: Arc::new(RwLock::new(String::new())),
             lyric: Arc::new(RwLock::new(String::new())),
+            score: Arc::new(RwLock::new(String::new())),
         }
     }
 }
@@ -110,6 +115,19 @@ impl VoiceParams {
 
 pub const DEFAULT_LYRIC: &str = "la";
 
+/// The most notes the Sample tab plays.
+pub const MAX_NOTES: usize = 512;
+
+/// A note of the score as the audio thread plays it.
+#[derive(Clone, Copy)]
+pub struct PlayNote {
+    pub start: f32,
+    pub end: f32,
+    pub pitch: u8,
+    pub vel: f32,
+    pub syl: Option<Syllable>,
+}
+
 /// What the editor and the audio thread share.
 pub struct Shared {
     profile: Mutex<Profile>,
@@ -119,13 +137,19 @@ pub struct Shared {
     lyric_dirty: AtomicBool,
     profile_text: Arc<RwLock<String>>,
     lyric_text: Arc<RwLock<String>>,
+    score: Mutex<Score>,
+    score_text: Arc<RwLock<String>>,
+    play_mailbox: Mutex<Vec<PlayNote>>,
+    play_dirty: AtomicBool,
+    /// Where the host's playhead is (beats, as bits), for the editor.
+    beat: AtomicU32,
     /// Which syllable is next (for the editor's marker), and how many voices sing.
     next: AtomicU32,
     voices: AtomicU32,
 }
 
 impl Shared {
-    pub fn new(profile_text: Arc<RwLock<String>>, lyric_text: Arc<RwLock<String>>) -> Shared {
+    pub fn new(profile_text: Arc<RwLock<String>>, lyric_text: Arc<RwLock<String>>, score_text: Arc<RwLock<String>>) -> Shared {
         let profile = Profile::new("Voice");
         Shared {
             voicing: Mutex::new(profile.v),
@@ -135,6 +159,11 @@ impl Shared {
             lyric_dirty: AtomicBool::new(true),
             profile_text,
             lyric_text,
+            score: Mutex::new(Score::default()),
+            score_text,
+            play_mailbox: Mutex::new(Vec::new()),
+            play_dirty: AtomicBool::new(false),
+            beat: AtomicU32::new(0),
             next: AtomicU32::new(0),
             voices: AtomicU32::new(0),
         }
@@ -194,7 +223,51 @@ impl Shared {
         self.voices.load(Ordering::Relaxed)
     }
 
+    pub fn score(&self) -> Score {
+        self.score.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+
+    /// Changes the score (`f` edits it); it is saved in the state and handed to the audio thread.
+    pub fn edit_score(&self, f: impl FnOnce(&mut Score)) {
+        let Ok(mut sc) = self.score.lock() else { return };
+        f(&mut sc);
+        sc.notes.truncate(MAX_NOTES);
+        sc.sort();
+        if let Ok(mut t) = self.score_text.write() {
+            *t = sc.to_text();
+        }
+        let notes: Vec<PlayNote> = sc
+            .notes
+            .iter()
+            .map(|n| PlayNote { start: n.start, end: n.start + n.len, pitch: n.pitch, vel: n.vel, syl: Syllable::parse(&n.text) })
+            .collect();
+        if let Ok(mut mb) = self.play_mailbox.lock() {
+            *mb = notes;
+        }
+        self.play_dirty.store(true, Ordering::Release);
+    }
+
+    /// The host's playhead in beats (0 when stopped).
+    pub fn beat(&self) -> f32 {
+        f32::from_bits(self.beat.load(Ordering::Relaxed))
+    }
+
+    fn deliver_notes(&self, into: &mut Vec<PlayNote>) {
+        if !self.play_dirty.swap(false, Ordering::Acquire) {
+            return;
+        }
+        match self.play_mailbox.try_lock() {
+            Ok(mut mb) => std::mem::swap(into, &mut mb),
+            Err(_) => self.play_dirty.store(true, Ordering::Release),
+        }
+    }
+
     fn load_state(&self) {
+        let text = self.score_text.read().map(|t| t.clone()).unwrap_or_default();
+        if !text.trim().is_empty() {
+            let (score, _) = Score::from_text(&text);
+            self.edit_score(|s| *s = score);
+        }
         let text = self.profile_text.read().map(|t| t.clone()).unwrap_or_default();
         if !text.trim().is_empty() {
             self.set_profile(Profile::from_text(&text).0);
@@ -231,6 +304,14 @@ impl Shared {
     }
 }
 
+/// What happens at a time within a block.
+#[derive(Clone, Copy)]
+enum Ev {
+    On(u8, f32, Option<Syllable>),
+    Off(u8),
+    AllOff,
+}
+
 /// A lead voice and its two harmony voices.
 #[derive(Clone, Copy)]
 struct Lead {
@@ -247,6 +328,13 @@ pub struct ErosVoice {
     shared: Arc<Shared>,
     leads: [Lead; LEADS],
     syllables: Vec<Syllable>,
+    play: Vec<PlayNote>,
+    /// Score notes that have started and not ended: (pitch, end beat).
+    sounding: Vec<(u8, f32)>,
+    events: Vec<(usize, Ev)>,
+    next_note: usize,
+    was_playing: bool,
+    expect_beat: f64,
     pos: usize,
     clock: u32,
     rate: f32,
@@ -256,10 +344,10 @@ pub struct ErosVoice {
 impl Default for ErosVoice {
     fn default() -> ErosVoice {
         let params = Arc::new(VoiceParams::default());
-        let shared = Arc::new(Shared::new(params.profile.clone(), params.lyric.clone()));
+        let shared = Arc::new(Shared::new(params.profile.clone(), params.lyric.clone(), params.score.clone()));
         let s = Singer::new(44100.0);
         let lead = Lead { key: 0, held: false, age: 0, singers: [s; 3], harm: [false; 2] };
-        ErosVoice { params, shared, leads: [lead; LEADS], syllables: Vec::with_capacity(512), pos: 0, clock: 0, rate: 44100.0, last_voicing: Voicing::default() }
+        ErosVoice { params, shared, leads: [lead; LEADS], syllables: Vec::with_capacity(512), play: Vec::with_capacity(MAX_NOTES), sounding: Vec::with_capacity(32), events: Vec::with_capacity(1024), next_note: 0, was_playing: false, expect_beat: 0.0, pos: 0, clock: 0, rate: 44100.0, last_voicing: Voicing::default() }
     }
 }
 
@@ -280,16 +368,22 @@ fn pan_gains(pan: f32) -> (f32, f32) {
 }
 
 impl ErosVoice {
-    fn note_on(&mut self, key: u8, vel: f32) {
+    fn note_on(&mut self, key: u8, vel: f32, syl: Option<Syllable>) {
         if self.syllables.is_empty() {
             return;
         }
         // A free voice, or the oldest.
         let i = self.leads.iter().position(|l| !l.singers[0].active()).unwrap_or_else(|| (0..LEADS).min_by_key(|i| self.leads[*i].age).unwrap_or(0));
         self.clock = self.clock.wrapping_add(1);
-        let syl = self.syllables[self.pos % self.syllables.len()];
-        self.pos = (self.pos + 1) % self.syllables.len();
-        self.shared.next.store(self.pos as u32, Ordering::Relaxed);
+        let syl = match syl {
+            Some(s) => s,
+            None => {
+                let s = self.syllables[self.pos % self.syllables.len()];
+                self.pos = (self.pos + 1) % self.syllables.len();
+                self.shared.next.store(self.pos as u32, Ordering::Relaxed);
+                s
+            }
+        };
         let hz = os_dsp::voice::hz_of(key);
         let harm = self.params.harmony.value().intervals();
         let mix = self.params.harmony_mix.value();
@@ -425,9 +519,73 @@ impl Plugin for ErosVoice {
             let v = self.params.voicing(&base);
             self.set_voicing(&v, bpm);
         }
-        let mut at = 0;
+        // The block's events: the host's MIDI and the notes of the score, in time order.
+        self.shared.deliver_notes(&mut self.play);
+        self.events.clear();
         while let Some(ev) = ctx.next_event() {
             let t = (ev.timing() as usize).min(len);
+            match ev {
+                NoteEvent::NoteOn { key: Key::Number(note), velocity, .. } => self.events.push((t, Ev::On(note, velocity, None))),
+                NoteEvent::NoteOff { key: Key::Number(note), .. } => self.events.push((t, Ev::Off(note))),
+                NoteEvent::MidiCC { cc: 120 | 123, .. } => self.events.push((t, Ev::AllOff)),
+                _ => {}
+            }
+        }
+        let transport = ctx.transport();
+        let playing = transport.playing;
+        if let (true, Some(beat0)) = (playing, transport.pos_beats()) {
+            let per_sample = f64::from(bpm) / 60.0 / f64::from(self.rate);
+            let beat1 = beat0 + len as f64 * per_sample;
+            self.shared.beat.store((beat0 as f32).to_bits(), Ordering::Relaxed);
+            if !self.was_playing || (beat0 - self.expect_beat).abs() > 0.02 {
+                // Started or jumped: silence the score's notes and find the first one still to come.
+                if !self.sounding.is_empty() {
+                    self.events.push((0, Ev::AllOff));
+                    self.sounding.clear();
+                }
+                self.next_note = self.play.partition_point(|n| f64::from(n.start) < beat0 - 1e-4);
+            }
+            for i in (0..self.sounding.len()).rev() {
+                let (pitch, end) = self.sounding[i];
+                if f64::from(end) < beat1 {
+                    let t = (((f64::from(end) - beat0) / per_sample).max(0.0) as usize).min(len);
+                    self.events.push((t, Ev::Off(pitch)));
+                    self.sounding.swap_remove(i);
+                }
+            }
+            while let Some(n) = self.play.get(self.next_note) {
+                if f64::from(n.start) >= beat1 {
+                    break;
+                }
+                let t = (((f64::from(n.start) - beat0) / per_sample).max(0.0) as usize).min(len);
+                self.events.push((t, Ev::On(n.pitch, n.vel, n.syl)));
+                if self.sounding.len() < 32 {
+                    self.sounding.push((n.pitch, n.end));
+                }
+                self.next_note += 1;
+            }
+            // a note that is both started and ended inside this block
+            for i in (0..self.sounding.len()).rev() {
+                let (pitch, end) = self.sounding[i];
+                if f64::from(end) < beat1 {
+                    let t = (((f64::from(end) - beat0) / per_sample).max(0.0) as usize).min(len);
+                    self.events.push((t.max(1).min(len), Ev::Off(pitch)));
+                    self.sounding.swap_remove(i);
+                }
+            }
+            self.expect_beat = beat1;
+        } else {
+            if self.was_playing && !self.sounding.is_empty() {
+                self.events.push((0, Ev::AllOff));
+                self.sounding.clear();
+            }
+            self.shared.beat.store(0, Ordering::Relaxed);
+        }
+        self.was_playing = playing;
+        self.events.sort_unstable_by_key(|(t, _)| *t);
+        let mut at = 0;
+        for i in 0..self.events.len() {
+            let (t, ev) = self.events[i];
             if t > at {
                 if let [l, r, ..] = buffer.as_slice() {
                     self.render(&mut l[at..t], &mut r[at..t]);
@@ -435,10 +593,9 @@ impl Plugin for ErosVoice {
                 at = t;
             }
             match ev {
-                NoteEvent::NoteOn { key: Key::Number(note), velocity, .. } => self.note_on(note, velocity),
-                NoteEvent::NoteOff { key: Key::Number(note), .. } => self.note_off(note),
-                NoteEvent::MidiCC { cc: 120 | 123, .. } => self.all_off(),
-                _ => {}
+                Ev::On(note, velocity, syl) => self.note_on(note, velocity, syl),
+                Ev::Off(note) => self.note_off(note),
+                Ev::AllOff => self.all_off(),
             }
         }
         if at < len
@@ -478,7 +635,7 @@ mod tests {
 
     fn shared() -> (Shared, Arc<RwLock<String>>, Arc<RwLock<String>>) {
         let (p, l) = (Arc::new(RwLock::new(String::new())), Arc::new(RwLock::new(String::new())));
-        (Shared::new(p.clone(), l.clone()), p, l)
+        (Shared::new(p.clone(), l.clone(), Arc::new(RwLock::new(String::new()))), p, l)
     }
 
     fn plugin() -> ErosVoice {
@@ -507,7 +664,7 @@ mod tests {
         assert_eq!(v.syllables.len(), 2);
         assert_eq!(v.shared.syllable_count(), 2);
         for n in [60u8, 62, 64] {
-            v.note_on(n, 0.9);
+            v.note_on(n, 0.9, None);
             let _ = render_secs(&mut v, 0.05);
             v.note_off(n);
         }
@@ -520,9 +677,27 @@ mod tests {
     }
 
     #[test]
+    fn the_score_is_saved_in_the_state_and_reaches_the_audio_thread_in_order() {
+        let mut v = plugin();
+        v.shared.edit_score(|sc| {
+            sc.notes.push(os_dsp::voice_score::ScoreNote { start: 2.0, len: 1.0, pitch: 64, vel: 0.8, text: "mi".into() });
+            sc.notes.push(os_dsp::voice_score::ScoreNote { start: 0.0, len: 1.0, pitch: 60, vel: 0.8, text: String::new() });
+        });
+        v.shared.deliver_notes(&mut v.play);
+        assert_eq!(v.play.len(), 2);
+        assert_eq!(v.play[0].pitch, 60, "sorted by start");
+        assert!(v.play[0].syl.is_none(), "an empty text takes the next syllable of the lyric");
+        assert!(v.play[1].syl.is_some());
+        let saved = v.params.score.read().unwrap().clone();
+        let again = Shared::new(Arc::new(RwLock::new(String::new())), Arc::new(RwLock::new(String::new())), Arc::new(RwLock::new(saved)));
+        again.load_state();
+        assert_eq!(again.score().notes.len(), 2);
+    }
+
+    #[test]
     fn a_note_sings_at_its_pitch_and_harmony_adds_voices_to_both_sides() {
         let mut v = plugin();
-        v.note_on(69, 0.9);
+        v.note_on(69, 0.9, None);
         let (l, r) = render_secs(&mut v, 0.6);
         let mid = 20000;
         let f = os_dsp::pitch::yin(&l[mid..mid + 4096], 44100).unwrap();
@@ -532,7 +707,7 @@ mod tests {
         v.all_off();
         // With a triad, the right side differs from the left (third left, fifth right) and there is more sound.
         v.params = Arc::new(VoiceParams { harmony: EnumParam::new("Harmony", Harmony::Triad), ..VoiceParams::default() });
-        v.note_on(69, 0.9);
+        v.note_on(69, 0.9, None);
         let (l2, r2) = render_secs(&mut v, 0.6);
         let (e2l, e2r): (f32, f32) = (l2.iter().map(|x| x * x).sum(), r2.iter().map(|x| x * x).sum());
         assert!(e2l + e2r > 1.2 * (el + er), "the harmony voices add sound");
@@ -544,7 +719,7 @@ mod tests {
     fn notes_end_voices_are_stolen_and_a_stopped_voice_is_silent() {
         let mut v = plugin();
         for k in 0..6u8 {
-            v.note_on(60 + k, 0.8);
+            v.note_on(60 + k, 0.8, None);
         }
         assert_eq!(v.leads.iter().filter(|l| l.singers[0].active()).count(), LEADS, "four lead voices at most");
         v.note_off(63);
@@ -565,7 +740,7 @@ mod tests {
             pr.v.shift = 3.0;
         });
         sh.set_lyric("ba-ba-ba");
-        let (again, _, _) = (Shared::new(p.clone(), l.clone()), 0, 0);
+        let again = Shared::new(p.clone(), l.clone(), Arc::new(RwLock::new(String::new())));
         again.load_state();
         assert_eq!((again.profile().name.as_str(), again.profile().v.shift), ("Alto", 3.0));
         assert_eq!(again.syllable_count(), 3);
