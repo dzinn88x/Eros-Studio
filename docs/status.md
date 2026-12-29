@@ -1231,3 +1231,22 @@ Built-in bass instrument (spec: `Instruments/EROS_BASS.md`), next to Eros Sample
 - NOT done: dragging points of the pitch/amplitude envelopes, automatic
   "send to open DrumPad" (no Host Bridge: export writes files instead), `.erythm` patterns, `.emodule` input, kit indexing in a default kits folder.
   Nothing heard or opened in a real host. The old Eros Drum Sampler stays (it was not removed).
+
+## Eros Voice (EROS_VOICE, phase 1: formant voice engine + plugin)
+
+Scope chosen with the user: a formant (source-filter) voice with notes and syllables, `.evoice` and voice extraction from a recording. NOT done, on purpose:
+`.onnx` models (no runtime or models in the repo), neural cloning, text-to-speech in any language, anything that needs the Host Bridge.
+
+- `crates/os-dsp/src/voice.rs`: glottal pulse (Rosenberg) + breath noise into five parallel formant filters whose frequencies glide between phonemes. Vowels a e i o u
+  (+ open é ó), nasals m n, liquids l r, fricatives s x(ʃ) f h z j(ʒ) v, stops p t k b d g (closure, burst, aspiration). `Syllable::parse("chá")` reads Portuguese-like
+  spelling (ch, lh, nh, ç, qu/gu, c/g before e/i, accents) into onset, vowel (as long as the note) and coda; `Syllable::lyric("la-la-lá mi ra")`.
+  `Voicing`/`Profile` (`.evoice` text): formant shift (vocal tract size), breath, growl, bright, glottal opening, vibrato (free Hz or cycles per beat so it follows the tempo),
+  glide, per-formant tract shape, bandwidth, speed. `Singer` = one voice, legato glide between notes. `render_phrase` for offline use.
+  `extract(left, right, rate, name)`: LPC formants of the voiced frames (decimated to ~11 kHz, 12 poles), each frame matched to the closest reference vowel up to one scale
+  (= formant shift) plus a per-formant shape; breathiness from the noisiness of the pitch periods (calibrated on the engine's own voice); brightness from spectral tilt. Audio not kept.
+- `plugins/eros-voice`: VST3/CLAP built in. Every note-on sings the next syllable of the lyric (starts again at the end); 4 lead voices, each with up to 2 harmony voices
+  (third, fifth, octave, triad, octave down), spread left/right with their own formant shift, detune and air. Host controls Formant / Breath / Growl / Bright are added to the profile;
+  gain, harmony type and level. Profile and lyric are saved in the state; `Shared::voice_from_file` reads a recording's voice off the audio thread. Tempo from the transport.
+- Tests: engine 6, plugin 6; os-session lib 229 pass; clippy clean.
+- Caveat: it sounds like a formant synthesizer (a voice, not a human one); nothing was listened to. Extraction is a heuristic tested on the engine's own voice, not on real recordings.
+- NOT done yet: the editor (Timbre tab, Sample tab with note blocks / lyrics / NewTone-style editing), `.erythm` note generator, background-voice arranger from the beat map, scale snapping from the project.

@@ -30,6 +30,7 @@ pub mod lego_tools;
 pub mod drumpad;
 pub mod rack;
 pub mod drumsynth;
+pub mod voice;
 pub mod bass;
 pub mod channel_filter;
 pub mod curve;
