@@ -32,6 +32,7 @@ pub mod rack;
 pub mod drumsynth;
 pub mod voice;
 pub mod voice_score;
+pub mod acoustic;
 pub mod bass;
 pub mod channel_filter;
 pub mod curve;
