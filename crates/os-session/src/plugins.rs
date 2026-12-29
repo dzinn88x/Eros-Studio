@@ -382,12 +382,14 @@ pub fn builtin() -> Vec<Available> {
     static DRUMPAD: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
     static DRUM: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
     static VOICE: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
+    static ACOUSTIC: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
     let mut all = linked(&LIB, &lemon_sampler::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, LEMON_SAMPLER);
     all.extend(linked(&SYNTH, &eros_synth::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, EROS_SYNTH));
     all.extend(linked(&BASS, &eros_bass::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, EROS_BASS));
     all.extend(linked(&DRUMPAD, &eros_drumpad::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, EROS_DRUMPAD));
     all.extend(linked(&DRUM, &eros_drum::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, EROS_DRUM));
     all.extend(linked(&VOICE, &eros_voice::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, EROS_VOICE));
+    all.extend(linked(&ACOUSTIC, &eros_acoustic::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, EROS_ACOUSTIC));
     all
 }
 
@@ -1224,6 +1226,7 @@ pub const EROS_BASS: &str = "Eros Bass";
 pub const EROS_DRUMPAD: &str = "Eros DrumPad";
 pub const EROS_DRUM: &str = "Eros Drum";
 pub const EROS_VOICE: &str = "Eros Voice";
+pub const EROS_ACOUSTIC: &str = "Eros Acoustic";
 /// A plugin name as it is now: an earlier name of a built-in plugin (`OLD_NAMES`: projects, presets and scripts made
 /// before a rename still say it; the class ids did not change) is the current one.
 pub fn canonical_name(name: &str) -> &str {

@@ -602,6 +602,44 @@ fn loop_for(f: f32, art: Art, patch: &Patch, rate: f32) -> LoopSet {
     LoopSet { a, c, g, d }
 }
 
+/// The modes of the body of `p`: (Hz, T60, gain), after its kind, size and wood.
+pub fn body_modes(p: &Patch) -> [(f32, f32, f32); MODES] {
+    let (fs, ds) = p.body.scales();
+    let size = 2f32.powf(-p.v[SIZE] * 0.5);
+    let mut out = BODY;
+    for (i, m) in out.iter_mut().enumerate() {
+        let pos = i as f32 / (MODES - 1) as f32 * 2.0 - 1.0;
+        let tilt = 2f32.powf((p.v[WOOD] - 0.5) * 2.0 * pos);
+        *m = (m.0 * fs * size, m.1 * ds, m.2 * tilt);
+    }
+    out
+}
+
+/// The body's response, for a picture: `points` values from 50 Hz to 8 kHz (log spaced), the strongest being 1.
+pub fn body_curve(p: &Patch, points: usize) -> Vec<f32> {
+    let modes = body_modes(p);
+    let mut v: Vec<f32> = (0..points)
+        .map(|k| {
+            let f = 50.0 * (8000.0f32 / 50.0).powf(k as f32 / (points.max(2) - 1) as f32);
+            modes
+                .iter()
+                .map(|(f0, t60, g)| {
+                    let q = (std::f32::consts::PI * f0 * t60 / 6.9).max(0.7);
+                    g / (1.0 + (q * (f / f0 - f0 / f)).powi(2)).sqrt()
+                })
+                .sum::<f32>()
+        })
+        .collect();
+    let max = v.iter().copied().fold(1e-6, f32::max);
+    for x in &mut v {
+        *x /= max;
+    }
+    if p.body == BodyKind::None || p.v[BODYMIX] <= 0.0 {
+        v.fill(0.0);
+    }
+    v
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Which string plays what
 
@@ -758,12 +796,15 @@ impl Engine {
 
     /// Takes a patch. A different instrument silences the strings; the same one changes only what the numbers change.
     pub fn set_patch(&mut self, p: &Patch) {
-        if *p == self.patch {
+        if p.v == self.patch.v && p.instrument == self.patch.instrument && p.body == self.patch.body {
             return;
         }
         let new_inst = p.instrument != self.patch.instrument;
         let body_changed = p.body != self.patch.body || p.v[SIZE] != self.patch.v[SIZE] || p.v[WOOD] != self.patch.v[WOOD] || p.v[MIC] != self.patch.v[MIC];
-        self.patch = p.clone();
+        // The numbers only: copying the names would allocate, and this runs on the audio thread.
+        self.patch.v = p.v;
+        self.patch.instrument = p.instrument;
+        self.patch.body = p.body;
         if new_inst {
             self.all_off();
             self.configure(p);
@@ -775,13 +816,9 @@ impl Engine {
     }
 
     fn update_body(&mut self, p: &Patch) {
-        let (fs, ds) = p.body.scales();
-        let size = 2f32.powf(-p.v[SIZE] * 0.5);
-        for (i, (f, t60, g)) in BODY.iter().enumerate() {
-            let pos = i as f32 / (MODES - 1) as f32 * 2.0 - 1.0;
-            let tilt = 2f32.powf((p.v[WOOD] - 0.5) * 2.0 * pos);
-            self.body_l[i] = Res::make(f * fs * size, t60 * ds, g * tilt, self.rate);
-            self.body_r[i] = Res::make(f * fs * size * 1.011, t60 * ds, g * tilt, self.rate);
+        for (i, (f, t60, g)) in body_modes(p).iter().enumerate() {
+            self.body_l[i] = Res::make(*f, *t60, *g, self.rate);
+            self.body_r[i] = Res::make(*f * 1.011, *t60, *g, self.rate);
         }
         // a distant microphone hears less of the highs
         let cutoff = 12000.0 - 8000.0 * p.v[MIC];
