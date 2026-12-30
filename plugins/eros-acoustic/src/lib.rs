@@ -5,6 +5,7 @@
 //! Eros Acoustic: plucked and strummed string instruments (nylon, steel and clean guitar, acoustic bass, harp, ukulele) by physical
 //! modelling, with no samples. The engine is `os_dsp::acoustic`; the sound is a patch (`.eacoustic`, a few hundred bytes) saved in the
 //! state. The host's controls move the patch's own values (Pick pos, Body size, Fret noise, Strum, Brightness, Decay, Mic, Ambience).
+//! Struck instruments (piano, electric piano, marimba, vibraphone, kalimba) play every note at once; the pedal (CC 64) lifts the dampers.
 //! MIDI: notes 12 to 16 are keyswitches (Normal, Palm mute, Harmonic, Slide, Legato), notes that arrive together are strummed over the
 //! instrument's real strings, the sustain pedal lets the strings ring.
 
@@ -208,6 +209,11 @@ impl Shared {
             (Instrument::Ukulele, false) => &[69],
             (Instrument::Harp, true) => &[48, 55, 60, 64, 67, 72],
             (Instrument::Harp, false) => &[64],
+            (Instrument::Piano | Instrument::EPiano, true) => &[48, 60, 64, 67, 72],
+            (Instrument::Marimba | Instrument::Vibes, true) => &[60, 64, 67, 72],
+            (Instrument::Kalimba, true) => &[67, 72, 76, 79],
+            (Instrument::Piano | Instrument::EPiano | Instrument::Marimba | Instrument::Vibes, false) => &[60],
+            (Instrument::Kalimba, false) => &[72],
             (_, true) => &[40, 47, 52, 56, 59, 64],
             (_, false) => &[52],
         }

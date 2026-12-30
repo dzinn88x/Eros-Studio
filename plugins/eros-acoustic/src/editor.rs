@@ -37,9 +37,25 @@ const STRING: Color = Color::rgb(0xe8d9b0);
 const ROW: f32 = 22.0;
 const KNOB: f32 = 46.0;
 
-/// The patch's knobs in the two rows (the strum direction is a chip).
+/// The patch's knobs in the two rows (the strum direction is a chip); the struck instruments have no strum or fret.
 const ROW1: [usize; 7] = [ac::DECAY, ac::BRIGHT, ac::STIFF, ac::PICK, ac::HARD, ac::NOISE, ac::FRET];
 const ROW2: [usize; 7] = [ac::STRUM, ac::SIZE, ac::WOOD, ac::MIC, ac::AMB, ac::BODYMIX, ac::SPREAD];
+const ROW1_STRUCK: [usize; 7] = [ac::DECAY, ac::BRIGHT, ac::STIFF, ac::PICK, ac::HARD, ac::NOISE, ac::UNISON];
+const ROW2_STRUCK: [usize; 7] = [ac::SYMP, ac::SIZE, ac::WOOD, ac::MIC, ac::AMB, ac::BODYMIX, ac::SPREAD];
+
+/// What a knob is called for an instrument.
+fn label_of(inst: Instrument, i: usize) -> &'static str {
+    if !inst.struck() {
+        return INFO[i].label;
+    }
+    match i {
+        ac::PICK => "Strike pos",
+        ac::HARD => "Hammer",
+        ac::NOISE => "Key noise",
+        ac::STIFF if inst.modal() => "Stiffness",
+        _ => INFO[i].label,
+    }
+}
 const HOST: [(&str, &str); 8] = [
     ("pick", "Pick pos"),
     ("size", "Body size"),
@@ -106,6 +122,7 @@ fn value_text(i: usize, v: f32) -> String {
     match i {
         ac::STRUM => format!("{v:.0} ms"),
         ac::PICK => format!("{:.0} %", v * 100.0),
+        ac::UNISON => format!("{:.1} ct", v * 4.0),
         ac::SIZE => format!("{v:+.2}"),
         _ => format!("{:.0} %", v * 100.0),
     }
@@ -228,22 +245,28 @@ impl AcousticUi {
         let p = self.patch.clone();
         self.chip(c, Rect::new(14.0, 254.0, 190.0, ROW), &format!("Instrument: {}", p.instrument.name()), None, Act::Instrument);
         self.chip(c, Rect::new(210.0, 254.0, 190.0, ROW), &format!("Body: {}", p.body.name()), None, Act::Body);
-        let dir = ["Alternate", "Down", "Up"][(p.v[ac::DIR].round() as usize).min(2)];
-        self.chip(c, Rect::new(406.0, 254.0, 150.0, ROW), &format!("Strum: {dir}"), None, Act::Dir);
-        if let Some(s) = self.logic.vals.shown("artic") {
-            let r = Rect::new(562.0, 254.0, 150.0, ROW);
-            let text = format!("Art: {}", s.text);
-            self.chip(c, r, &text, Some(s.norm > 0.0), Act::Param("artic"));
+        let struck = p.instrument.struck();
+        if struck {
+            c.text(small, 412.0, 259.0, FAINT, "Pedal (CC 64) lifts the dampers");
+        } else {
+            let dir = ["Alternate", "Down", "Up"][(p.v[ac::DIR].round() as usize).min(2)];
+            self.chip(c, Rect::new(406.0, 254.0, 150.0, ROW), &format!("Strum: {dir}"), None, Act::Dir);
+            if let Some(s) = self.logic.vals.shown("artic") {
+                let r = Rect::new(562.0, 254.0, 150.0, ROW);
+                let text = format!("Art: {}", s.text);
+                self.chip(c, r, &text, Some(s.norm > 0.0), Act::Param("artic"));
+            }
+            c.text(small, 720.0, 258.0, FAINT, &format!("now: {}", self.shared.art().name()));
         }
-        c.text(small, 720.0, 258.0, FAINT, &format!("now: {}", self.shared.art().name()));
 
         // the patch's knobs
         let step = KNOB + 22.0;
         c.text(small, 14.0, 288.0, FAINT, "Patch");
-        for (row, list) in [ROW1, ROW2].iter().enumerate() {
+        let rows = if struck { [ROW1_STRUCK, ROW2_STRUCK] } else { [ROW1, ROW2] };
+        for (row, list) in rows.iter().enumerate() {
             for (j, idx) in list.iter().enumerate() {
                 let v = p.v[*idx];
-                self.knob(c, 14.0 + step * j as f32, 304.0 + 74.0 * row as f32, INFO[*idx].label, norm_of(*idx, v), &value_text(*idx, v), Act::Knob(*idx));
+                self.knob(c, 14.0 + step * j as f32, 304.0 + 74.0 * row as f32, label_of(p.instrument, *idx), norm_of(*idx, v), &value_text(*idx, v), Act::Knob(*idx));
             }
         }
         // the host's offsets
@@ -253,8 +276,12 @@ impl AcousticUi {
             let (col, row) = (j % 4, j / 4);
             self.param_knob(c, 572.0 + 74.0 * col as f32, 312.0 + 84.0 * row as f32, label, id);
         }
-        c.text(small, 14.0, 460.0, FAINT, "MIDI: notes 12-16 are keyswitches (Normal, Palm mute, Harmonic, Slide, Legato); chords are strummed on the real strings; pedal = sustain.");
-        c.text(small, 14.0, 476.0, FAINT, "Legato / Slide: an overlapping note on the same string becomes a hammer-on, pull-off or slide.");
+        if struck {
+            c.text(small, 14.0, 460.0, FAINT, "Struck instruments: every note is a hammer or mallet blow; the pedal keeps the keys ringing and lets the strings answer each other.");
+        } else {
+            c.text(small, 14.0, 460.0, FAINT, "MIDI: notes 12-16 are keyswitches (Normal, Palm mute, Harmonic, Slide, Legato); chords are strummed on the real strings; pedal = sustain.");
+            c.text(small, 14.0, 476.0, FAINT, "Legato / Slide: an overlapping note on the same string becomes a hammer-on, pull-off or slide.");
+        }
 
         if self.browser.is_some() {
             self.draw_browser(c);
@@ -270,7 +297,7 @@ impl AcousticUi {
     }
 
     fn draw_strings(&mut self, c: &mut Canvas, area: Rect) {
-        let n = self.shared.string_count().max(self.patch.instrument.voices()).max(1);
+        let n = if self.patch.instrument.struck() { ac::PVOICES } else { self.shared.string_count().max(self.patch.instrument.voices()).max(1) };
         let shown = n.min(ac::MAX_STRINGS);
         let t = self.t0.elapsed().as_secs_f32();
         let lane = (area.h - 12.0) / shown as f32;
@@ -278,7 +305,7 @@ impl AcousticUi {
             let (amp, hz) = self.shared.string(i);
             let y = area.y + 6.0 + lane * (i as f32 + 0.5);
             // thinner strings are higher
-            let thick = if self.patch.instrument.fretted() && self.patch.instrument != Instrument::Harp { 2.2 - 1.6 * (i as f32 / shown as f32) } else { 1.0 };
+            let thick = if self.patch.instrument.fretted() { 2.2 - 1.6 * (i as f32 / shown as f32) } else { 1.0 };
             c.line(area.x + 10.0, y, area.right() - 10.0, y, thick.max(0.6), EDGE);
             let a = (amp * 90.0).clamp(0.0, 1.0) * lane * 0.45;
             if a > 0.3 && hz > 0.0 {
@@ -636,7 +663,7 @@ mod tests {
         click_on(&mut ui, |a| *a == Act::Files);
         let b = ui.browser.as_ref().unwrap();
         let headers: Vec<&str> = b.entries.iter().filter(|(_, e)| matches!(e, Entry::Header)).map(|(n, _)| n.as_str()).collect();
-        assert_eq!(headers, ["Guitars", "Bass", "Harp & Ukulele", "User"]);
+        assert_eq!(headers, ["Guitars", "Bass", "Harp & Ukulele", "Piano & Keys", "Mallets", "User"]);
         let want = b.entries.iter().position(|(n, _)| n == "Harp Concert").unwrap();
         click_on(&mut ui, |a| *a == Act::Entry(want));
         assert!(ui.browser.is_none());
@@ -651,5 +678,24 @@ mod tests {
         assert_eq!(ui.shared.audition.load(std::sync::atomic::Ordering::Relaxed), 2);
         click_on(&mut ui, |a| *a == Act::HearNote);
         assert_eq!(ui.shared.audition.load(std::sync::atomic::Ordering::Relaxed), 1);
+    }
+
+    #[test]
+    fn a_struck_instrument_has_its_own_knobs_and_no_strum() {
+        let mut ui = ui();
+        ui.shared.set_patch(Patch::new(Instrument::Piano));
+        redraw(&mut ui);
+        assert!(ui.hits.iter().any(|(_, a)| *a == Act::Knob(ac::UNISON)));
+        assert!(ui.hits.iter().any(|(_, a)| *a == Act::Knob(ac::SYMP)));
+        assert!(!ui.hits.iter().any(|(_, a)| matches!(a, Act::Dir | Act::Knob(ac::STRUM) | Act::Knob(ac::FRET))));
+        for (r, a) in &ui.hits {
+            assert!(r.x >= 0.0 && r.y >= 0.0 && r.right() <= W as f32 && r.bottom() <= H as f32, "{a:?} {r:?}");
+        }
+        let r = find(&ui, |a| *a == Act::Knob(ac::HARD));
+        let before = ui.shared.patch().v[ac::HARD];
+        ui.down(r.cx(), r.cy(), false, false);
+        ui.moved(r.cx(), r.cy() - 30.0, false);
+        ui.up();
+        assert!(ui.shared.patch().v[ac::HARD] > before);
     }
 }

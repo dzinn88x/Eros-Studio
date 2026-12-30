@@ -13,7 +13,12 @@
 
 use crate::voice::hz_of;
 
-pub const MAX_STRINGS: usize = 16;
+pub const MAX_STRINGS: usize = 24;
+const HARP_VOICES: usize = 16;
+/// Voices of the struck instruments (piano keys and bars), and the strings and partials each can have.
+pub const PVOICES: usize = 24;
+const PSTR: usize = 3;
+const MOSC: usize = 4;
 pub const MAX_FRET: i32 = 19;
 /// The first keyswitch note (C0): Normal, Palm mute, Harmonic, Slide, Legato.
 pub const KS_BASE: u8 = 12;
@@ -54,10 +59,29 @@ pub enum Instrument {
     Bass,
     Harp,
     Ukulele,
+    /// Struck strings (a hammer, one to three strings per note).
+    Piano,
+    /// Struck bars and tines, by modal synthesis.
+    EPiano,
+    Marimba,
+    Vibes,
+    Kalimba,
 }
 
 impl Instrument {
-    pub const ALL: [Instrument; 6] = [Instrument::Nylon, Instrument::Steel, Instrument::Clean, Instrument::Bass, Instrument::Harp, Instrument::Ukulele];
+    pub const ALL: [Instrument; 11] = [
+        Instrument::Nylon,
+        Instrument::Steel,
+        Instrument::Clean,
+        Instrument::Bass,
+        Instrument::Harp,
+        Instrument::Ukulele,
+        Instrument::Piano,
+        Instrument::EPiano,
+        Instrument::Marimba,
+        Instrument::Vibes,
+        Instrument::Kalimba,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -67,6 +91,11 @@ impl Instrument {
             Instrument::Bass => "acoustic bass",
             Instrument::Harp => "harp",
             Instrument::Ukulele => "ukulele",
+            Instrument::Piano => "piano",
+            Instrument::EPiano => "electric piano",
+            Instrument::Marimba => "marimba",
+            Instrument::Vibes => "vibraphone",
+            Instrument::Kalimba => "kalimba",
         }
     }
 
@@ -80,17 +109,27 @@ impl Instrument {
             Instrument::Nylon | Instrument::Steel | Instrument::Clean => &[40, 45, 50, 55, 59, 64],
             Instrument::Bass => &[28, 33, 38, 43],
             Instrument::Ukulele => &[67, 60, 64, 69],
-            Instrument::Harp => &[],
+            _ => &[],
         }
     }
 
     pub fn fretted(self) -> bool {
-        self != Instrument::Harp
+        !matches!(self, Instrument::Harp) && !self.struck()
+    }
+
+    /// Played by a hammer or a mallet: no strumming, keys and bars with a damper pedal.
+    pub fn struck(self) -> bool {
+        matches!(self, Instrument::Piano | Instrument::EPiano | Instrument::Marimba | Instrument::Vibes | Instrument::Kalimba)
+    }
+
+    /// Struck instruments made of partials (bars and tines) rather than strings.
+    pub fn modal(self) -> bool {
+        self.struck() && self != Instrument::Piano
     }
 
     /// How many strings can sound at once.
     pub fn voices(self) -> usize {
-        if self == Instrument::Harp { MAX_STRINGS } else { self.open().len() }
+        if self == Instrument::Harp { HARP_VOICES } else { self.open().len() }
     }
 }
 
@@ -104,10 +143,25 @@ pub enum BodyKind {
     Ukulele,
     Bass,
     Harp,
+    /// A grand piano's soundboard.
+    Piano,
+    /// The wooden box of a marimba, a vibraphone or a kalimba.
+    Wood,
 }
 
 impl BodyKind {
-    pub const ALL: [BodyKind; 8] = [BodyKind::None, BodyKind::Dreadnought, BodyKind::Classic, BodyKind::Jumbo, BodyKind::Parlor, BodyKind::Ukulele, BodyKind::Bass, BodyKind::Harp];
+    pub const ALL: [BodyKind; 10] = [
+        BodyKind::None,
+        BodyKind::Dreadnought,
+        BodyKind::Classic,
+        BodyKind::Jumbo,
+        BodyKind::Parlor,
+        BodyKind::Ukulele,
+        BodyKind::Bass,
+        BodyKind::Harp,
+        BodyKind::Piano,
+        BodyKind::Wood,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -119,6 +173,8 @@ impl BodyKind {
             BodyKind::Ukulele => "ukulele",
             BodyKind::Bass => "bass",
             BodyKind::Harp => "harp soundboard",
+            BodyKind::Piano => "grand piano",
+            BodyKind::Wood => "wooden box",
         }
     }
 
@@ -136,6 +192,8 @@ impl BodyKind {
             BodyKind::Ukulele => (2.1, 0.5),
             BodyKind::Bass => (0.6, 1.3),
             BodyKind::Harp => (0.8, 1.0),
+            BodyKind::Piano => (0.7, 1.6),
+            BodyKind::Wood => (1.6, 0.6),
         }
     }
 }
@@ -172,7 +230,9 @@ pub const AMB: usize = 11;
 pub const BODYMIX: usize = 12;
 pub const SPREAD: usize = 13;
 pub const DIR: usize = 14;
-pub const COUNT: usize = 15;
+pub const UNISON: usize = 15;
+pub const SYMP: usize = 16;
+pub const COUNT: usize = 17;
 
 pub struct Info {
     pub key: &'static str,
@@ -197,6 +257,8 @@ pub const INFO: [Info; COUNT] = [
     Info { key: "body_mix", label: "Body", min: 0.0, max: 1.0 },
     Info { key: "spread", label: "Spread", min: 0.0, max: 1.0 },
     Info { key: "strum_dir", label: "Strum dir", min: 0.0, max: 2.0 },
+    Info { key: "unison", label: "Unison", min: 0.0, max: 1.0 },
+    Info { key: "sympathetic", label: "Sympathetic", min: 0.0, max: 1.0 },
 ];
 
 /// A sound: the instrument, its body, and the numbers.
@@ -213,14 +275,25 @@ impl Patch {
     pub fn new(i: Instrument) -> Patch {
         //            decay bright stiff pick hard noise fret strum size wood mic amb  body spread dir
         let (v, body): ([f32; COUNT], BodyKind) = match i {
-            Instrument::Nylon => ([0.45, 0.45, 0.10, 0.18, 0.30, 0.25, 0.35, 14.0, 0.0, 0.45, 0.35, 0.25, 0.8, 0.5, 0.0], BodyKind::Classic),
-            Instrument::Steel => ([0.60, 0.80, 0.30, 0.15, 0.75, 0.35, 0.45, 12.0, 0.0, 0.55, 0.35, 0.25, 0.8, 0.5, 0.0], BodyKind::Dreadnought),
-            Instrument::Clean => ([0.70, 0.70, 0.20, 0.22, 0.60, 0.15, 0.40, 10.0, 0.0, 0.50, 0.30, 0.20, 0.2, 0.4, 0.0], BodyKind::Parlor),
-            Instrument::Bass => ([0.55, 0.30, 0.50, 0.30, 0.35, 0.20, 0.30, 6.0, 0.0, 0.40, 0.30, 0.15, 0.7, 0.3, 0.0], BodyKind::Bass),
-            Instrument::Harp => ([0.75, 0.55, 0.08, 0.30, 0.25, 0.10, 0.0, 25.0, 0.0, 0.50, 0.40, 0.30, 0.6, 0.7, 1.0], BodyKind::Harp),
-            Instrument::Ukulele => ([0.30, 0.55, 0.08, 0.20, 0.30, 0.20, 0.25, 9.0, 0.0, 0.50, 0.35, 0.20, 0.8, 0.4, 0.0], BodyKind::Ukulele),
+            Instrument::Nylon => ([0.45, 0.45, 0.10, 0.18, 0.30, 0.25, 0.35, 14.0, 0.0, 0.45, 0.35, 0.25, 0.8, 0.5, 0.0, 0.0, 0.0], BodyKind::Classic),
+            Instrument::Steel => ([0.60, 0.80, 0.30, 0.15, 0.75, 0.35, 0.45, 12.0, 0.0, 0.55, 0.35, 0.25, 0.8, 0.5, 0.0, 0.0, 0.0], BodyKind::Dreadnought),
+            Instrument::Clean => ([0.70, 0.70, 0.20, 0.22, 0.60, 0.15, 0.40, 10.0, 0.0, 0.50, 0.30, 0.20, 0.2, 0.4, 0.0, 0.0, 0.0], BodyKind::Parlor),
+            Instrument::Bass => ([0.55, 0.30, 0.50, 0.30, 0.35, 0.20, 0.30, 6.0, 0.0, 0.40, 0.30, 0.15, 0.7, 0.3, 0.0, 0.0, 0.0], BodyKind::Bass),
+            Instrument::Harp => ([0.75, 0.55, 0.08, 0.30, 0.25, 0.10, 0.0, 25.0, 0.0, 0.50, 0.40, 0.30, 0.6, 0.7, 1.0, 0.0, 0.0], BodyKind::Harp),
+            Instrument::Ukulele => ([0.30, 0.55, 0.08, 0.20, 0.30, 0.20, 0.25, 9.0, 0.0, 0.50, 0.35, 0.20, 0.8, 0.4, 0.0, 0.0, 0.0], BodyKind::Ukulele),
+            //                       decay bright stiff pick hard noise fret strum size wood mic amb  body spread dir unison symp
+            Instrument::Piano => ([0.70, 0.60, 0.45, 0.12, 0.50, 0.25, 0.0, 0.0, 0.0, 0.50, 0.40, 0.30, 0.7, 0.6, 0.0, 0.5, 0.5], BodyKind::Piano),
+            Instrument::EPiano => ([0.50, 0.55, 0.10, 0.20, 0.50, 0.20, 0.0, 0.0, 0.0, 0.50, 0.30, 0.25, 0.15, 0.5, 0.0, 0.3, 0.0], BodyKind::None),
+            Instrument::Marimba => ([0.35, 0.50, 0.00, 0.20, 0.50, 0.20, 0.0, 0.0, 0.0, 0.50, 0.35, 0.25, 0.6, 0.5, 0.0, 0.0, 0.0], BodyKind::Wood),
+            Instrument::Vibes => ([0.70, 0.60, 0.00, 0.20, 0.40, 0.15, 0.0, 0.0, 0.0, 0.50, 0.35, 0.30, 0.4, 0.5, 0.0, 0.0, 0.0], BodyKind::Wood),
+            Instrument::Kalimba => ([0.50, 0.55, 0.00, 0.20, 0.45, 0.20, 0.0, 0.0, 0.0, 0.50, 0.40, 0.30, 0.7, 0.4, 0.0, 0.0, 0.0], BodyKind::Wood),
         };
-        Patch { name: i.name().into(), category: "Guitars".into(), instrument: i, body, v }
+        let category = match i {
+            Instrument::Piano | Instrument::EPiano => "Piano & Keys",
+            Instrument::Marimba | Instrument::Vibes | Instrument::Kalimba => "Mallets",
+            _ => "Guitars",
+        };
+        Patch { name: i.name().into(), category: category.into(), instrument: i, body, v }
     }
 
     pub fn clamp(&mut self) {
@@ -309,6 +382,14 @@ pub fn factory() -> Vec<Patch> {
         make(Instrument::Harp, "Harp Concert", "Harp & Ukulele", &[]),
         make(Instrument::Harp, "Harp Glassy", "Harp & Ukulele", &[(BRIGHT, 0.8), (DECAY, 0.85)]),
         make(Instrument::Ukulele, "Ukulele Sunny", "Harp & Ukulele", &[]),
+        make(Instrument::Piano, "Grand Piano", "Piano & Keys", &[]),
+        make(Instrument::Piano, "Piano Soft Felt", "Piano & Keys", &[(HARD, 0.25), (BRIGHT, 0.35), (DECAY, 0.6)]),
+        make(Instrument::Piano, "Piano Bright Pop", "Piano & Keys", &[(HARD, 0.8), (BRIGHT, 0.8), (SYMP, 0.3)]),
+        make(Instrument::EPiano, "Rhodes Mellow", "Piano & Keys", &[]),
+        make(Instrument::EPiano, "Rhodes Bark", "Piano & Keys", &[(HARD, 0.85), (BRIGHT, 0.75)]),
+        make(Instrument::Marimba, "Marimba", "Mallets", &[]),
+        make(Instrument::Vibes, "Vibraphone", "Mallets", &[]),
+        make(Instrument::Kalimba, "Kalimba", "Mallets", &[]),
     ]
 }
 
@@ -653,13 +734,17 @@ fn assign(open: &[u8], notes: &[u8]) -> Option<[u8; MAX_GROUP]> {
     }
     fn go(s: &mut Search, k: usize, used: u32) {
         if k == s.notes.len() {
-            let frets: Vec<i32> = (0..k).map(|i| s.notes[i] as i32 - s.open[s.cur[i] as usize] as i32).collect();
-            let fretted: Vec<i32> = frets.iter().copied().filter(|f| *f > 0).collect();
-            let span = match (fretted.iter().min(), fretted.iter().max()) {
-                (Some(lo), Some(hi)) => hi - lo,
-                _ => 0,
-            };
-            let cost = fretted.iter().sum::<i32>() as f32 * 0.3 + span as f32 * 3.0 + (span - 4).max(0) as f32 * 5.0;
+            let (mut lo, mut hi, mut sum) = (i32::MAX, 0, 0);
+            for i in 0..k {
+                let fret = s.notes[i] as i32 - s.open[s.cur[i] as usize] as i32;
+                if fret > 0 {
+                    lo = lo.min(fret);
+                    hi = hi.max(fret);
+                    sum += fret;
+                }
+            }
+            let span = if lo == i32::MAX { 0 } else { hi - lo };
+            let cost = sum as f32 * 0.3 + span as f32 * 3.0 + (span - 4).max(0) as f32 * 5.0;
             if s.best.is_none_or(|(_, c)| cost < c) {
                 s.best = Some((s.cur, cost));
             }
@@ -691,6 +776,58 @@ struct Pend {
     art: Art,
 }
 
+/// A decaying sinusoid: a mode of a bar or a tine.
+#[derive(Clone, Copy, Default)]
+struct Osc {
+    re: f32,
+    im: f32,
+    c: f32,
+    s: f32,
+    r: f32,
+}
+
+impl Osc {
+    fn set(&mut self, f: f32, t60: f32, amp: f32, rate: f32) {
+        let th = std::f32::consts::TAU * f.min(rate * 0.45) / rate;
+        self.c = th.cos();
+        self.s = th.sin();
+        self.r = (-6.9078 / (t60.max(0.01) * rate)).exp();
+        self.re = amp;
+        self.im = 0.0;
+    }
+
+    fn tick(&mut self) -> f32 {
+        let (a, b) = (self.re * self.c - self.im * self.s, self.re * self.s + self.im * self.c);
+        self.re = a * self.r;
+        self.im = b * self.r;
+        self.re
+    }
+}
+
+/// A key or a bar being sounded by the struck instruments.
+#[derive(Clone, Copy, Default)]
+struct SVoice {
+    note: u8,
+    held: bool,
+    active: bool,
+    damping: bool,
+    age: u32,
+    strings: u8,
+    env: f32,
+    pan: f32,
+}
+
+/// The partials of a struck bar or tine: (ratio, level, T60 as a part of the fundamental's).
+fn partials(i: Instrument) -> [(f32, f32, f32); MOSC] {
+    match i {
+        Instrument::Marimba => [(1.0, 1.0, 1.0), (3.99, 0.35, 0.25), (9.2, 0.12, 0.1), (0.0, 0.0, 0.0)],
+        Instrument::Vibes => [(1.0, 1.0, 1.0), (3.99, 0.25, 0.4), (10.0, 0.1, 0.15), (0.0, 0.0, 0.0)],
+        Instrument::Kalimba => [(1.0, 1.0, 1.0), (5.9, 0.4, 0.2), (15.6, 0.1, 0.08), (0.0, 0.0, 0.0)],
+        // an electric piano: the tine, its octave and the bell
+        _ => [(1.0, 1.0, 1.0), (2.0, 0.3, 0.6), (5.6, 0.25, 0.15), (9.4, 0.1, 0.08)],
+    }
+}
+
 pub struct Engine {
     rate: f32,
     patch: Patch,
@@ -715,6 +852,10 @@ pub struct Engine {
     combs: [[Comb; 4]; 2],
     aps: [[AllPass; 2]; 2],
     amb_fb: f32,
+    pstr: Vec<Str>,
+    osc: Vec<Osc>,
+    sv: Vec<SVoice>,
+    last_struck: f32,
 }
 
 const COMB_MS: [[f32; 4]; 2] = [[29.7, 37.1, 41.1, 43.7], [30.4, 36.3, 42.0, 44.9]];
@@ -747,6 +888,10 @@ impl Engine {
             combs: std::array::from_fn(|_| std::array::from_fn(|_| Comb::new(2))),
             aps: std::array::from_fn(|_| std::array::from_fn(|_| AllPass::new(2))),
             amb_fb: 0.5,
+            pstr: Vec::new(),
+            osc: vec![Osc::default(); PVOICES * MOSC],
+            sv: vec![SVoice::default(); PVOICES],
+            last_struck: 0.0,
         };
         e.set_rate(rate);
         e.configure(&patch);
@@ -762,6 +907,7 @@ impl Engine {
         self.rate = rate;
         let len = ((rate / MIN_HZ) as usize + 8).next_power_of_two();
         self.strings = (0..MAX_STRINGS).map(|_| Str::new(len)).collect();
+        self.pstr = (0..PVOICES * PSTR).map(|_| Str::new(len)).collect();
         let ms = |m: f32| (m * 0.001 * rate) as usize;
         for ch in 0..2 {
             for k in 0..4 {
@@ -837,6 +983,17 @@ impl Engine {
             s.ap_y = [0.0; K_AP];
             s.sliding = 0;
         }
+        for s in &mut self.pstr {
+            s.buf.fill(0.0);
+            s.active = false;
+            s.env = 0.0;
+            s.prev = 0.0;
+            s.o1 = 0.0;
+            s.ap_x = [0.0; K_AP];
+            s.ap_y = [0.0; K_AP];
+        }
+        self.osc.fill(Osc::default());
+        self.sv.fill(SVoice::default());
         self.pend.clear();
         self.ngroup = 0;
     }
@@ -851,16 +1008,19 @@ impl Engine {
 
     /// How many strings are ringing.
     pub fn sounding(&self) -> usize {
-        self.strings.iter().filter(|s| s.active).count()
+        self.strings.iter().filter(|s| s.active).count() + self.sv.iter().filter(|v| v.active).count()
     }
 
     /// For the editor's picture: (amplitude, Hz, key down) of each string.
     pub fn string_state(&self, i: usize) -> (f32, f32, bool) {
+        if self.patch.instrument.struck() {
+            return self.sv.get(i).map_or((0.0, 0.0, false), |v| (if v.active { v.env } else { 0.0 }, hz_of(v.note), v.held));
+        }
         self.strings.get(i).map_or((0.0, 0.0, false), |s| (if s.active { s.env } else { 0.0 }, hz_of(s.note), s.held))
     }
 
     pub fn string_count(&self) -> usize {
-        self.nstr
+        if self.patch.instrument.struck() { PVOICES } else { self.nstr }
     }
 
     pub fn set_sustain(&mut self, on: bool) {
@@ -869,6 +1029,20 @@ impl Engine {
             for s in &mut self.strings {
                 if s.active && !s.held {
                     s.damping = true;
+                }
+            }
+            for v in &mut self.sv {
+                if v.active && !v.held {
+                    v.damping = true;
+                }
+            }
+            if self.patch.instrument == Instrument::Piano {
+                for (i, v) in self.sv.iter().enumerate() {
+                    if v.active && !v.held {
+                        for k in 0..PSTR {
+                            self.pstr[i * PSTR + k].damping = true;
+                        }
+                    }
                 }
             }
         }
@@ -889,6 +1063,22 @@ impl Engine {
     }
 
     pub fn note_off(&mut self, note: u8) {
+        let piano = self.patch.instrument == Instrument::Piano;
+        let damps = !matches!(self.patch.instrument, Instrument::Marimba | Instrument::Kalimba);
+        for i in 0..self.sv.len() {
+            let v = &mut self.sv[i];
+            if v.active && v.held && v.note == note {
+                v.held = false;
+                if !self.sustain && damps {
+                    v.damping = true;
+                    if piano {
+                        for k in 0..PSTR {
+                            self.pstr[i * PSTR + k].damping = true;
+                        }
+                    }
+                }
+            }
+        }
         for s in &mut self.strings {
             if s.active && s.held && s.note == note {
                 s.held = false;
@@ -908,40 +1098,69 @@ impl Engine {
         }
         let mut g = self.group;
         g[..n].sort_by_key(|x| x.0);
+        if self.patch.instrument.struck() {
+            for (note, vel) in &g[..n] {
+                self.struck_on(*note, *vel);
+            }
+            return;
+        }
         if n == 1 {
             self.single(g[0].0, g[0].1);
             return;
         }
         if !self.fretted {
             // a harp: every note its own string, spread in time
-            self.spread(&g[..n].iter().map(|(note, v)| (0usize, *note, *v)).collect::<Vec<_>>());
+            let mut plan = [(0usize, 0u8, 0.0f32); MAX_GROUP];
+            for (i, (note, v)) in g[..n].iter().enumerate() {
+                plan[i] = (0, *note, *v);
+            }
+            self.spread(&plan[..n]);
             return;
         }
-        let mut notes: Vec<(u8, f32)> = g[..n].to_vec();
-        while notes.len() > self.nstr {
-            notes.remove(1.min(notes.len() - 1));
+        let mut notes = g;
+        let mut len = n;
+        // an inner note goes first when the notes cannot all be played
+        let drop_inner = |notes: &mut [(u8, f32); MAX_GROUP], len: &mut usize| {
+            let at = 1.min(*len - 1);
+            for i in at..*len - 1 {
+                notes[i] = notes[i + 1];
+            }
+            *len -= 1;
+        };
+        while len > self.nstr {
+            drop_inner(&mut notes, &mut len);
         }
         loop {
-            let ns: Vec<u8> = notes.iter().map(|x| x.0).collect();
-            if let Some(a) = assign(&self.open[..self.nstr], &ns) {
-                let plan: Vec<(usize, u8, f32)> = notes.iter().enumerate().map(|(i, (note, v))| (a[i] as usize, *note, *v)).collect();
-                self.spread(&plan);
+            let mut ns = [0u8; MAX_GROUP];
+            for i in 0..len {
+                ns[i] = notes[i].0;
+            }
+            if let Some(a) = assign(&self.open[..self.nstr], &ns[..len]) {
+                let mut plan = [(0usize, 0u8, 0.0f32); MAX_GROUP];
+                for i in 0..len {
+                    plan[i] = (a[i] as usize, notes[i].0, notes[i].1);
+                }
+                self.spread(&plan[..len]);
                 return;
             }
-            if notes.len() <= 1 {
-                if let Some((note, v)) = notes.first() {
-                    self.single(*note, *v);
+            if len <= 1 {
+                if len == 1 {
+                    self.single(notes[0].0, notes[0].1);
                 }
                 return;
             }
-            // a note that no string can reach with the others: the inner ones go first
-            notes.remove(1.min(notes.len() - 1));
+            drop_inner(&mut notes, &mut len);
         }
     }
 
     /// Strums `plan` (string, note, velocity) in the strum's direction.
     fn spread(&mut self, plan: &[(usize, u8, f32)]) {
-        let mut order: Vec<usize> = (0..plan.len()).collect();
+        let n = plan.len().min(MAX_GROUP);
+        let mut order = [0usize; MAX_GROUP];
+        for (i, o) in order.iter_mut().enumerate().take(n) {
+            *o = i;
+        }
+        let order = &mut order[..n];
         if self.fretted {
             order.sort_by_key(|i| plan[*i].0);
         }
@@ -959,8 +1178,7 @@ impl Engine {
             order.reverse();
         }
         let gap = self.patch.v[STRUM] * 0.001 * self.rate;
-        let n = order.len();
-        for (k, i) in order.into_iter().enumerate() {
+        for (k, i) in order.iter().copied().enumerate() {
             let (mut string, note, vel) = plan[i];
             if !self.fretted {
                 string = self.free_string();
@@ -1098,6 +1316,121 @@ impl Engine {
         }
     }
 
+    // ----- struck instruments
+
+    fn struck_voice(&self, note: u8) -> usize {
+        if let Some(i) = self.sv.iter().position(|v| v.active && v.note == note) {
+            return i;
+        }
+        if let Some(i) = self.sv.iter().position(|v| !v.active) {
+            return i;
+        }
+        let pick = |held: bool| self.sv.iter().enumerate().filter(|(_, v)| v.held == held).max_by_key(|(_, v)| v.age).map(|(i, _)| i);
+        pick(false).or_else(|| pick(true)).unwrap_or(0)
+    }
+
+    fn struck_on(&mut self, note: u8, vel: f32) {
+        let rate = self.rate;
+        let inst = self.patch.instrument;
+        let p = self.patch.v;
+        let i = self.struck_voice(note);
+        let f = hz_of(note);
+        let pan = ((note as f32 - 60.0) / 40.0).clamp(-1.0, 1.0) * 0.6 * p[SPREAD];
+        self.sv[i] = SVoice { note, held: true, active: true, damping: false, age: 0, strings: 0, env: 0.0, pan };
+        if inst == Instrument::Piano {
+            let n = if note < 31 { 1 } else if note < 47 { 2 } else { 3 };
+            self.sv[i].strings = n as u8;
+            let spread = p[UNISON] * 4.0;
+            for k in 0..PSTR {
+                let s = &mut self.pstr[i * PSTR + k];
+                if k >= n {
+                    s.active = false;
+                    continue;
+                }
+                let cents = (k as f32 - (n as f32 - 1.0) * 0.5) * spread;
+                let fk = f * (cents / 1200.0).exp2();
+                let ls = loop_for(fk, Art::Normal, &self.patch, rate);
+                s.a = ls.a;
+                s.c = ls.c;
+                s.g = ls.g;
+                s.g_damp = (ls.g * 0.8).min(0.97);
+                s.damping = false;
+                s.kd = (1.0 / (2.0 * (std::f32::consts::PI * fk / rate).sin())).clamp(1.0, 80.0);
+                s.mixd = 0.25 + 0.35 * p[HARD];
+                s.note = note;
+                s.held = true;
+                s.active = true;
+                s.age = 0;
+                s.d = ls.d;
+                s.d_target = ls.d;
+                s.sliding = 0;
+                s.gain = 0.5 * (0.25 + 0.75 * vel).powf(1.3) / n as f32;
+                excite_full(s, ls.d, &p, vel, Art::Normal, p[PICK], &mut self.rng);
+            }
+            self.pick.trigger(p[NOISE] * (0.2 + 0.8 * vel) * 0.08, 300.0 + 1500.0 * p[HARD], 0.03, rate);
+        } else {
+            let t60 = 0.4 * 30f32.powf(p[DECAY]) * (440.0 / f).powf(0.35).clamp(0.4, 2.5);
+            let t60 = if inst == Instrument::Kalimba { t60 * 0.6 } else { t60 };
+            let table = partials(inst);
+            for (k, (ratio, level, dec)) in table.iter().enumerate() {
+                let o = &mut self.osc[i * MOSC + k];
+                if *ratio == 0.0 {
+                    *o = Osc::default();
+                    continue;
+                }
+                // a harder mallet and a stronger blow wake the upper partials
+                let up = if k == 0 { 1.0 } else { (p[BRIGHT] * 1.4 * (0.3 + 0.7 * vel) * (0.4 + 0.6 * p[HARD])).clamp(0.0, 1.5) };
+                let vel_gain = if inst == Instrument::EPiano && k > 0 { vel * vel } else { 1.0 };
+                o.set(f * ratio, t60 * dec, 0.35 * (0.2 + 0.8 * vel).powf(1.2) * level * up * vel_gain, rate);
+            }
+            self.pick.trigger(p[NOISE] * (0.2 + 0.8 * vel) * 0.1, 900.0 + 3500.0 * p[HARD], 0.01, rate);
+        }
+    }
+
+    fn struck_tick(&mut self, mono: &mut f32, l: &mut f32, r: &mut f32, drive: f32) -> f32 {
+        let piano = self.patch.instrument == Instrument::Piano;
+        let symp = self.patch.v[SYMP] * 0.004;
+        let sustained = self.sustain;
+        let mut total = 0.0;
+        for i in 0..PVOICES {
+            if !self.sv[i].active {
+                continue;
+            }
+            let mut y = 0.0;
+            if piano {
+                for k in 0..self.sv[i].strings as usize {
+                    let s = &mut self.pstr[i * PSTR + k];
+                    if sustained && !self.sv[i].held && symp > 0.0 {
+                        // the strings of the keys the pedal frees answer the bridge
+                        let w = s.w.wrapping_sub(1) & s.mask;
+                        s.buf[w] += drive * symp;
+                    }
+                    y += s.tick();
+                }
+            } else {
+                let damp = if self.sv[i].damping { 0.9993 } else { 1.0 };
+                for k in 0..MOSC {
+                    let o = &mut self.osc[i * MOSC + k];
+                    o.re *= damp;
+                    o.im *= damp;
+                    y += o.tick();
+                }
+            }
+            let v = &mut self.sv[i];
+            v.env += (y.abs() - v.env) * 0.002;
+            v.age = v.age.saturating_add(1);
+            if v.env < 2e-6 && v.age > 2000 {
+                v.active = false;
+            }
+            *mono += y;
+            total += y;
+            let a = (v.pan + 1.0) * std::f32::consts::FRAC_PI_4;
+            *l += y * a.cos();
+            *r += y * a.sin();
+        }
+        total
+    }
+
     // ----- sound
 
     pub fn tick(&mut self) -> (f32, f32) {
@@ -1113,6 +1446,10 @@ impl Engine {
         }
         let spread = self.patch.v[SPREAD];
         let (mut l, mut r, mut mono) = (0.0, 0.0, 0.0);
+        if self.patch.instrument.struck() {
+            let drive = self.last_struck;
+            self.last_struck = self.struck_tick(&mut mono, &mut l, &mut r, drive);
+        }
         for s in &mut self.strings {
             if !s.active {
                 continue;
@@ -1487,4 +1824,107 @@ mod tests {
         assert_eq!(p.body, BodyKind::Jumbo);
         assert_eq!(p.v[STRUM], Patch::new(Instrument::Harp).v[STRUM], "the instrument's defaults stay for what the text leaves out");
     }
+
+    const STRUCK: [Instrument; 5] = [Instrument::Piano, Instrument::EPiano, Instrument::Marimba, Instrument::Vibes, Instrument::Kalimba];
+
+    #[test]
+    fn struck_instruments_ring_at_their_pitch() {
+        for inst in STRUCK {
+            for note in [48u8, 60, 72, 84] {
+                let mut e = engine(inst);
+                e.note_on(note, 0.8);
+                let (l, _) = run(&mut e, 1.0);
+                let want = f64::from(hz_of(note));
+                // the strongest component near the note (several strings a few cents apart confuse a period finder)
+                let w = &l[6000..6000 + 8192];
+                let f = (0..61).map(|k| want * (0.97 + 0.001 * k as f64)).max_by(|a, b| mag(w, *a).total_cmp(&mag(w, *b))).unwrap_or(0.0);
+                assert!((f / want - 1.0).abs() < 0.012, "{inst:?} note {note}: {f} Hz instead of {want}");
+            }
+        }
+    }
+
+    #[test]
+    fn struck_sounds_are_finite_audible_and_decay_with_chords_and_with_too_many_notes() {
+        for inst in STRUCK {
+            let mut e = engine(inst);
+            for n in 40u8..70 {
+                e.note_on(n, 1.0);
+            }
+            let (l, r) = run(&mut e, 2.5);
+            assert!(l.iter().chain(&r).all(|x| x.is_finite() && x.abs() <= 1.0), "{inst:?}");
+            assert!(e.sounding() <= PVOICES, "{inst:?}");
+            let early = rms(&l[2000..12000]);
+            let late = rms(&l[l.len() - 10000..]);
+            assert!(early > 0.005, "{inst:?} is silent ({early})");
+            assert!(late < early, "{inst:?} does not decay");
+        }
+    }
+
+    #[test]
+    fn a_harder_blow_is_louder_and_brighter() {
+        for inst in [Instrument::Piano, Instrument::Marimba] {
+            let play = |vel: f32| {
+                let mut e = engine(inst);
+                e.note_on(60, vel);
+                run(&mut e, 0.6).0
+            };
+            let (soft, hard) = (play(0.2), play(1.0));
+            assert!(rms(&hard) > 2.0 * rms(&soft), "{inst:?}: louder");
+            // brightness: the share of the energy that is not in the lowest partial
+            let share = |x: &[f32]| {
+                let low = mag(&x[2000..6000], f64::from(hz_of(60)));
+                let all = rms(&x[2000..6000]) as f64 * (4000.0f64).sqrt();
+                1.0 - (low / all).min(1.0)
+            };
+            assert!(share(&hard) >= share(&soft) * 0.95, "{inst:?}: brighter");
+        }
+    }
+
+    #[test]
+    fn the_pedal_keeps_a_released_key_ringing_and_sympathy_changes_the_sound() {
+        let tail = |pedal: bool| {
+            let mut e = engine(Instrument::Piano);
+            e.set_sustain(pedal);
+            e.note_on(48, 0.8);
+            run(&mut e, 0.3);
+            e.note_off(48);
+            let (l, _) = run(&mut e, 0.8);
+            rms(&l[(0.5 * SR) as usize..])
+        };
+        assert!(tail(true) > 4.0 * tail(false), "the damper stops the string, the pedal lifts it");
+        let play = |symp: f32| {
+            let mut e = Engine::new(SR);
+            let mut p = Patch::new(Instrument::Piano);
+            p.v[SYMP] = symp;
+            e.set_patch(&p);
+            e.set_sustain(true);
+            e.note_on(48, 0.8);
+            run(&mut e, 0.3);
+            e.note_off(48);
+            run(&mut e, 0.2);
+            e.note_on(55, 0.8);
+            run(&mut e, 0.5).0
+        };
+        let (a, b) = (play(0.0), play(1.0));
+        assert!(b.iter().all(|x| x.is_finite()));
+        let diff: f32 = a.iter().zip(&b).map(|(x, y)| (x - y).abs()).sum::<f32>() / a.len() as f32;
+        assert!(diff > 1e-5, "the sympathetic strings must be heard ({diff})");
+    }
+
+    #[test]
+    fn the_new_patch_numbers_and_categories_are_saved() {
+        let cats: Vec<String> = factory().iter().map(|p| p.category.clone()).collect();
+        for c in ["Guitars", "Bass", "Harp & Ukulele", "Piano & Keys", "Mallets"] {
+            assert!(cats.iter().any(|x| x == c), "{c}");
+        }
+        let mut p = Patch::new(Instrument::Piano);
+        p.v[UNISON] = 0.9;
+        p.v[SYMP] = 0.8;
+        let (back, skipped) = Patch::from_text(&p.to_text());
+        assert_eq!(skipped, 0);
+        assert_eq!(back.v[UNISON], 0.9);
+        assert_eq!(back.v[SYMP], 0.8);
+        assert_eq!(back.instrument, Instrument::Piano);
+    }
+
 }
