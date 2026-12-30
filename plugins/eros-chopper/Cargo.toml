@@ -1,0 +1,31 @@
+[package]
+name = "eros-chopper"
+description = "Eros Chopper: Eros Studio's sampler and slicer as a VST3 / CLAP plugin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+doctest = false
+
+[features]
+default = []
+# The plugin's editor window (Linux and macOS; off: the host shows its own parameter view).
+editor = ["nice_plug/editor", "os-plugkit/gui", "dep:os-panel", "dep:os-ui", "dep:os-theme"]
+# Compiled into Eros Studio: no exported plugin entry points (they would clash with the other built-in plugins).
+linked = []
+
+[dependencies]
+nice_plug = { package = "nice-plug", version = "0.4", default-features = false, features = ["vst3"] }
+os-dsp.workspace = true
+os-engine.workspace = true
+os-smf.workspace = true
+os-plugkit = { path = "../../crates/os-plugkit", default-features = false }
+os-panel = { path = "../../crates/os-panel", optional = true }
+os-ui = { path = "../../crates/os-ui", optional = true }
+os-theme = { path = "../../crates/os-theme", optional = true }
+serde_json = "1"

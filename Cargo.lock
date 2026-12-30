@@ -1181,6 +1181,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "eros-chopper"
+version = "0.0.1"
+dependencies = [
+ "nice-plug",
+ "os-dsp",
+ "os-engine",
+ "os-panel",
+ "os-plugkit",
+ "os-smf",
+ "os-theme",
+ "os-ui",
+ "serde_json",
+]
+
+[[package]]
 name = "eros-drum"
 version = "0.0.1"
 dependencies = [
