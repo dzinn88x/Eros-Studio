@@ -19,6 +19,8 @@ const HARP_VOICES: usize = 16;
 pub const PVOICES: usize = 24;
 const PSTR: usize = 3;
 const MOSC: usize = 4;
+/// Voices of the bowed instruments.
+pub const BVOICES: usize = 8;
 pub const MAX_FRET: i32 = 19;
 /// The first keyswitch note (C0): Normal, Palm mute, Harmonic, Slide, Legato.
 pub const KS_BASE: u8 = 12;
@@ -66,10 +68,15 @@ pub enum Instrument {
     Marimba,
     Vibes,
     Kalimba,
+    /// Bowed strings: a bow rubbing a string (stick and slip).
+    Violin,
+    Viola,
+    Cello,
+    Contrabass,
 }
 
 impl Instrument {
-    pub const ALL: [Instrument; 11] = [
+    pub const ALL: [Instrument; 15] = [
         Instrument::Nylon,
         Instrument::Steel,
         Instrument::Clean,
@@ -81,6 +88,10 @@ impl Instrument {
         Instrument::Marimba,
         Instrument::Vibes,
         Instrument::Kalimba,
+        Instrument::Violin,
+        Instrument::Viola,
+        Instrument::Cello,
+        Instrument::Contrabass,
     ];
 
     pub fn name(self) -> &'static str {
@@ -96,6 +107,10 @@ impl Instrument {
             Instrument::Marimba => "marimba",
             Instrument::Vibes => "vibraphone",
             Instrument::Kalimba => "kalimba",
+            Instrument::Violin => "violin",
+            Instrument::Viola => "viola",
+            Instrument::Cello => "cello",
+            Instrument::Contrabass => "double bass",
         }
     }
 
@@ -114,7 +129,12 @@ impl Instrument {
     }
 
     pub fn fretted(self) -> bool {
-        !matches!(self, Instrument::Harp) && !self.struck()
+        !matches!(self, Instrument::Harp) && !self.struck() && !self.bowed()
+    }
+
+    /// Played with a bow: the sound goes on as long as the note, with vibrato, pressure and legato.
+    pub fn bowed(self) -> bool {
+        matches!(self, Instrument::Violin | Instrument::Viola | Instrument::Cello | Instrument::Contrabass)
     }
 
     /// Played by a hammer or a mallet: no strumming, keys and bars with a damper pedal.
@@ -129,7 +149,13 @@ impl Instrument {
 
     /// How many strings can sound at once.
     pub fn voices(self) -> usize {
-        if self == Instrument::Harp { HARP_VOICES } else { self.open().len() }
+        if self == Instrument::Harp {
+            HARP_VOICES
+        } else if self.bowed() {
+            BVOICES
+        } else {
+            self.open().len()
+        }
     }
 }
 
@@ -145,12 +171,14 @@ pub enum BodyKind {
     Harp,
     /// A grand piano's soundboard.
     Piano,
+    Violin,
+    Cello,
     /// The wooden box of a marimba, a vibraphone or a kalimba.
     Wood,
 }
 
 impl BodyKind {
-    pub const ALL: [BodyKind; 10] = [
+    pub const ALL: [BodyKind; 12] = [
         BodyKind::None,
         BodyKind::Dreadnought,
         BodyKind::Classic,
@@ -161,6 +189,8 @@ impl BodyKind {
         BodyKind::Harp,
         BodyKind::Piano,
         BodyKind::Wood,
+        BodyKind::Violin,
+        BodyKind::Cello,
     ];
 
     pub fn name(self) -> &'static str {
@@ -175,6 +205,8 @@ impl BodyKind {
             BodyKind::Harp => "harp soundboard",
             BodyKind::Piano => "grand piano",
             BodyKind::Wood => "wooden box",
+            BodyKind::Violin => "violin",
+            BodyKind::Cello => "cello",
         }
     }
 
@@ -194,6 +226,8 @@ impl BodyKind {
             BodyKind::Harp => (0.8, 1.0),
             BodyKind::Piano => (0.7, 1.6),
             BodyKind::Wood => (1.6, 0.6),
+            BodyKind::Violin => (2.4, 0.5),
+            BodyKind::Cello => (0.95, 0.8),
         }
     }
 }
@@ -287,10 +321,16 @@ impl Patch {
             Instrument::Marimba => ([0.35, 0.50, 0.00, 0.20, 0.50, 0.20, 0.0, 0.0, 0.0, 0.50, 0.35, 0.25, 0.6, 0.5, 0.0, 0.0, 0.0], BodyKind::Wood),
             Instrument::Vibes => ([0.70, 0.60, 0.00, 0.20, 0.40, 0.15, 0.0, 0.0, 0.0, 0.50, 0.35, 0.30, 0.4, 0.5, 0.0, 0.0, 0.0], BodyKind::Wood),
             Instrument::Kalimba => ([0.50, 0.55, 0.00, 0.20, 0.45, 0.20, 0.0, 0.0, 0.0, 0.50, 0.40, 0.30, 0.7, 0.4, 0.0, 0.0, 0.0], BodyKind::Wood),
+            // a bowed string: release, bright, -, bow position, pressure, bow noise, -, attack ms, size, wood, mic, amb, body, spread, legato, vibrato depth, rate
+            Instrument::Violin => ([0.30, 0.60, 0.0, 0.13, 0.45, 0.15, 0.0, 25.0, 0.0, 0.50, 0.35, 0.30, 0.7, 0.4, 1.0, 0.35, 0.5], BodyKind::Violin),
+            Instrument::Viola => ([0.30, 0.50, 0.0, 0.13, 0.45, 0.15, 0.0, 30.0, 0.3, 0.50, 0.35, 0.30, 0.7, 0.4, 1.0, 0.30, 0.45], BodyKind::Violin),
+            Instrument::Cello => ([0.35, 0.50, 0.0, 0.12, 0.45, 0.20, 0.0, 40.0, 0.0, 0.50, 0.35, 0.30, 0.7, 0.4, 1.0, 0.30, 0.40], BodyKind::Cello),
+            Instrument::Contrabass => ([0.35, 0.35, 0.0, 0.12, 0.45, 0.20, 0.0, 60.0, 0.0, 0.45, 0.35, 0.25, 0.7, 0.3, 1.0, 0.20, 0.35], BodyKind::Bass),
         };
         let category = match i {
             Instrument::Piano | Instrument::EPiano => "Piano & Keys",
             Instrument::Marimba | Instrument::Vibes | Instrument::Kalimba => "Mallets",
+            Instrument::Violin | Instrument::Viola | Instrument::Cello | Instrument::Contrabass => "Strings",
             _ => "Guitars",
         };
         Patch { name: i.name().into(), category: category.into(), instrument: i, body, v }
@@ -390,6 +430,13 @@ pub fn factory() -> Vec<Patch> {
         make(Instrument::Marimba, "Marimba", "Mallets", &[]),
         make(Instrument::Vibes, "Vibraphone", "Mallets", &[]),
         make(Instrument::Kalimba, "Kalimba", "Mallets", &[]),
+        make(Instrument::Violin, "Violin Solo", "Strings", &[]),
+        make(Instrument::Violin, "Violin Soft Legato", "Strings", &[(STRUM, 50.0), (HARD, 0.3), (BRIGHT, 0.45)]),
+        make(Instrument::Violin, "Violin Aggressive", "Strings", &[(HARD, 0.85), (NOISE, 0.35), (STRUM, 12.0)]),
+        make(Instrument::Viola, "Viola Warm", "Strings", &[]),
+        make(Instrument::Cello, "Cello Warm", "Strings", &[]),
+        make(Instrument::Cello, "Cello Marcato", "Strings", &[(STRUM, 12.0), (HARD, 0.7), (DECAY, 0.15)]),
+        make(Instrument::Contrabass, "Double Bass Arco", "Strings", &[]),
     ]
 }
 
@@ -828,6 +875,92 @@ fn partials(i: Instrument) -> [(f32, f32, f32); MOSC] {
     }
 }
 
+/// One bowed string: two delay lines (the part of the string between the bow and the bridge, and between the bow and the nut), the
+/// friction of the bow where they meet, and a loss at the bridge.
+#[derive(Clone)]
+struct BowVoice {
+    neck: Vec<f32>,
+    bridge: Vec<f32>,
+    mask: usize,
+    w: usize,
+    f: f32,
+    f_target: f32,
+    /// The delay of the loop filter at the pitch it was worked out for.
+    fd_f: f32,
+    fd: f32,
+    lp: f32,
+    /// 0 silent, 1 bow coming in, 2 bowing, 3 bow lifting.
+    stage: u8,
+    env: f32,
+    vel: f32,
+    note: u8,
+    held: bool,
+    active: bool,
+    age: u32,
+    vib_phase: f32,
+    vib_env: f32,
+    level: f32,
+    pan: f32,
+    out_lp: f32,
+    quiet: u32,
+}
+
+impl BowVoice {
+    fn new(len: usize) -> BowVoice {
+        BowVoice {
+            neck: vec![0.0; len],
+            bridge: vec![0.0; len],
+            mask: len - 1,
+            w: 0,
+            f: 220.0,
+            f_target: 220.0,
+            fd_f: 0.0,
+            fd: 1.0,
+            lp: 0.0,
+            stage: 0,
+            env: 0.0,
+            vel: 0.0,
+            note: 0,
+            held: false,
+            active: false,
+            age: 0,
+            vib_phase: 0.0,
+            vib_env: 0.0,
+            level: 0.0,
+            pan: 0.0,
+            out_lp: 0.0,
+            quiet: 0,
+        }
+    }
+
+    fn clear(&mut self) {
+        self.neck.fill(0.0);
+        self.bridge.fill(0.0);
+        self.lp = 0.0;
+        self.stage = 0;
+        self.env = 0.0;
+        self.active = false;
+        self.held = false;
+        self.level = 0.0;
+        self.out_lp = 0.0;
+        self.quiet = 0;
+    }
+
+    fn read(buf: &[f32], w: usize, mask: usize, d: f32) -> f32 {
+        let pos = w as f32 - d + buf.len() as f32 * 2.0;
+        let i = pos.floor();
+        let f = pos - i;
+        let i0 = i as usize & mask;
+        buf[i0] * (1.0 - f) + buf[(i0 + 1) & mask] * f
+    }
+}
+
+/// The friction of the bow: how much of the difference between the bow's speed and the string's is taken up (1 sticks, less slips).
+fn bow_table(vd: f32, slope: f32) -> f32 {
+    let x = (vd + 0.001) * slope;
+    (x.abs() + 0.75).powi(-4).min(1.0)
+}
+
 pub struct Engine {
     rate: f32,
     patch: Patch,
@@ -856,6 +989,9 @@ pub struct Engine {
     osc: Vec<Osc>,
     sv: Vec<SVoice>,
     last_struck: f32,
+    bv: Vec<BowVoice>,
+    pressure: f32,
+    modwheel: f32,
 }
 
 const COMB_MS: [[f32; 4]; 2] = [[29.7, 37.1, 41.1, 43.7], [30.4, 36.3, 42.0, 44.9]];
@@ -892,6 +1028,9 @@ impl Engine {
             osc: vec![Osc::default(); PVOICES * MOSC],
             sv: vec![SVoice::default(); PVOICES],
             last_struck: 0.0,
+            bv: Vec::new(),
+            pressure: 0.0,
+            modwheel: 0.0,
         };
         e.set_rate(rate);
         e.configure(&patch);
@@ -908,6 +1047,7 @@ impl Engine {
         let len = ((rate / MIN_HZ) as usize + 8).next_power_of_two();
         self.strings = (0..MAX_STRINGS).map(|_| Str::new(len)).collect();
         self.pstr = (0..PVOICES * PSTR).map(|_| Str::new(len)).collect();
+        self.bv = (0..BVOICES).map(|_| BowVoice::new(len)).collect();
         let ms = |m: f32| (m * 0.001 * rate) as usize;
         for ch in 0..2 {
             for k in 0..4 {
@@ -992,6 +1132,9 @@ impl Engine {
             s.ap_x = [0.0; K_AP];
             s.ap_y = [0.0; K_AP];
         }
+        for v in &mut self.bv {
+            v.clear();
+        }
         self.osc.fill(Osc::default());
         self.sv.fill(SVoice::default());
         self.pend.clear();
@@ -1008,11 +1151,14 @@ impl Engine {
 
     /// How many strings are ringing.
     pub fn sounding(&self) -> usize {
-        self.strings.iter().filter(|s| s.active).count() + self.sv.iter().filter(|v| v.active).count()
+        self.strings.iter().filter(|s| s.active).count() + self.sv.iter().filter(|v| v.active).count() + self.bv.iter().filter(|v| v.active).count()
     }
 
     /// For the editor's picture: (amplitude, Hz, key down) of each string.
     pub fn string_state(&self, i: usize) -> (f32, f32, bool) {
+        if self.patch.instrument.bowed() {
+            return self.bv.get(i).map_or((0.0, 0.0, false), |v| (if v.active { v.level } else { 0.0 }, v.f, v.held));
+        }
         if self.patch.instrument.struck() {
             return self.sv.get(i).map_or((0.0, 0.0, false), |v| (if v.active { v.env } else { 0.0 }, hz_of(v.note), v.held));
         }
@@ -1020,7 +1166,13 @@ impl Engine {
     }
 
     pub fn string_count(&self) -> usize {
-        if self.patch.instrument.struck() { PVOICES } else { self.nstr }
+        if self.patch.instrument.struck() {
+            PVOICES
+        } else if self.patch.instrument.bowed() {
+            BVOICES
+        } else {
+            self.nstr
+        }
     }
 
     pub fn set_sustain(&mut self, on: bool) {
@@ -1034,6 +1186,11 @@ impl Engine {
             for v in &mut self.sv {
                 if v.active && !v.held {
                     v.damping = true;
+                }
+            }
+            for v in &mut self.bv {
+                if v.active && !v.held && v.stage != 3 {
+                    v.stage = 3;
                 }
             }
             if self.patch.instrument == Instrument::Piano {
@@ -1063,6 +1220,14 @@ impl Engine {
     }
 
     pub fn note_off(&mut self, note: u8) {
+        for v in &mut self.bv {
+            if v.active && v.held && v.note == note {
+                v.held = false;
+                if !self.sustain {
+                    v.stage = 3;
+                }
+            }
+        }
         let piano = self.patch.instrument == Instrument::Piano;
         let damps = !matches!(self.patch.instrument, Instrument::Marimba | Instrument::Kalimba);
         for i in 0..self.sv.len() {
@@ -1101,6 +1266,12 @@ impl Engine {
         if self.patch.instrument.struck() {
             for (note, vel) in &g[..n] {
                 self.struck_on(*note, *vel);
+            }
+            return;
+        }
+        if self.patch.instrument.bowed() {
+            for (note, vel) in &g[..n] {
+                self.bowed_on(*note, *vel);
             }
             return;
         }
@@ -1431,6 +1602,142 @@ impl Engine {
         total
     }
 
+    // ----- bowed instruments
+
+    /// The aftertouch: how hard the bows press (0 to 1), on top of the patch's pressure.
+    pub fn set_pressure(&mut self, p: f32) {
+        self.pressure = p.clamp(0.0, 1.0);
+    }
+
+    /// The modulation wheel: more vibrato.
+    pub fn set_mod(&mut self, m: f32) {
+        self.modwheel = m.clamp(0.0, 1.0);
+    }
+
+    fn bowed_on(&mut self, note: u8, vel: f32) {
+        let p = self.patch.v;
+        let rate = self.rate;
+        let f = hz_of(note);
+        // legato: a note while another is held continues the same bow, sliding to the new pitch
+        let legato = p[DIR] >= 0.5;
+        let reuse = if legato { self.bv.iter().position(|v| v.active && v.held && v.stage != 3) } else { None };
+        let i = reuse
+            .or_else(|| self.bv.iter().position(|v| v.active && v.note == note))
+            .or_else(|| self.bv.iter().position(|v| !v.active))
+            .or_else(|| (0..self.bv.len()).max_by_key(|i| self.bv[*i].age))
+            .unwrap_or(0);
+        let v = &mut self.bv[i];
+        let was_bowing = reuse == Some(i);
+        v.note = note;
+        v.held = true;
+        v.f_target = f;
+        v.vel = 0.25 + 0.6 * vel;
+        v.pan = ((note as f32 - 60.0) / 40.0).clamp(-1.0, 1.0) * 0.5 * p[SPREAD];
+        if !was_bowing {
+            v.f = f;
+            v.neck.fill(0.0);
+            v.bridge.fill(0.0);
+            v.lp = 0.0;
+            v.env = 0.0;
+            v.vib_env = 0.0;
+            v.age = 0;
+            // a little energy to start the string
+            let n = v.neck.len();
+            v.neck[v.w & (n - 1)] = 1e-3;
+        }
+        v.stage = 1;
+        v.active = true;
+        v.quiet = 0;
+        let _ = rate;
+    }
+
+    fn bowed_tick(&mut self, mono: &mut f32, l: &mut f32, r: &mut f32) {
+        let p = self.patch.v;
+        let rate = self.rate;
+        let beta = p[PICK].clamp(0.05, 0.5);
+        let pressure = (p[HARD] + self.pressure * 0.5).clamp(0.0, 1.0);
+        let slope = 5.0 - 4.0 * pressure;
+        let c = 0.25 + 0.55 * p[BRIGHT];
+        let attack = (p[STRUM].max(8.0) * 0.001 * rate).recip();
+        let release = (0.04 + 0.6 * p[DECAY]) * rate;
+        let vib_cents = p[UNISON] * 30.0 + self.modwheel * 45.0;
+        let vib_step = std::f32::consts::TAU * (3.5 + 3.5 * p[SYMP]) / rate;
+        let glide = 1.0 - (-1.0 / (0.05 * rate)).exp();
+        let noise_amt = p[NOISE] * 0.05;
+        for i in 0..self.bv.len() {
+            if !self.bv[i].active {
+                continue;
+            }
+            let nz = self.rng.next();
+            let v = &mut self.bv[i];
+            // the bow's own motion
+            match v.stage {
+                1 => {
+                    v.env += attack;
+                    if v.env >= 1.0 {
+                        v.env = 1.0;
+                        v.stage = 2;
+                    }
+                }
+                3 => {
+                    v.env -= 1.0 / release;
+                    if v.env <= 0.0 {
+                        v.env = 0.0;
+                    }
+                }
+                _ => {}
+            }
+            v.vib_env = (v.vib_env + 1.0 / (0.35 * rate)).min(1.0);
+            v.vib_phase += vib_step;
+            if v.vib_phase > std::f32::consts::TAU {
+                v.vib_phase -= std::f32::consts::TAU;
+            }
+            v.f += (v.f_target - v.f) * glide;
+            let cents = vib_cents * v.vib_env * v.vib_phase.sin();
+            let f = v.f * (1.0 + 0.000_577_6 * cents);
+            // the loop filter's delay, worked out again when the pitch has moved
+            if (f - v.fd_f).abs() > v.fd_f * 0.002 {
+                let w = f64::from(std::f32::consts::TAU * f / rate);
+                let cc = f64::from(c);
+                v.fd = phase_delay((cc, 0.0), (1.0 - (1.0 - cc) * w.cos(), (1.0 - cc) * w.sin()), w) as f32;
+                v.fd_f = f;
+            }
+            let base = (rate / f - v.fd).max(4.0);
+            let bridge_d = (base * beta).max(1.5);
+            let neck_d = (base - bridge_d).max(1.5);
+            let bow_vel = v.env * v.vel + nz * noise_amt * v.env;
+            let at_bridge = Self::bv_read(&v.bridge, v.w, v.mask, bridge_d);
+            v.lp += (at_bridge - v.lp) * c;
+            let bridge_refl = -v.lp * 0.97;
+            let nut_refl = -Self::bv_read(&v.neck, v.w, v.mask, neck_d);
+            let string_vel = bridge_refl + nut_refl;
+            let vd = bow_vel - string_vel;
+            let nv = vd * bow_table(vd, slope);
+            let w = v.w;
+            v.neck[w] = bridge_refl + nv;
+            v.bridge[w] = nut_refl + nv;
+            v.w = (v.w + 1) & v.mask;
+            let y = at_bridge * 0.6;
+            v.out_lp += (y.abs() - v.out_lp) * 0.002;
+            v.level = v.out_lp;
+            v.age = v.age.saturating_add(1);
+            if v.stage == 3 && v.env <= 0.0 {
+                v.quiet += 1;
+                if v.quiet > 4000 && v.out_lp < 1e-5 {
+                    v.active = false;
+                }
+            }
+            *mono += y;
+            let a = (v.pan + 1.0) * std::f32::consts::FRAC_PI_4;
+            *l += y * a.cos();
+            *r += y * a.sin();
+        }
+    }
+
+    fn bv_read(buf: &[f32], w: usize, mask: usize, d: f32) -> f32 {
+        BowVoice::read(buf, w, mask, d)
+    }
+
     // ----- sound
 
     pub fn tick(&mut self) -> (f32, f32) {
@@ -1446,6 +1753,9 @@ impl Engine {
         }
         let spread = self.patch.v[SPREAD];
         let (mut l, mut r, mut mono) = (0.0, 0.0, 0.0);
+        if self.patch.instrument.bowed() {
+            self.bowed_tick(&mut mono, &mut l, &mut r);
+        }
         if self.patch.instrument.struck() {
             let drive = self.last_struck;
             self.last_struck = self.struck_tick(&mut mono, &mut l, &mut r, drive);
@@ -1654,7 +1964,8 @@ mod tests {
                 let early = rms(&l[2000..12000]);
                 let late = rms(&l[l.len() - 10000..]);
                 assert!(early > 0.005, "{inst:?} {art:?}: silent ({early})");
-                assert!(late < early, "{inst:?} {art:?}: it does not decay");
+                // a bowed note goes on for as long as it is held: its own test releases it
+                assert!(inst.bowed() || late < early, "{inst:?} {art:?}: it does not decay");
             }
         }
     }
@@ -1927,4 +2238,109 @@ mod tests {
         assert_eq!(back.instrument, Instrument::Piano);
     }
 
+
+    const BOWED: [Instrument; 4] = [Instrument::Violin, Instrument::Viola, Instrument::Cello, Instrument::Contrabass];
+
+    fn lowest(inst: Instrument) -> u8 {
+        match inst {
+            Instrument::Violin => 55,
+            Instrument::Viola => 48,
+            Instrument::Cello => 36,
+            _ => 28,
+        }
+    }
+
+    fn peak_near(w: &[f32], want: f64) -> f64 {
+        (0..61).map(|k| want * (0.97 + 0.001 * k as f64)).max_by(|a, b| mag(w, *a).total_cmp(&mag(w, *b))).unwrap_or(0.0)
+    }
+
+    #[test]
+    fn a_bowed_string_sounds_for_as_long_as_the_note_and_at_its_pitch() {
+        for inst in BOWED {
+            for add in [0u8, 12, 19] {
+                let note = lowest(inst) + add;
+                let mut e = engine(inst);
+                e.note_on(note, 0.8);
+                let (l, _) = run(&mut e, 1.5);
+                let want = f64::from(hz_of(note));
+                let w = &l[22000..22000 + 8192];
+                assert!(rms(w) > 0.005, "{inst:?} {note} must sound ({})", rms(w));
+                let f = peak_near(w, want);
+                assert!((f / want - 1.0).abs() < 0.02, "{inst:?} note {note}: {f} Hz instead of {want}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_bow_lifts_and_the_sound_stops_and_pressure_and_vibrato_change_it() {
+        let mut e = engine(Instrument::Violin);
+        e.note_on(69, 0.8);
+        run(&mut e, 0.8);
+        e.note_off(69);
+        let (l, _) = run(&mut e, 1.5);
+        assert!(rms(&l[(1.2 * SR) as usize..]) < 0.1 * rms(&l[..2000]), "the note ends");
+        assert!(l.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
+        // aftertouch: more pressure, a different sound
+        let play = |pressure: f32, modw: f32| {
+            let mut e = engine(Instrument::Violin);
+            e.set_pressure(pressure);
+            e.set_mod(modw);
+            e.note_on(69, 0.8);
+            run(&mut e, 1.0).0
+        };
+        let diff = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(x, y)| (x - y).abs()).sum::<f32>() / a.len() as f32;
+        let base = play(0.0, 0.0);
+        assert!(diff(&base, &play(1.0, 0.0)) > 1e-3, "pressure is heard");
+        // vibrato: the pitch moves, so the spectrum around the note spreads
+        let (a, b) = (play(0.0, 0.0), play(0.0, 1.0));
+        let spread = |x: &[f32]| {
+            let w = &x[30000..30000 + 8192];
+            let want = f64::from(hz_of(69));
+            let side = mag(w, want * 1.006) + mag(w, want * 0.994);
+            side / mag(w, want).max(1e-9)
+        };
+        assert!(spread(&b) > spread(&a), "the modulation wheel adds vibrato");
+    }
+
+    #[test]
+    fn legato_slides_one_bow_to_the_new_note_and_poly_mode_adds_a_voice() {
+        let mut e = engine(Instrument::Cello);
+        e.note_on(45, 0.8);
+        run(&mut e, 0.8);
+        e.note_on(52, 0.8);
+        let (l, _) = run(&mut e, 1.2);
+        assert_eq!(e.sounding(), 1, "the same bow");
+        let w = &l[(0.7 * SR) as usize..(0.7 * SR) as usize + 8192];
+        let want = f64::from(hz_of(52));
+        assert!((peak_near(w, want) / want - 1.0).abs() < 0.02);
+        let mut p = Patch::new(Instrument::Cello);
+        p.v[DIR] = 0.0;
+        let mut e = Engine::new(SR);
+        e.set_patch(&p);
+        e.note_on(45, 0.8);
+        run(&mut e, 0.5);
+        e.note_on(52, 0.8);
+        run(&mut e, 0.5);
+        assert_eq!(e.sounding(), 2, "two bows");
+        // a chord of six and a seventh voice per string stay finite
+        let mut e = engine(Instrument::Violin);
+        for n in [55u8, 62, 69, 76, 79, 83, 88, 90, 92] {
+            e.note_on(n, 0.9);
+        }
+        let (l, r) = run(&mut e, 1.0);
+        assert!(l.iter().chain(&r).all(|x| x.is_finite() && x.abs() <= 1.0));
+        assert!(e.sounding() <= BVOICES);
+    }
+
+    #[test]
+    fn the_string_patches_are_in_a_category_and_survive_their_text() {
+        let strings: Vec<_> = factory().into_iter().filter(|p| p.category == "Strings").collect();
+        assert!(strings.len() >= 6);
+        for p in strings {
+            assert!(p.instrument.bowed());
+            let (back, skipped) = Patch::from_text(&p.to_text());
+            assert_eq!(skipped, 0);
+            assert_eq!(back, p);
+        }
+    }
 }

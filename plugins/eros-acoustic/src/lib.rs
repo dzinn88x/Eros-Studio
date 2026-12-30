@@ -6,6 +6,8 @@
 //! modelling, with no samples. The engine is `os_dsp::acoustic`; the sound is a patch (`.eacoustic`, a few hundred bytes) saved in the
 //! state. The host's controls move the patch's own values (Pick pos, Body size, Fret noise, Strum, Brightness, Decay, Mic, Ambience).
 //! Struck instruments (piano, electric piano, marimba, vibraphone, kalimba) play every note at once; the pedal (CC 64) lifts the dampers.
+//! Bowed instruments (violin, viola, cello, double bass) hold a note for as long as the key is down: the modulation wheel (CC 1) adds
+//! vibrato, the channel pressure presses the bow harder, velocity is the bow's speed, and overlapping notes slide on one bow (Legato).
 //! MIDI: notes 12 to 16 are keyswitches (Normal, Palm mute, Harmonic, Slide, Legato), notes that arrive together are strummed over the
 //! instrument's real strings, the sustain pedal lets the strings ring.
 
@@ -214,6 +216,13 @@ impl Shared {
             (Instrument::Kalimba, true) => &[67, 72, 76, 79],
             (Instrument::Piano | Instrument::EPiano | Instrument::Marimba | Instrument::Vibes, false) => &[60],
             (Instrument::Kalimba, false) => &[72],
+            (Instrument::Violin, true) => &[64, 69, 76],
+            (Instrument::Violin, false) => &[69],
+            (Instrument::Viola, true) => &[57, 64, 69],
+            (Instrument::Viola, false) => &[57],
+            (Instrument::Cello, true) => &[36, 43, 52],
+            (Instrument::Cello, false) => &[45],
+            (Instrument::Contrabass, _) => &[33],
             (_, true) => &[40, 47, 52, 56, 59, 64],
             (_, false) => &[52],
         }
@@ -358,6 +367,8 @@ impl Plugin for ErosAcoustic {
                 NoteEvent::NoteOn { key: Key::Number(note), velocity, .. } => self.engine.note_on(note, velocity),
                 NoteEvent::NoteOff { key: Key::Number(note), .. } => self.engine.note_off(note),
                 NoteEvent::MidiCC { cc: 64, value, .. } => self.engine.set_sustain(value >= 0.5),
+                NoteEvent::MidiCC { cc: 1, value, .. } => self.engine.set_mod(value),
+                NoteEvent::MidiChannelPressure { pressure, .. } => self.engine.set_pressure(pressure),
                 NoteEvent::MidiCC { cc: 120 | 123, .. } => self.engine.all_off(),
                 _ => {}
             }
