@@ -49,7 +49,7 @@ impl Default for ChopParams {
             volume: FloatParam::new("Volume", 0.8, FloatRange::Linear { min: 0.0, max: 1.5 }).with_value_to_string(pct()),
             pan: FloatParam::new("Pan", 0.0, FloatRange::Linear { min: -1.0, max: 1.0 }).with_value_to_string(Arc::new(|v| format!("{:+.0}", v * 100.0))),
             pitch: FloatParam::new("Pitch", 0.0, FloatRange::Linear { min: -24.0, max: 24.0 }).with_step_size(0.1).with_unit(" st"),
-            cutoff: FloatParam::new("Cutoff", 8000.0, FloatRange::Skewed { min: 20.0, max: 20000.0, factor: FloatRange::skew_factor(-2.0) }).with_unit(" Hz"),
+            cutoff: FloatParam::new("Cutoff", 8000.0, FloatRange::Skewed { min: 20.0, max: 20000.0, factor: FloatRange::skew_factor(-2.0) }).with_value_to_string(Arc::new(|v| format!("{v:.0} Hz"))),
             chop: Arc::new(RwLock::new(String::new())),
         }
     }
