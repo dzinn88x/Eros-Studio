@@ -48,7 +48,7 @@ const ROW2_BOWED: [usize; 7] = [ac::SYMP, ac::SIZE, ac::WOOD, ac::MIC, ac::AMB, 
 
 /// The two rows of knobs of an instrument.
 fn rows_of(inst: Instrument) -> [[usize; 7]; 2] {
-    if inst.bowed() {
+    if inst.bowed() || inst.wind() {
         [ROW1_BOWED, ROW2_BOWED]
     } else if inst.struck() {
         [ROW1_STRUCK, ROW2_STRUCK]
@@ -59,6 +59,18 @@ fn rows_of(inst: Instrument) -> [[usize; 7]; 2] {
 
 /// What a knob is called for an instrument.
 fn label_of(inst: Instrument, i: usize) -> &'static str {
+    if inst.wind() {
+        return match i {
+            ac::DECAY => "Release",
+            ac::PICK => "Embouchure",
+            ac::HARD => "Reed / lip",
+            ac::NOISE => "Breath",
+            ac::STRUM => "Attack",
+            ac::UNISON => "Vib depth",
+            ac::SYMP => "Vib rate",
+            _ => INFO[i].label,
+        };
+    }
     if inst.bowed() {
         return match i {
             ac::DECAY => "Release",
@@ -145,10 +157,10 @@ fn from_norm(i: usize, n: f32) -> f32 {
 }
 
 fn value_text(inst: Instrument, i: usize, v: f32) -> String {
-    if inst.bowed() && i == ac::UNISON {
+    if (inst.bowed() || inst.wind()) && i == ac::UNISON {
         return format!("{:.0} ct", v * 30.0);
     }
-    if inst.bowed() && i == ac::SYMP {
+    if (inst.bowed() || inst.wind()) && i == ac::SYMP {
         return format!("{:.1} Hz", 3.5 + 3.5 * v);
     }
     match i {
@@ -278,7 +290,11 @@ impl AcousticUi {
         self.chip(c, Rect::new(14.0, 254.0, 190.0, ROW), &format!("Instrument: {}", p.instrument.name()), None, Act::Instrument);
         self.chip(c, Rect::new(210.0, 254.0, 190.0, ROW), &format!("Body: {}", p.body.name()), None, Act::Body);
         let struck = p.instrument.struck();
-        if p.instrument.bowed() {
+        if p.instrument.wind() {
+            let mode = if p.v[ac::DIR] >= 0.5 { "Legato" } else { "Poly" };
+            self.chip(c, Rect::new(406.0, 254.0, 150.0, ROW), &format!("Mode: {mode}"), None, Act::Dir);
+            c.text(small, 566.0, 259.0, FAINT, "Mod wheel: vibrato   Aftertouch: breath");
+        } else if p.instrument.bowed() {
             let mode = if p.v[ac::DIR] >= 0.5 { "Legato" } else { "Poly" };
             self.chip(c, Rect::new(406.0, 254.0, 150.0, ROW), &format!("Mode: {mode}"), None, Act::Dir);
             c.text(small, 566.0, 259.0, FAINT, "Mod wheel: vibrato   Aftertouch: pressure");
@@ -312,7 +328,10 @@ impl AcousticUi {
             let (col, row) = (j % 4, j / 4);
             self.param_knob(c, 572.0 + 74.0 * col as f32, 312.0 + 84.0 * row as f32, label, id);
         }
-        if p.instrument.bowed() {
+        if p.instrument.wind() {
+            c.text(small, 14.0, 460.0, FAINT, "Winds and brass: the note lasts as long as the key; velocity is the breath, the mod wheel adds vibrato, aftertouch blows harder.");
+            c.text(small, 14.0, 476.0, FAINT, "Legato mode: an overlapping note changes pitch in the same breath; Poly mode: every note has its own breath.");
+        } else if p.instrument.bowed() {
             c.text(small, 14.0, 460.0, FAINT, "Bowed instruments: the note lasts as long as the key; velocity is the bow's speed, the mod wheel adds vibrato, aftertouch presses the bow.");
             c.text(small, 14.0, 476.0, FAINT, "Legato mode: an overlapping note slides on the same bow; Poly mode: every note has its own string.");
         } else if struck {
@@ -520,7 +539,7 @@ impl AcousticUi {
                 true
             }
             Act::Dir => {
-                if self.patch.instrument.bowed() {
+                if self.patch.instrument.bowed() || self.patch.instrument.wind() {
                     self.edit(|p| p.v[ac::DIR] = if p.v[ac::DIR] >= 0.5 { 0.0 } else { 1.0 });
                 } else {
                     self.edit(|p| p.v[ac::DIR] = (p.v[ac::DIR].round() + if right { 2.0 } else { 1.0 }) % 3.0);
@@ -706,7 +725,7 @@ mod tests {
         click_on(&mut ui, |a| *a == Act::Files);
         let b = ui.browser.as_ref().unwrap();
         let headers: Vec<&str> = b.entries.iter().filter(|(_, e)| matches!(e, Entry::Header)).map(|(n, _)| n.as_str()).collect();
-        assert_eq!(headers, ["Guitars", "Bass", "Harp & Ukulele", "Piano & Keys", "Mallets", "Strings", "User"]);
+        assert_eq!(headers, ["Guitars", "Bass", "Harp & Ukulele", "Piano & Keys", "Mallets", "Strings", "Winds & Brass", "User"]);
         let want = b.entries.iter().position(|(n, _)| n == "Harp Concert").unwrap();
         click_on(&mut ui, |a| *a == Act::Entry(want));
         assert!(ui.browser.is_none());
@@ -758,5 +777,23 @@ mod tests {
         click_on(&mut ui, |a| *a == Act::Dir);
         assert_eq!(ui.shared.patch().v[ac::DIR], 0.0);
         assert_eq!(value_text(Instrument::Cello, ac::UNISON, 1.0), "30 ct");
+    }
+
+    #[test]
+    fn a_wind_instrument_has_breath_knobs_and_a_legato_mode() {
+        let mut ui = ui();
+        ui.shared.set_patch(Patch::new(Instrument::Clarinet));
+        redraw(&mut ui);
+        for k in [ac::PICK, ac::HARD, ac::NOISE, ac::STRUM, ac::UNISON, ac::SYMP] {
+            assert!(ui.hits.iter().any(|(_, a)| *a == Act::Knob(k)), "{k}");
+        }
+        assert!(!ui.hits.iter().any(|(_, a)| matches!(a, Act::Knob(ac::FRET) | Act::Knob(ac::STIFF))));
+        for (r, a) in &ui.hits {
+            assert!(r.x >= 0.0 && r.y >= 0.0 && r.right() <= W as f32 && r.bottom() <= H as f32, "{a:?} {r:?}");
+        }
+        let before = ui.shared.patch().v[ac::DIR];
+        click_on(&mut ui, |a| *a == Act::Dir);
+        assert_ne!(ui.shared.patch().v[ac::DIR], before);
+        assert_eq!(label_of(Instrument::Clarinet, ac::HARD), "Reed / lip");
     }
 }

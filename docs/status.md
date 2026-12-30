@@ -1281,3 +1281,11 @@ Scope chosen with the user: a formant (source-filter) voice with notes and sylla
 - Motor 2: duas linhas de atraso (arco-ponte e arco-pestana) com a fricção stick-slip do arco (tabela de atrito), perda na ponte, afinação que desconta o atraso do filtro; 8 vozes. Velocity = velocidade do arco, aftertouch (pressão do canal) = pressão do arco, roda de modulação CC1 = vibrato, vibrato com entrada gradual, ataque e soltura do arco, ruído de crina, modo Legato (nota sobreposta desliza no mesmo arco) ou Poly. Corpos "violin" e "cello"; patches "Strings" (7 de fábrica). Campos do patch reaproveitados: Release, Bow pos, Pressure, Bow noise, Attack, Vib depth, Vib rate.
 - Testado: `cargo test -p os-dsp --lib acoustic` (18: altura de 3 notas por instrumento, nota que dura e some ao soltar, pressão e vibrato audíveis, legato = 1 voz, poly = 2, 9 notas finitas, texto dos patches), `cargo test -p eros-acoustic --features linked,editor` (9), clippy `-D warnings`, `cargo check -p os-app --all-targets`, `cargo test -p os-session --features test-util --lib` (229).
 - NÃO testado: ouvir o som (o timbre do arco precisa de ajuste de ouvido), dedilhado/posições do braço, articulações (spiccato, pizzicato, tremolo), seções de orquestra (várias vozes por nota).
+
+## Eros Acoustic, fase 4: sopros e metais
+
+- Motor 4 em `crates/os-dsp/src/acoustic.rs`: `WindVoice` com guias de onda (tubo + jato/palheta/lábios). Flauta (jato), clarinete e sax (palheta), trompete (lábios como ressonador). Afinação calibrada empiricamente (`FLUTE_K`, `TRUMPET_K`, `FLUTE_B`).
+- Mod wheel = vibrato, aftertouch = sopro, modo Legato/Poly; 7 patches de fábrica na categoria "Winds & Brass"; `.eacoustic` guarda os mesmos campos.
+- Editor: knobs de sopro (Embouchure, Reed / lip, Breath, Attack, vibrato), chip Legato/Poly, categoria no navegador; audição com notas próprias.
+- Testado: `cargo test -p os-dsp --lib acoustic` (21 ✓), `eros-acoustic` com xvfb (10 ✓), clippy -D warnings, `cargo check -p os-app --all-targets`, `os-session --features test-util --lib` (229 ✓).
+- Não testado/limites: sem audição humana nem host real; a flauta é ruidosa e o fundamental nem sempre é a linha mais forte; o sax em dó central tem o pico no 2º harmônico; sem overblowing/chaves de registro nem surdinas.
