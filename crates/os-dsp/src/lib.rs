@@ -28,6 +28,7 @@ pub mod synth;
 pub mod lego;
 pub mod lego_tools;
 pub mod drumpad;
+pub mod chopper;
 pub mod rack;
 pub mod drumsynth;
 pub mod voice;
