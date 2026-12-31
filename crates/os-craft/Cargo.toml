@@ -1,0 +1,12 @@
+[package]
+name = "os-craft"
+description = "Eros Craft: chords, melody, bass and drums generated from a genre, an emotion and a scale"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
