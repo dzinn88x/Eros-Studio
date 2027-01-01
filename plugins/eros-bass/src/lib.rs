@@ -251,6 +251,32 @@ impl BassParams {
     }
 }
 
+/// The plugin's state (nice-plug's JSON: every parameter's plain value) for a plugin that plays `p`, to start a channel
+/// from: the host loads it as it loads any saved state.
+pub fn state_json(p: &Patch) -> String {
+    let sp = BassParams::default();
+    let map = sp.param_map();
+    let mut params = serde_json::Map::new();
+    for (name, v) in patch_params(p) {
+        let Some((id, ptr, _)) = map.iter().find(|(_, ptr, _)| {
+            // SAFETY: the pointers point into `sp`, which lives to the end of the function.
+            unsafe { ptr.name() == name }
+        }) else {
+            continue;
+        };
+        // SAFETY: as above.
+        let value = unsafe {
+            match ptr.step_count() {
+                // A choice or a whole number: `v` counts from the lowest value.
+                Some(_) => serde_json::json!({ "i32": (ptr.preview_plain(0.0) + v).round() as i32 }),
+                None => serde_json::json!({ "f32": ptr.preview_plain(v) }),
+            }
+        };
+        params.insert(id.clone(), value);
+    }
+    serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "params": params, "fields": {} }).to_string()
+}
+
 /// The parameter values (by parameter name) that make `p`, for a host that sets parameters by name (the presets): a
 /// decimal parameter is given in the host's 0..1 range, a choice or a whole number as its index (a whole number counts
 /// from its lowest value).
@@ -432,6 +458,20 @@ mod tests {
             assert!(names.iter().any(|x| x == n), "{n}");
         }
         assert_eq!(patch_params(&Patch::default()).len(), names.len(), "every parameter has a value in a patch");
+    }
+
+    #[test]
+    fn the_state_holds_every_parameter_of_a_patch() {
+        let mut p = Patch::default();
+        p.amp.release = 0.7;
+        p.unison = 3;
+        p.mode = Mode::LogDrum;
+        let v: serde_json::Value = serde_json::from_str(&state_json(&p)).unwrap();
+        let params = v["params"].as_object().unwrap();
+        assert_eq!(params.len(), BassParams::default().param_map().len());
+        assert!((params["ar"]["f32"].as_f64().unwrap() - 0.7).abs() < 1e-4);
+        assert_eq!(params["unison"]["i32"], 3);
+        assert_eq!(params["mode"]["i32"].as_i64().unwrap(), ModeP::of_dsp(Mode::LogDrum) as i64);
     }
 
     #[test]
