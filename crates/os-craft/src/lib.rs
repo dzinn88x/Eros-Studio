@@ -867,6 +867,15 @@ impl Idea {
         &self.layers[layer as usize]
     }
 
+    /// Takes `layer` from `other` (the chord layer brings the progression along): what a locked layer keeps when the
+    /// rest is written again.
+    pub fn take(&mut self, layer: Layer, other: &Idea) {
+        self.layers[layer as usize] = other.layers[layer as usize].clone();
+        if layer == Layer::Chords {
+            self.chords = other.chords.clone();
+        }
+    }
+
     /// Writes `layer` again with `seed` over the other layers as they are (new chords leave the melody and bass as
     /// they were: write those again after them to make them follow).
     pub fn regenerate(&mut self, layer: Layer, seed: u64) {

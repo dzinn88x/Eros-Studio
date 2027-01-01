@@ -38,6 +38,7 @@ test-util = ["os-session/test-util"]
 os-session = { path = "../os-session", default-features = false }
 os-model.workspace = true
 os-dsp.workspace = true
+os-craft.workspace = true
 os-flp.workspace = true
 os-engine.workspace = true
 os-hostlink.workspace = true

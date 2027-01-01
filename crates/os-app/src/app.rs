@@ -64,6 +64,8 @@ pub enum Win {
     Auto,
     /// Eros Wave, the audio and spectral editor (`crate::wave_ui`).
     Wave,
+    /// Eros Craft, the idea generator (`crate::craft_ui`).
+    Craft,
     /// The Keyboard shortcuts window (`crate::keymap_ui`).
     Keymap,
     /// A docked hosted-plugin window (a native child window; rack row), stacked with the drawn windows.
@@ -194,6 +196,7 @@ pub enum Action {
     Auto(crate::auto_ui::AutoAct),
     /// Eros Wave's buttons and plot.
     Wave(crate::wave_ui::WaveAct),
+    Craft(crate::craft_ui::CraftAct),
     /// The Keyboard shortcuts window.
     Keymap(crate::keymap_ui::KmAct),
     /// A control of the piano roll's Note properties window (spec: ui/piano-note-properties.md).
@@ -1163,6 +1166,7 @@ pub struct State {
     pub auto: crate::auto_ui::AutoUi,
     /// Eros Wave.
     pub wave: crate::wave_ui::WaveUi,
+    pub craft: crate::craft_ui::CraftUi,
     pub keymap: crate::keymap_ui::KeymapUi,
     /// The piano roll's Note properties window (spec: ui/piano-note-properties.md).
     pub note_props: crate::note_props::NotePropsUi,
@@ -1742,6 +1746,7 @@ impl App {
                 strum: Default::default(),
                 auto: Default::default(),
                 wave: Default::default(),
+                craft: Default::default(),
                 keymap: Default::default(),
                 note_props: Default::default(),
                 arp: Default::default(),
@@ -4021,7 +4026,7 @@ impl App {
     }
 
     /// `set_tempo` as one undo step, "Tempo", or as part of the step of run `run` (the tapper's taps).
-    fn tempo_edit(&mut self, bpm: f64, run: Option<crate::history::Run>) {
+    pub(crate) fn tempo_edit(&mut self, bpm: f64, run: Option<crate::history::Run>) {
         let c = crate::control::command::Command::SetTempo { bpm: bpm.clamp(10.0, 522.0) };
         let _ = crate::control_ui::command(&mut self.state, crate::control::command::TEMPO, run, vec![c]);
         self.damage_band(TEMPO_RECT);
@@ -9212,6 +9217,8 @@ impl App {
             Action::Strum(a) => self.strum_act(a),
             Action::Auto(a) => self.auto_act(a),
             Action::Wave(a) => self.wave_act(a),
+            Action::Craft(a) => self.craft_act(a),
+            Action::CloseWin(Win::Craft) => s.hide(Win::Craft),
             Action::Keymap(a) => self.keymap_act(a),
             Action::CloseWin(Win::Keymap) => {
                 s.hide(Win::Keymap);
@@ -12215,6 +12222,50 @@ mod tests {
         app.act(Action::Keymap(KmAct::ResetAll));
         assert!(keymap::current().is_default());
         keymap::install(Keymap::default());
+    }
+
+    #[test]
+    fn eros_craft_writes_four_channels_and_their_notes() {
+        use crate::craft_ui::CraftAct;
+        let Ok(mut a) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(crate::projects::test_project());
+        frame(&mut app, &mut a, None);
+        let button = hit_rect(&app, &Action::Craft(CraftAct::Open));
+        app.mouse_move(button.cx(), button.cy());
+        app.mouse_down();
+        app.mouse_up();
+        assert!(app.state.shown(Win::Craft), "the rack's Eros Craft button opens the window");
+        assert!(app.state.craft.idea.is_some(), "opening makes a first idea");
+        frame(&mut app, &mut a, None);
+        let apply = hit_rect(&app, &Action::Craft(CraftAct::Apply));
+        assert!(apply.w > 50.0);
+        let (channels, notes, steps) = (app.state.session.project.channels.len(), crate::edit::notes::notes(&app.state.session).len(), app.state.session.history.done());
+        app.act(Action::Craft(CraftAct::Genre(1)));
+        app.act(Action::Craft(CraftAct::Generate));
+        app.act(Action::Craft(CraftAct::Apply));
+        let p = &app.state.session.project;
+        assert_eq!(p.channels.len(), channels + 4, "{}", app.state.craft.status);
+        let names: Vec<_> = p.channels[channels..].iter().map(|c| c.name.clone().unwrap_or_default()).collect();
+        assert_eq!(names, ["Craft Chords", "Craft Melody", "Craft Bass", "Craft Drums"]);
+        let plugins: Vec<_> = p.channels[channels..].iter().map(|c| c.plugin.clone().unwrap_or_default()).collect();
+        assert_eq!(plugins.len(), 4);
+        assert!(p.channels[channels..].iter().all(|c| c.plugin_state.as_ref().is_some_and(|s| !s.is_empty())));
+        let idea = app.state.craft.idea.clone().unwrap();
+        let written = crate::edit::notes::notes(&app.state.session).len() - notes;
+        let expected: usize = os_craft::Layer::ALL.iter().map(|&l| idea.notes(l).len()).sum();
+        assert_eq!(written, expected);
+        let tracks: Vec<_> = p.channels[channels..].iter().map(|c| c.mixer_track).collect();
+        assert!(tracks.windows(2).all(|w| w[0] != w[1]), "each channel has its own insert");
+        assert!(app.state.session.history.done() > steps);
+        // Undo twice: the notes, then the channels.
+        while app.state.session.history.done() > steps {
+            assert!(crate::history_ui::undo(&mut app.state).is_some());
+        }
+        assert_eq!(app.state.session.project.channels.len(), channels);
+        assert_eq!(crate::edit::notes::notes(&app.state.session).len(), notes);
+        app.act(Action::CloseWin(Win::Craft));
+        assert!(!app.state.shown(Win::Craft));
     }
 
     #[test]

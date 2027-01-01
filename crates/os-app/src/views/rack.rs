@@ -8,7 +8,7 @@
 use os_ui::kit::lemon as lk;
 use os_ui::{Color, Font, Rect};
 
-use super::{rgb, FrameInfo};
+use super::{rgb, FrameInfo, Look};
 use crate::app::{Action, Live, Scroll, State, Ui, Win};
 use crate::clip_colors::NAME_MIX;
 use crate::icons::{self, Icon};
@@ -582,10 +582,27 @@ fn title_bar(ui: &mut Ui, s: &State, win: Rect, c: Cols, f: &FrameInfo) {
     let pat_playing = f.playing && !f.paused && !f.song;
     let sc = if pat_playing { ui.t.h(0xffa53a) } else if shov { ui.t.tx(0xffffff) } else { t.glyph };
     icons::draw(ui.c, Icon::Speaker, Rect::new(x + 215.0 + c.dx, y + 7.0, 15.0, 15.0), sc);
-    ui.c.push_clip(Rect::span(x + 236.0 + c.dx, r - 165.0, y, y + 29.0));
-    // The window's name; "Instruments" where the full one does not fit before the swing knob.
+    // Eros Craft's button, before the swing knob: beside the window's name where both fit, else in its place.
     let (tf, tx) = (Font::new(17), x + 236.0 + c.dx);
-    let name = if tx + ui.c.text_width(tf, "Instrument rack") <= r - 165.0 { "Instrument rack" } else { "Instruments" };
+    let room = r - 165.0;
+    let beside = tx + ui.c.text_width(tf, "Instruments") + 8.0 + 92.0 <= room;
+    let craft = Rect::new(if beside { room - 96.0 } else { tx }, y + 5.0, 92.0, 19.0);
+    let craft_fits = beside || tx + 92.0 <= room;
+    if craft_fits {
+        let hov = ui.hit(craft, Action::Craft(crate::craft_ui::CraftAct::Open), "Eros Craft: chords, melody, bass and drums for a genre and an emotion");
+        super::button_face(ui, craft, if s.shown(Win::Craft) { Look::On } else if hov { Look::Hover } else { Look::Off });
+        super::strum::label(ui, Font::new(12), craft.cx(), craft.cy(), 0, if hov { t.tx(0xffffff) } else { t.text }, "Eros Craft");
+    }
+    let clip_r = if beside { craft.x - 4.0 } else { room };
+    ui.c.push_clip(Rect::span(tx, clip_r, y, y + 29.0));
+    // The window's name; "Instruments" where the full one does not fit before the swing knob (and none where the button has its place).
+    let name = if craft_fits && !beside {
+        ""
+    } else if tx + ui.c.text_width(tf, "Instrument rack") <= clip_r {
+        "Instrument rack"
+    } else {
+        "Instruments"
+    };
     ui.c.text(tf, tx, y + 5.0, t.text, name);
     ui.c.pop_clip();
     // Swing knob with its halo (§7); a non-zero swing draws an orange arc.

@@ -121,6 +121,7 @@ pub mod keymap_ui;
 pub mod keymap_table;
 pub mod stems_ui;
 pub mod wave_ui;
+pub mod craft_ui;
 pub use os_session::midi_in;
 pub use os_session::midi_out;
 pub use os_session::lemon_midi_out;

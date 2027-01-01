@@ -29,7 +29,7 @@ pub struct Placed {
 }
 
 /// The windows placed by position: the channel rack, the channel window and the tool windows.
-pub const PLACED: [Placed; 15] = [
+pub const PLACED: [Placed; 16] = [
     Placed {
         win: Win::ChannelRack,
         rect: views::rack::rect,
@@ -52,6 +52,7 @@ pub const PLACED: [Placed; 15] = [
     Placed { win: Win::Events, rect: views::events::rect, paint: views::events::bounds, bounds: views::events::bounds, pos: |s| s.events.pos, set_pos: |s, p| s.events.pos = p },
     Placed { win: Win::Keymap, rect: views::keymap::rect, paint: views::keymap::bounds, bounds: views::keymap::bounds, pos: |s| s.keymap.pos, set_pos: |s, p| s.keymap.pos = p },
     Placed { win: Win::Wave, rect: views::wave::rect, paint: views::wave::bounds, bounds: views::wave::bounds, pos: |s| s.wave.pos, set_pos: |s, p| s.wave.pos = p },
+    Placed { win: Win::Craft, rect: views::craft::rect, paint: views::craft::bounds, bounds: views::craft::bounds, pos: |s| s.craft.pos, set_pos: |s, p| s.craft.pos = p },
     Placed { win: Win::Auto, rect: views::auto::rect, paint: views::auto::bounds, bounds: views::auto::bounds, pos: |s| s.auto.pos, set_pos: |s, p| s.auto.pos = p },
     Placed { win: Win::Strum, rect: views::strum::rect, paint: views::strum::bounds, bounds: views::strum::bounds, pos: |s| s.strum.pos, set_pos: |s, p| s.strum.pos = p },
     Placed { win: Win::Arp, rect: views::arpeggiate::rect, paint: views::arpeggiate::bounds, bounds: views::arpeggiate::bounds, pos: |s| s.arp.pos, set_pos: |s, p| s.arp.pos = p },

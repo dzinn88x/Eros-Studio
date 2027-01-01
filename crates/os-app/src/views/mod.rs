@@ -34,6 +34,7 @@ pub mod strum;
 pub mod auto;
 pub mod keymap;
 pub mod wave;
+pub mod craft;
 pub mod note_props;
 pub mod piano_dlg;
 pub mod tapper;
@@ -241,6 +242,7 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo) -> usize {
             Win::Auto => ui.part(Seg::Win(win), a, |ui| auto::paint(ui, s, f)),
             Win::Keymap => ui.part(Seg::Win(win), a, |ui| keymap::paint(ui, s, f)),
             Win::Wave => ui.part(Seg::Win(win), a, |ui| wave::paint(ui, s, f)),
+            Win::Craft => ui.part(Seg::Win(win), a, |ui| craft::paint(ui, s, f)),
             Win::NoteProps => ui.part(Seg::Win(win), a, |ui| note_props::paint(ui, s, f)),
             Win::Arp => ui.part(Seg::Win(win), a, |ui| arpeggiate::paint(ui, s, f)),
             Win::PianoDlg => ui.part(Seg::Win(win), a, |ui| piano_dlg::paint(ui, s, f)),
