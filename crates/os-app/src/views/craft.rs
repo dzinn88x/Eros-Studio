@@ -113,6 +113,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
             label(ui, small, x0 + 150.0, y0 + y + 12.0, -1, t.text_faint, "Eros Drum, factory kit");
         }
         label(ui, small, x0 + 424.0, y0 + y + 12.0, -1, t.text_faint, &format!("{n} notes"));
+        button(ui, at(494.0, y, 58.0, 24.0), "MIDI", CraftAct::Midi(i as u8), false, "Save this layer as a MIDI file");
         button(ui, at(560.0, y, 88.0, 24.0), "Write again", CraftAct::Dice(i as u8), false, "Write this layer again");
     }
 

@@ -69,6 +69,8 @@ pub enum Then {
     StemsModel,
     /// The Eros Craft window's reference sound (`App::craft_reference`).
     CraftReference,
+    /// Where Eros Craft writes a layer's MIDI file (`App::craft_midi_write`); the layer is 0 to 3.
+    CraftMidi(u8),
     /// The Keyboard shortcuts window's export and import (`App::keymap_exported`, `App::keymap_imported`).
     KeymapExport,
     KeymapImport,

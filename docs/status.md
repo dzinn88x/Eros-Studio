@@ -1335,3 +1335,9 @@ Scope chosen with the user: a formant (source-filter) voice with notes and sylla
 - A renderização roda na thread da janela: uma ideia de 16 compassos pode travar a interface por um instante antes de tocar.
 - Testado: `cargo test -p os-app --lib craft` (12 ✓: a ideia renderiza com o comprimento certo, finita, sem estouro e não silenciosa; cabeçalho do WAV; "Listen" grava o arquivo e não cria canal); clippy `-D warnings`.
 - Não testado: nunca ouvi o resultado, nem que o stream de prévias realmente toca esse arquivo num dispositivo de áudio (o sandbox não tem); o caminho é o mesmo do clique em amostras do navegador.
+
+## Eros Craft, fase 5: MIDI por camada
+
+- Cada linha de camada tem um botão "MIDI": abre o diálogo de salvar e grava aquela camada como `.mid` (formato 0, 480 por semínima, tempo da ideia, bateria no canal 10). Isto no lugar do arrastar-e-soltar para fora da janela, que o app não tem para nenhuma outra janela; o arquivo pode ser arrastado para o app depois (o app já importa `.mid` soltos).
+- Testado: `cargo test -p os-app --lib craft` (13 ✓: as quatro camadas gravam, leem de volta com `os_smf::read` e têm as mesmas notas, teclas e canais); clippy `-D warnings`.
+- Não testado: o diálogo de salvar com mouse real e a importação desses `.mid` no Eros Studio (só a leitura por `os_smf`).

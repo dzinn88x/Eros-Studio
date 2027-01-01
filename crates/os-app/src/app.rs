@@ -2269,6 +2269,14 @@ impl App {
                     self.keymap_imported(p);
                 }
             }
+            Then::CraftMidi(layer) => {
+                if let Some(p) = file {
+                    let said = self.craft_midi_write(layer, &p);
+                    self.state.craft.status = said;
+                    self.damage_win(Win::Craft);
+                    self.invalidate();
+                }
+            }
             Then::CraftReference => {
                 if let Some(p) = file {
                     self.craft_reference(p);

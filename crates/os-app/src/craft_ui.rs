@@ -104,6 +104,8 @@ pub enum CraftAct {
     /// Play the idea once, and stop it.
     Listen,
     Stop,
+    /// Save a layer (0 to 3) as a MIDI file.
+    Midi(u8),
 }
 
 pub struct CraftUi {
@@ -282,6 +284,28 @@ impl CraftUi {
     }
 }
 
+pub fn layer_name(l: Layer) -> &'static str {
+    ["Chords", "Melody", "Bass", "Drums"][l as usize]
+}
+
+/// The MIDI file of one layer: the notes at 480 per quarter note (drums on channel 10), with the idea's tempo.
+pub fn layer_midi(idea: &Idea, layer: Layer) -> Vec<u8> {
+    use os_smf::{Event, Kind, Smf, Track};
+    const PPQ: u32 = 480;
+    let scale = |t: u32| t * PPQ / os_craft::TPB;
+    let channel = if layer == Layer::Drums { 9 } else { 0 };
+    let mut events = vec![Event { tick: 0, kind: Kind::Tempo(os_smf::tempo_of_bpm(f64::from(idea.bpm))) }];
+    for n in idea.notes(layer) {
+        let (a, z) = (scale(n.start), scale(n.start + n.len));
+        events.push(Event { tick: a, kind: Kind::NoteOn { channel, key: n.key, velocity: n.vel } });
+        events.push(Event { tick: z.max(a + 1), kind: Kind::NoteOff { channel, key: n.key, velocity: 0 } });
+    }
+    events.sort_by_key(|e| (e.tick, matches!(e.kind, Kind::NoteOn { .. })));
+    let end = events.last().map_or(0, |e| e.tick);
+    events.push(Event { tick: end, kind: Kind::Marker(format!("Eros Craft {}", layer_name(layer))) });
+    os_smf::write(&Smf { format: 0, ppq: PPQ as u16, tracks: vec![Track { events }] })
+}
+
 /// The effect slots a layer gets on its mixer track (native effects of the engine).
 pub fn effects(layer: Layer, bass: BassKind) -> &'static [&'static str] {
     match layer {
@@ -327,6 +351,20 @@ impl App {
         self.invalidate();
     }
 
+    /// Writes layer `layer` as a MIDI file at `path`; what it did, for the status line.
+    pub fn craft_midi_write(&mut self, layer: u8, path: &std::path::Path) -> String {
+        let Some(idea) = &self.state.craft.idea else { return "Generate an idea first".into() };
+        let layer = Layer::ALL[usize::from(layer.min(3))];
+        let mut path = path.to_path_buf();
+        if path.extension().is_none() {
+            path.set_extension("mid");
+        }
+        match std::fs::write(&path, layer_midi(idea, layer)) {
+            Ok(()) => format!("{}: {} notes saved to {}", layer_name(layer), idea.notes(layer).len(), path.display()),
+            Err(e) => format!("MIDI: {}: {e}", path.display()),
+        }
+    }
+
     pub fn craft_act(&mut self, a: CraftAct) {
         if a == CraftAct::Open {
             return self.craft_open();
@@ -359,6 +397,19 @@ impl App {
                 c.sound[l] = Some((now + i32::from(d)).rem_euclid(n) as usize);
             }
             CraftAct::Open => {}
+            CraftAct::Midi(l) => {
+                if c.idea.is_none() {
+                    c.status = "Generate an idea first".into();
+                } else {
+                    let layer = Layer::ALL[usize::from(l.min(3))];
+                    let dlg = crate::filedlg::FileDlg::new(crate::filedlg::Mode::Save, "Save MIDI file", "craft_midi", crate::dialog::Then::CraftMidi(l.min(3)))
+                        .filter("MIDI file", &["mid"])
+                        .start(None)
+                        .name(&format!("craft {}.mid", layer_name(layer).to_lowercase()));
+                    self.file_dialog(dlg);
+                    return;
+                }
+            }
             CraftAct::Listen => {
                 let said = self.craft_listen();
                 self.state.craft.status = said;
@@ -605,6 +656,36 @@ mod tests {
         assert!(std::fs::metadata(&file).is_ok_and(|m| m.len() > 100_000));
         assert_eq!(app.state.session.project.channels.len(), channels);
         app.craft_act(CraftAct::Stop);
+    }
+
+    #[test]
+    fn a_layer_saves_as_a_midi_file_that_reads_back() {
+        let mut app = App::new(None);
+        app.craft_open();
+        let idea = app.state.craft.idea.clone().unwrap();
+        let dir = std::env::temp_dir().join(format!("eros-craft-midi-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for layer in Layer::ALL {
+            let file = dir.join(format!("{}.mid", layer_name(layer)));
+            let said = app.craft_midi_write(layer as u8, &file);
+            assert!(said.contains("saved"), "{said}");
+            let smf = os_smf::read(&std::fs::read(&file).unwrap()).unwrap();
+            assert_eq!(smf.ppq, 480);
+            let ons: Vec<_> = smf.tracks.iter().flat_map(|t| &t.events).filter_map(|e| match e.kind {
+                os_smf::Kind::NoteOn { channel, key, .. } => Some((e.tick, channel, key)),
+                _ => None,
+            }).collect();
+            let want = idea.notes(layer);
+            assert_eq!(ons.len(), want.len());
+            let channel = if layer == Layer::Drums { 9 } else { 0 };
+            assert!(ons.iter().all(|o| o.1 == channel));
+            let mut got: Vec<(u32, u8)> = ons.iter().map(|o| (o.0, o.2)).collect();
+            let mut wanted: Vec<(u32, u8)> = want.iter().map(|n| (n.start * 480 / os_craft::TPB, n.key)).collect();
+            got.sort_unstable();
+            wanted.sort_unstable();
+            assert_eq!(got, wanted, "{}", layer_name(layer));
+        }
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]
