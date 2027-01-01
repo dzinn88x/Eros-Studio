@@ -1327,3 +1327,11 @@ Scope chosen with the user: a formant (source-filter) voice with notes and sylla
 - `suggest`: o BPM escolhe o gênero (até 92 Lofi, 105 Pop/R&B, 116 Amapiano, 130 House, acima Trap/Drill) e o modo mais o brilho escolhem a emoção. São regras simples, não um classificador. O resultado preenche tônica, escala (maior/menor), BPM, gênero e emoção, e já gera uma ideia; tudo pode ser mudado depois à mão.
 - Testado: `cargo test -p os-app --lib craft` (9 ✓): acorde de Lá menor sintético dá A menor, cliques a 100 bpm dão ~100 bpm, as regras de sugestão e um WAV gravado em disco que vira referência pelo caminho real de carregamento; clippy `-D warnings`.
 - Não testado: música real (só sons sintéticos); o caminho do diálogo de arquivo e o do arrastar-e-soltar com mouse real (só a função que ambos chamam); a análise roda na thread da janela, então um arquivo longo pode travar a interface por um instante. O BPM vem do detector do repo, dobrado/dividido para 60..180, então meios/dobros de tempo são comuns. Não há análise do espectro para escolher os sons das camadas.
+
+## Eros Craft, fase 4: "Listen" (audição dentro da janela)
+
+- Botões "Listen" e "Stop". O "Listen" renderiza a ideia offline (`craft_audition::render`) com os mesmos motores dos canais (Lego do Eros Synth para acordes e melodia, Bass do Eros Bass, DrumSynth com o kit de fábrica), a 44,1 kHz, com ganho por camada, `tanh` como teto e 1,5 s de cauda. Grava `<temp>/eros-studio/craft-audition.wav` e toca uma vez no stream de prévias do app. Não adiciona canal nem mexe no projeto.
+- Os efeitos de mixer do "Apply" não entram na audição (soa mais seco do que depois de aplicado). O mixer de ganhos é fixo.
+- A renderização roda na thread da janela: uma ideia de 16 compassos pode travar a interface por um instante antes de tocar.
+- Testado: `cargo test -p os-app --lib craft` (12 ✓: a ideia renderiza com o comprimento certo, finita, sem estouro e não silenciosa; cabeçalho do WAV; "Listen" grava o arquivo e não cria canal); clippy `-D warnings`.
+- Não testado: nunca ouvi o resultado, nem que o stream de prévias realmente toca esse arquivo num dispositivo de áudio (o sandbox não tem); o caminho é o mesmo do clique em amostras do navegador.

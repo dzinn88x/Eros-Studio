@@ -101,6 +101,9 @@ pub enum CraftAct {
     Open,
     /// Choose a sound to take the tempo, the key and the mood from.
     Reference,
+    /// Play the idea once, and stop it.
+    Listen,
+    Stop,
 }
 
 pub struct CraftUi {
@@ -356,6 +359,11 @@ impl App {
                 c.sound[l] = Some((now + i32::from(d)).rem_euclid(n) as usize);
             }
             CraftAct::Open => {}
+            CraftAct::Listen => {
+                let said = self.craft_listen();
+                self.state.craft.status = said;
+            }
+            CraftAct::Stop => self.state.session.transport.stop_preview(),
             CraftAct::Reference => {
                 let dlg = crate::filedlg::FileDlg::new(crate::filedlg::Mode::Open, "Reference sound", "craft_reference", crate::dialog::Then::CraftReference)
                     .filter("Audio", &["wav", "flac", "ogg", "mp3", "aif", "aiff", "m4a", "wv"])
@@ -372,6 +380,30 @@ impl App {
         }
         self.damage_win(Win::Craft);
         self.invalidate();
+    }
+
+    /// Renders the idea with the chosen sounds and plays it once on the previews' stream (no channel is added).
+    pub fn craft_listen(&mut self) -> String {
+        let Some(idea) = self.state.craft.idea.clone() else { return "Generate an idea first".into() };
+        let c = &self.state.craft;
+        let names = [c.sound_name(0), c.sound_name(1), c.sound_name(2)];
+        let (synth, bass) = (os_dsp::lego::factory(), os_dsp::bass::factory());
+        let (Some(chords), Some(melody), Some(patch)) = (
+            synth.iter().find(|g| g.name == names[0]),
+            synth.iter().find(|g| g.name == names[1]),
+            bass.iter().find(|p| p.name == names[2]),
+        ) else {
+            return "The factory sounds are missing".into();
+        };
+        let (l, r) = crate::craft_audition::render(&idea, chords, melody, patch);
+        let dir = std::env::temp_dir().join("eros-studio");
+        let file = dir.join("craft-audition.wav");
+        if let Err(e) = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&file, crate::craft_audition::wav(&l, &r))) {
+            return format!("Listen: {}: {e}", file.display());
+        }
+        let p = crate::projects::preview_project(&self.state.session.settings, &file.to_string_lossy());
+        self.state.session.transport.preview_for(p, None);
+        format!("Playing {:.0} s ({} bpm)", l.len() as f32 / crate::craft_audition::RATE as f32, idea.bpm.round())
     }
 
     /// Writes the idea: a channel for each layer with its sound and effects, and the notes in the current pattern.
@@ -560,6 +592,19 @@ mod tests {
         assert_eq!((c.tonic, c.scale), (9, Some(Scale::Minor)), "{}", c.status);
         assert!(c.idea.is_some() && c.reference.as_ref().is_some_and(|r| r.name == "am.wav"));
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn listen_writes_the_audition_and_adds_no_channel() {
+        let mut app = App::new(None);
+        app.craft_open();
+        let channels = app.state.session.project.channels.len();
+        app.craft_act(CraftAct::Listen);
+        assert!(app.state.craft.status.starts_with("Playing"), "{}", app.state.craft.status);
+        let file = std::env::temp_dir().join("eros-studio").join("craft-audition.wav");
+        assert!(std::fs::metadata(&file).is_ok_and(|m| m.len() > 100_000));
+        assert_eq!(app.state.session.project.channels.len(), channels);
+        app.craft_act(CraftAct::Stop);
     }
 
     #[test]

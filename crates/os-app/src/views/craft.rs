@@ -119,6 +119,8 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     // What Apply does, and Apply.
     button(ui, at(12.0, 350.0, 120.0, 24.0), "Mixer effects", CraftAct::Effects, c.effects, "A reverb, a delay, a soft clipper or a limiter on each channel's track");
     button(ui, at(140.0, 350.0, 120.0, 24.0), "Set the tempo", CraftAct::Tempo, c.tempo, "Apply sets the project's tempo to the idea's");
+    button(ui, at(276.0, 350.0, 80.0, 24.0), "Listen", CraftAct::Listen, false, "Play the idea once (nothing is added to the project)");
+    button(ui, at(362.0, 350.0, 60.0, 24.0), "Stop", CraftAct::Stop, false, "Stop the audition");
     button(ui, at(452.0, 346.0, 196.0, 32.0), "Apply to the project", CraftAct::Apply, false, "Four channels and their notes in the current pattern");
     button(ui, at(12.0, 390.0, 150.0, 24.0), "Reference sound...", CraftAct::Reference, c.reference.is_some(), "Take the tempo, the key and the mood from a sound (or drop one here)");
     let what = c.reference.as_ref().map_or("Drop a sound here, or choose one", |r| r.name.as_str());
