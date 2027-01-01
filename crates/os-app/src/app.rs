@@ -12277,6 +12277,10 @@ mod tests {
         assert_eq!(written, expected);
         let tracks: Vec<_> = p.channels[channels..].iter().map(|c| c.mixer_track).collect();
         assert!(tracks.windows(2).all(|w| w[0] != w[1]), "each channel has its own insert");
+        // The effects are real: each slot's plugin is one the engine builds from its state (an empty state builds none).
+        let slots: Vec<_> = tracks.iter().flat_map(|&t| crate::mixer::track_mut(&mut app.state.session, t).unwrap().slots.iter().flatten().cloned().collect::<Vec<_>>()).collect();
+        assert_eq!(slots.len(), 4 + crate::craft_ui::effects(os_craft::Layer::Bass, idea.bass_kind).len(), "reverb, delay + reverb, soft clipper or nothing, limiter");
+        assert!(slots.iter().all(|s| os_engine::effects::from_slot(&s.name, &s.state, 44100).is_some()), "{:?}", slots.iter().map(|s| &s.name).collect::<Vec<_>>());
         assert!(app.state.session.history.done() > steps);
         // Undo twice: the notes, then the channels.
         while app.state.session.history.done() > steps {

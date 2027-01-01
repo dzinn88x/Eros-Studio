@@ -1488,7 +1488,7 @@ pub fn new_slot(name: &str) -> os_model::SlotPlugin {
             state: os_engine::effects::maximus::state::State::new_default().to_bytes(),
         }
     } else {
-        os_model::SlotPlugin { id: os_model::Id::NONE, name: name.into(), state: Vec::new() }
+        os_model::SlotPlugin { id: os_model::Id::NONE, name: name.into(), state: os_engine::effects::default_state(name).unwrap_or_default() }
     }
 }
 /// File (in the user folder) remembering which native plugins passed the child-process check.

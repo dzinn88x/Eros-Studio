@@ -71,6 +71,34 @@ pub trait Effect: Send {
     }
 }
 
+/// A new slot's saved state for the effects whose state cannot be empty (an empty one makes no effect at all): their
+/// settings at the factory values. `None` for a plugin that has none here.
+pub fn default_state(name: &str) -> Option<Vec<u8>> {
+    Some(match name {
+        "Fruity Reeverb 2" => reverb::Settings::default().to_state(),
+        "Fruity Delay 3" => {
+            // A synced ping-pong at an eighth note (96 of 192 steps a beat), half the feedback, a moderate wet.
+            let mut v = delay::DEFAULTS;
+            for (k, x) in [(delay::TYPE, delay::PING_PONG), (delay::SYNC, 1), (delay::TIME, 96), (delay::FEEDBACK, 3000), (delay::WET, 3000)] {
+                v[k] = x;
+            }
+            delay::Settings { v }.to_state()
+        }
+        "Fruity Soft Clipper" => soft_clipper::Settings { v: soft_clipper::DEFAULTS }.to_state(),
+        "Fruity Limiter" => {
+            // Version 7: the settings, the spare bank, four editor ints, the sidechain input, then the flags byte.
+            let mut v = vec![7];
+            v.extend_from_slice(&dynamics::DEFAULTS);
+            v.extend_from_slice(&dynamics::DEFAULTS);
+            v.extend_from_slice(&[0, 0, 0, 0, 0]);
+            let mut state = state_of(&v);
+            state.push(0);
+            state
+        }
+        _ => return None,
+    })
+}
+
 /// Creates a Eros Studio effect for a slot plugin, if one exists for that plugin.
 /// The FLP plugin name only identifies the saved-state format.
 pub fn from_slot(name: &str, state: &[u8], sample_rate: u32) -> Option<Box<dyn Effect>> {
@@ -121,3 +149,49 @@ pub(crate) fn state_of(v: &[i32]) -> Vec<u8> {
     v.iter().flat_map(|x| x.to_le_bytes()).collect()
 }
 
+
+#[cfg(test)]
+mod default_state_tests {
+    use super::*;
+
+    /// One second of a decaying 200 Hz burst at 44.1 kHz, interleaved stereo, then silence.
+    fn burst(secs: f32) -> Vec<f32> {
+        (0..(44100.0 * secs) as usize * 2).map(|i| if i / 2 < 4000 { 0.5 * (i as f32 / 2.0 * 0.0285).sin() * (1.0 - (i / 2) as f32 / 4000.0) } else { 0.0 }).collect()
+    }
+
+    #[test]
+    fn every_effect_with_a_default_state_plays_from_it() {
+        for name in ["Fruity Reeverb 2", "Fruity Delay 3", "Fruity Soft Clipper", "Fruity Limiter"] {
+            let state = default_state(name).unwrap_or_else(|| panic!("{name} has no default state"));
+            assert!(from_slot(name, &state, 44100).is_some(), "{name}: the engine does not take its default state");
+            assert!(from_slot(name, &[], 44100).is_none(), "{name}: an empty state makes no effect");
+        }
+        assert!(default_state("Fruity Balance").is_none());
+    }
+
+    #[test]
+    fn the_reverb_and_the_delay_leave_a_tail_from_their_default_state() {
+        for name in ["Fruity Reeverb 2", "Fruity Delay 3"] {
+            let mut fx = from_slot(name, &default_state(name).unwrap(), 44100).unwrap();
+            let mut x = burst(2.0);
+            fx.process(&mut x);
+            // Between 0.2 s and 0.5 s only the effect sounds: the burst itself ended at 0.09 s.
+            let tail: f32 = x[2 * 8820..2 * 22050].iter().map(|v| v * v).sum();
+            assert!(tail > 0.5, "{name}: nothing is left after the burst ({tail})");
+            assert!(x.iter().all(|v| v.is_finite()));
+        }
+    }
+
+    #[test]
+    fn the_limiter_and_the_clipper_keep_a_loud_signal_in_bounds() {
+        for name in ["Fruity Limiter", "Fruity Soft Clipper"] {
+            let mut fx = from_slot(name, &default_state(name).unwrap(), 44100).unwrap();
+            let mut x: Vec<f32> = (0..88200).map(|i| 3.0 * (i as f32 * 0.02).sin()).collect();
+            for block in x.chunks_mut(512) {
+                fx.process(block);
+            }
+            let peak = x[44100..].iter().fold(0.0f32, |m, v| m.max(v.abs()));
+            assert!(peak < 1.6 && peak > 0.05, "{name}: peak {peak}");
+        }
+    }
+}
