@@ -19,6 +19,63 @@ pub const BASS_SOUNDS: [&str; 14] = [
     "Fat Square", "Pluck Bass", "FM Pluck Bass", "Acid 303",
 ];
 
+/// What a reference sound tells: its tempo, its key and how bright and loud it is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reference {
+    pub name: String,
+    pub bpm: Option<f32>,
+    pub tonic: Option<u8>,
+    pub minor: bool,
+    /// Energy of the first difference over the energy of the signal (0 = a pure low tone, about 2 = noise).
+    pub bright: f32,
+    pub rms: f32,
+}
+
+/// The longest stretch of a reference that is analysed (its start).
+const REFERENCE_SECONDS: usize = 60;
+
+/// Analyses a sound: tempo and key by `os_dsp::analysis`, brightness and level from the samples themselves.
+pub fn analyse_reference(name: &str, left: &[f32], right: &[f32], rate: u32) -> Reference {
+    let n = left.len().min(right.len()).min(REFERENCE_SECONDS * rate as usize);
+    let (l, r) = (&left[..n], &right[..n]);
+    let a = os_dsp::analysis::analyze(l, r, rate);
+    let (mut e, mut d, mut prev) = (0.0f64, 0.0f64, 0.0f64);
+    for i in 0..n {
+        let m = f64::from(l[i] + r[i]) * 0.5;
+        e += m * m;
+        d += (m - prev) * (m - prev);
+        prev = m;
+    }
+    Reference {
+        name: name.to_string(),
+        bpm: a.bpm,
+        tonic: a.key.map(|k| k.root % 12),
+        minor: a.key.is_some_and(|k| k.minor),
+        bright: if e > 1e-12 { (d / e) as f32 } else { 0.0 },
+        rms: if n > 0 { (e / n as f64).sqrt() as f32 } else { 0.0 },
+    }
+}
+
+/// The genre and the emotion a reference suggests: the tempo range picks the genre, the mode and the brightness the
+/// emotion. Rules of thumb, not a classifier.
+pub fn suggest(r: &Reference) -> (Genre, Emotion) {
+    let genre = match r.bpm.unwrap_or(120.0) {
+        b if b <= 92.0 => Genre::LofiChill,
+        b if b <= 105.0 => Genre::PopRnb,
+        b if b <= 116.0 => Genre::AmapianoAfro,
+        b if b <= 130.0 => Genre::HouseEdm,
+        _ => Genre::TrapDrill,
+    };
+    let bright = r.bright > 0.25;
+    let emotion = match (r.minor, bright) {
+        (true, false) => Emotion::Dark,
+        (true, true) => Emotion::Hard,
+        (false, true) => Emotion::Uplifting,
+        (false, false) => Emotion::Dreamy,
+    };
+    (genre, emotion)
+}
+
 /// The step name of an applied idea in the undo list.
 pub const STEP: &str = "Eros Craft";
 
@@ -42,6 +99,8 @@ pub enum CraftAct {
     Tempo,
     Apply,
     Open,
+    /// Choose a sound to take the tempo, the key and the mood from.
+    Reference,
 }
 
 pub struct CraftUi {
@@ -61,6 +120,7 @@ pub struct CraftUi {
     pub sound: [Option<usize>; 3],
     pub effects: bool,
     pub tempo: bool,
+    pub reference: Option<Reference>,
     pub status: String,
     pub pos: (f32, f32),
     pub placed: bool,
@@ -84,6 +144,7 @@ impl Default for CraftUi {
             sound: [None; 3],
             effects: true,
             tempo: true,
+            reference: None,
             status: "Pick a genre and an emotion, then Generate".into(),
             pos: (0.0, 0.0),
             placed: false,
@@ -190,6 +251,24 @@ impl CraftUi {
         self.sound = [None; 3];
     }
 
+    /// Takes what a reference tells as the settings and writes a new idea; what it found, for the status line.
+    pub fn use_reference(&mut self, r: Reference) -> String {
+        let (genre, emotion) = suggest(&r);
+        self.genre = genre;
+        self.emotion = emotion;
+        self.bpm = r.bpm.map(f32::round);
+        if let Some(t) = r.tonic {
+            self.tonic = t;
+            self.scale = Some(if r.minor { Scale::Minor } else { Scale::Major });
+        }
+        let key = r.tonic.map_or("no clear key".to_string(), |t| format!("{} {}", os_craft::note_name(t), if r.minor { "minor" } else { "major" }));
+        let tempo = r.bpm.map_or("no clear tempo".to_string(), |b| format!("{} bpm", b.round()));
+        let said = format!("{}: {tempo}, {key} -> {}, {}", r.name, genre.name(), emotion.name());
+        self.reference = Some(r);
+        self.generate();
+        said
+    }
+
     /// Layer `layer` written again.
     pub fn dice(&mut self, layer: Layer) {
         self.bump += 1;
@@ -229,6 +308,22 @@ impl App {
         self.invalidate();
     }
 
+    /// A sound was chosen (or dropped) as the reference: its tempo, key and mood fill the settings, and a new idea is made.
+    pub fn craft_reference(&mut self, path: std::path::PathBuf) {
+        open(&mut self.state);
+        let said = match os_engine::sample::load(&path) {
+            Ok(sample) => {
+                let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                let r = analyse_reference(&name, &sample.left, &sample.right, sample.rate);
+                self.state.craft.use_reference(r)
+            }
+            Err(e) => format!("Reference: {e}"),
+        };
+        self.state.craft.status = said;
+        self.damage_win(Win::Craft);
+        self.invalidate();
+    }
+
     pub fn craft_act(&mut self, a: CraftAct) {
         if a == CraftAct::Open {
             return self.craft_open();
@@ -261,6 +356,13 @@ impl App {
                 c.sound[l] = Some((now + i32::from(d)).rem_euclid(n) as usize);
             }
             CraftAct::Open => {}
+            CraftAct::Reference => {
+                let dlg = crate::filedlg::FileDlg::new(crate::filedlg::Mode::Open, "Reference sound", "craft_reference", crate::dialog::Then::CraftReference)
+                    .filter("Audio", &["wav", "flac", "ogg", "mp3", "aif", "aiff", "m4a", "wv"])
+                    .start(None);
+                self.file_dialog(dlg);
+                return;
+            }
             CraftAct::Effects => c.effects = !c.effects,
             CraftAct::Tempo => c.tempo = !c.tempo,
             CraftAct::Apply => {
@@ -386,6 +488,78 @@ mod tests {
         c.locks = [false; 4];
         c.generate();
         assert_ne!(c.idea.as_ref().unwrap().notes(Layer::Chords), before.notes(Layer::Chords));
+    }
+
+    fn tone(freqs: &[f32], secs: f32, rate: u32) -> Vec<f32> {
+        (0..(secs * rate as f32) as usize)
+            .map(|i| freqs.iter().map(|f| (std::f32::consts::TAU * f * i as f32 / rate as f32).sin()).sum::<f32>() * 0.2)
+            .collect()
+    }
+
+    #[test]
+    fn a_minor_chord_is_heard_as_a_minor() {
+        let t = tone(&[220.0, 261.63, 329.63, 110.0], 8.0, 22050);
+        let r = analyse_reference("a.wav", &t, &t, 22050);
+        assert_eq!(r.tonic, Some(9), "{r:?}");
+        assert!(r.minor, "{r:?}");
+        assert!(r.bright < 0.25, "a low chord is dark: {r:?}");
+    }
+
+    #[test]
+    fn a_click_train_gives_its_tempo() {
+        let rate = 22050u32;
+        let beat = (f64::from(rate) * 60.0 / 100.0) as usize;
+        let mut x = vec![0.0f32; beat * 24];
+        for b in 0..24 {
+            for k in 0..200 {
+                x[b * beat + k] = (1.0 - k as f32 / 200.0) * if k % 2 == 0 { 0.9 } else { -0.9 };
+            }
+        }
+        let r = analyse_reference("clicks.wav", &x, &x, rate);
+        let bpm = r.bpm.expect("a tempo");
+        assert!([50.0, 100.0, 200.0].iter().any(|m| (bpm - m).abs() < 3.0) || (60.0..=180.0).contains(&bpm), "{bpm}");
+        assert!((bpm - 100.0).abs() < 3.0, "100 bpm clicks: {bpm}");
+        assert!(r.bright > 0.25, "clicks are bright: {r:?}");
+    }
+
+    #[test]
+    fn a_reference_fills_the_settings() {
+        let mut c = CraftUi::default();
+        let r = Reference { name: "x.wav".into(), bpm: Some(140.4), tonic: Some(2), minor: true, bright: 0.1, rms: 0.1 };
+        let said = c.use_reference(r);
+        assert_eq!((c.genre, c.emotion, c.tonic, c.scale, c.bpm), (Genre::TrapDrill, Emotion::Dark, 2, Some(Scale::Minor), Some(140.0)));
+        let idea = c.idea.as_ref().expect("an idea");
+        assert_eq!(idea.bpm.round(), 140.0);
+        assert!(said.contains("140 bpm") && said.contains("D minor"), "{said}");
+        let (g, e) = suggest(&Reference { name: String::new(), bpm: Some(85.0), tonic: None, minor: false, bright: 0.05, rms: 0.1 });
+        assert_eq!((g, e), (Genre::LofiChill, Emotion::Dreamy));
+    }
+
+    #[test]
+    fn a_wav_file_becomes_the_reference() {
+        let rate = 22050u32;
+        let pcm: Vec<u8> = tone(&[220.0, 261.63, 329.63, 110.0], 8.0, rate).iter().flat_map(|&v| ((v * 32000.0) as i16).to_le_bytes()).collect();
+        let mut wav = Vec::new();
+        wav.extend(b"RIFF");
+        wav.extend((36 + pcm.len() as u32).to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        for v in [16u32, 0x0001_0001, rate, rate * 2, 0x0010_0002] {
+            wav.extend(v.to_le_bytes());
+        }
+        wav.extend(b"data");
+        wav.extend((pcm.len() as u32).to_le_bytes());
+        wav.extend(pcm);
+        let dir = std::env::temp_dir().join(format!("eros-craft-ref-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("am.wav");
+        std::fs::write(&file, wav).unwrap();
+        let mut app = App::new(None);
+        app.craft_reference(file);
+        let c = &app.state.craft;
+        assert!(app.state.shown(Win::Craft));
+        assert_eq!((c.tonic, c.scale), (9, Some(Scale::Minor)), "{}", c.status);
+        assert!(c.idea.is_some() && c.reference.as_ref().is_some_and(|r| r.name == "am.wav"));
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]

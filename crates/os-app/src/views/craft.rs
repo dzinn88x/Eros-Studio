@@ -15,7 +15,7 @@ use crate::craft_ui::CraftAct;
 use crate::icons::{self, Icon};
 
 pub const W: f32 = 660.0;
-pub const H: f32 = 424.0;
+pub const H: f32 = 456.0;
 pub const SIZE: (f32, f32) = (W, H);
 
 pub fn rect(s: &State) -> Rect {
@@ -120,7 +120,12 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     button(ui, at(12.0, 350.0, 120.0, 24.0), "Mixer effects", CraftAct::Effects, c.effects, "A reverb, a delay, a soft clipper or a limiter on each channel's track");
     button(ui, at(140.0, 350.0, 120.0, 24.0), "Set the tempo", CraftAct::Tempo, c.tempo, "Apply sets the project's tempo to the idea's");
     button(ui, at(452.0, 346.0, 196.0, 32.0), "Apply to the project", CraftAct::Apply, false, "Four channels and their notes in the current pattern");
-    ui.c.push_clip(at(8.0, 386.0, W - 16.0, 30.0));
-    label(ui, small, x0 + 12.0, y0 + 400.0, -1, t.text_faint, &c.status);
+    button(ui, at(12.0, 390.0, 150.0, 24.0), "Reference sound...", CraftAct::Reference, c.reference.is_some(), "Take the tempo, the key and the mood from a sound (or drop one here)");
+    let what = c.reference.as_ref().map_or("Drop a sound here, or choose one", |r| r.name.as_str());
+    ui.c.push_clip(at(170.0, 390.0, W - 182.0, 24.0));
+    label(ui, small, x0 + 172.0, y0 + 402.0, -1, t.text_faint, what);
+    ui.c.pop_clip();
+    ui.c.push_clip(at(8.0, 418.0, W - 16.0, 30.0));
+    label(ui, small, x0 + 12.0, y0 + 432.0, -1, t.text_faint, &c.status);
     ui.c.pop_clip();
 }

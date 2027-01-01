@@ -2269,6 +2269,11 @@ impl App {
                     self.keymap_imported(p);
                 }
             }
+            Then::CraftReference => {
+                if let Some(p) = file {
+                    self.craft_reference(p);
+                }
+            }
             Then::StemsModel => {
                 if let Some(p) = file {
                     let m = crate::stems_ui::model_chosen(self, p);
@@ -4895,6 +4900,13 @@ impl App {
         // A MIDI file is imported as FILE ▸ Import ▸ MIDI file does (spec: ui/midi-files.md §10.6).
         if ext == "mid" || ext == "midi" {
             return self.midi_file_chosen(path, false);
+        }
+        // A sound dropped on the Eros Craft window is its reference.
+        if matches!(ext.as_str(), "wav" | "flac" | "ogg" | "mp3" | "aif" | "aiff" | "m4a" | "wv") && self.state.shown(Win::Craft) {
+            let (x, y) = self.mouse;
+            if self.top_hit(x, y).and_then(|h| h.win) == Some(Win::Craft) {
+                return self.craft_reference(path);
+            }
         }
         // A channel state adds its channel (spec: ui/plugin-window.md "Channel states").
         if crate::channel_states::is_state_file(&path) {
