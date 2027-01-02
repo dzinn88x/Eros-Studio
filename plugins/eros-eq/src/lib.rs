@@ -8,6 +8,9 @@
 //! `band_1_dyn_thresh`, `band_1_depth`, `band_1_on`, up to `band_24_*`), so that the mixer's AUTO assistant and host automation can
 //! set them.
 
+#[cfg(all(feature = "editor", any(target_os = "linux", target_os = "macos")))]
+pub mod editor;
+
 use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -354,12 +357,20 @@ impl Plugin for ErosEq {
     }];
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
+    #[cfg(all(feature = "editor", any(target_os = "linux", target_os = "macos")))]
+    type Editor = os_panel::app::AppEditor;
+    #[cfg(not(all(feature = "editor", any(target_os = "linux", target_os = "macos"))))]
     type Editor = ();
     type SysExMessage = ();
     type BackgroundTask = ();
 
     fn params(&self) -> Arc<dyn Params> {
         self.params.clone()
+    }
+
+    #[cfg(all(feature = "editor", any(target_os = "linux", target_os = "macos")))]
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        Some(editor::new(self.params.clone(), self.shared.clone()))
     }
 
     fn activate(&mut self, _layout: &AudioIOLayout, config: &BufferConfig, _ctx: &mut impl ActivateContext<Self>) -> bool {

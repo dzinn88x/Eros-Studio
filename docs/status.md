@@ -1371,3 +1371,13 @@ Scope chosen with the user: a formant (source-filter) voice with notes and sylla
 - Plugin: `band_N_depth` (0..100 %); agora são 10 parâmetros por banda (243 no total).
 - Testado (`os-dsp --lib eq24`, 13 ✓; `eros-eq`, 3 ✓; clippy `-D warnings`): corte com Depth 0 / 50 % / 100 % (centro cortado, menos cortado, intacto; lados com o corte inteiro), reforço com Depth deixa um som mono com lados e menos centro direto, Depth não tem efeito em bandas Left/Right/Mid/Side, 24 bandas com Depth juntas estáveis.
 - Não feito: a vista 3D (largura estéreo por frequência, girável) é parte do analisador da janela do EQ, que ainda não existe; o valor exato de Depth não foi ouvido, os números (50 %, taps, ganhos) são escolhas minhas e podem precisar de ajuste de ouvido.
+
+## Eros EQ, fase 3: editor com analisador FFT 2D/3D
+
+- Janela própria do plugin (`plugins/eros-eq/src/editor.rs`, feature `editor`, ligada no `os-app`). Gráfico de resposta ±24 dB com o espectro antes/depois (FFT de 4096, 192 bandas), picos marcados, curva da banda selecionada e curva total.
+- Vista 3D: cascata de 40 quadros, cor do centro (azul) ao lado (laranja) conforme a largura estéreo; arrastar roda, duplo clique repõe.
+- Interação: duplo clique cria banda (LowCut abaixo de 35 Hz, HighCut acima de 16 kHz, senão Bell), arrastar move frequência e ganho, roda do rato muda o Q, botão direito remove, duplo clique no nó repõe o ganho. Painel com tipo, inclinação, colocação, Solo e os 6 botões (Frequency, Gain, Q, Dyn range, Dyn thresh, Depth). Chips 2D/3D, Freeze, Auto gain, Output.
+- `os-panel`: `Logic::{begin,set,end,edit,default_of}` e `Vals::{to_plain,to_norm,plain}` passaram a públicos.
+- Testado: 10 testes do plugin (`xvfb-run cargo test -p eros-eq --features linked,editor`), clippy `-D warnings` em eros-eq/os-panel, `cargo check -p os-app --all-targets`; capturas de 2D e 3D inspecionadas.
+- Não testado: numa janela real dentro da DAW, com áudio real a tocar; o 3D é a minha interpretação (não vi o original).
+- Em falta: modo Natural Phase, assistente AUTO ainda não usa o Eros EQ, página do site `effects/eros-eq`.

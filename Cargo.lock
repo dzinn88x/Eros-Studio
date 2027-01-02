@@ -1229,7 +1229,10 @@ version = "0.0.1"
 dependencies = [
  "nice-plug",
  "os-dsp",
+ "os-panel",
  "os-plugkit",
+ "os-theme",
+ "os-ui",
 ]
 
 [[package]]

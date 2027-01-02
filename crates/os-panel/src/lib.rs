@@ -141,8 +141,24 @@ impl Vals {
         Vals { ptrs: params.param_map().into_iter().map(|(id, p, _)| (id, p)).collect(), over: HashMap::new() }
     }
 
+    /// The parameter's plain value now (the editor's own edit included).
+    pub fn plain(&self, id: &str) -> Option<f32> {
+        self.norm(id).and_then(|n| self.to_plain(id, n))
+    }
+
     pub fn norm(&self, id: &str) -> Option<f32> {
         self.over.get(id).copied().or_else(|| self.ptrs.get(id).map(|p| unsafe { p.unmodulated_normalized_value() }))
+    }
+
+    /// The parameter's plain value for a normalised one, and back.
+    pub fn to_plain(&self, id: &str, norm: f32) -> Option<f32> {
+        // SAFETY: see `Send`.
+        self.ptrs.get(id).map(|p| unsafe { p.preview_plain(norm.clamp(0.0, 1.0)) })
+    }
+
+    pub fn to_norm(&self, id: &str, plain: f32) -> Option<f32> {
+        // SAFETY: see `Send`.
+        self.ptrs.get(id).map(|p| unsafe { p.preview_normalized(plain) })
     }
 
     pub fn shown(&self, id: &str) -> Option<Shown> {
@@ -172,14 +188,15 @@ impl Logic {
         self.hits.iter().rev().find(|h| h.r.contains(x, y))
     }
 
-    fn begin(&self, id: &str) {
+    /// A parameter edit by the editor's own code: begin, set (normalised, 0..1) as often as needed, end.
+    pub fn begin(&self, id: &str) {
         if let (Some(p), Some(c)) = (self.vals.ptrs.get(id), &self.ctx) {
             // SAFETY: the pointer is one of the plugin's own parameters.
             unsafe { c.raw_begin_set_parameter(*p) };
         }
     }
 
-    fn set(&mut self, id: &str, norm: f32) {
+    pub fn set(&mut self, id: &str, norm: f32) {
         let norm = norm.clamp(0.0, 1.0);
         self.vals.over.insert(id.to_string(), norm);
         if let (Some(p), Some(c)) = (self.vals.ptrs.get(id), &self.ctx) {
@@ -188,14 +205,15 @@ impl Logic {
         }
     }
 
-    fn end(&self, id: &str) {
+    pub fn end(&self, id: &str) {
         if let (Some(p), Some(c)) = (self.vals.ptrs.get(id), &self.ctx) {
             // SAFETY: as above.
             unsafe { c.raw_end_set_parameter(*p) };
         }
     }
 
-    fn edit(&mut self, id: &str, norm: f32) {
+    /// Begin, set and end in one: a click.
+    pub fn edit(&mut self, id: &str, norm: f32) {
         self.begin(id);
         self.set(id, norm);
         self.end(id);
@@ -206,7 +224,7 @@ impl Logic {
         self.vals.ptrs.get(id).and_then(|p| unsafe { p.step_count() }).unwrap_or(0)
     }
 
-    fn default_of(&self, id: &str) -> f32 {
+    pub fn default_of(&self, id: &str) -> f32 {
         // SAFETY: as above.
         self.vals.ptrs.get(id).map_or(0.0, |p| unsafe { p.default_normalized_value() })
     }
