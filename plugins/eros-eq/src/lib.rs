@@ -5,7 +5,7 @@
 //! Eros EQ: a 24-band dynamic equaliser as a VST3 / CLAP plugin (nice-plug). The sound is `os_dsp::eq24`; this crate
 //! is the parameters and the glue. Every control of every band is a host-visible parameter with a clean name
 //! (`band_1_freq`, `band_1_gain`, `band_1_q`, `band_1_type`, `band_1_slope`, `band_1_place`, `band_1_dyn_range`,
-//! `band_1_dyn_thresh`, `band_1_on`, up to `band_24_*`), so that the mixer's AUTO assistant and host automation can
+//! `band_1_dyn_thresh`, `band_1_depth`, `band_1_on`, up to `band_24_*`), so that the mixer's AUTO assistant and host automation can
 //! set them.
 
 use std::num::NonZeroU32;
@@ -85,6 +85,8 @@ pub struct BandParams {
     pub dyn_range: FloatParam,
     #[id = "dyn_thresh"]
     pub dyn_thresh: FloatParam,
+    #[id = "depth"]
+    pub depth: FloatParam,
 }
 
 impl BandParams {
@@ -102,6 +104,7 @@ impl BandParams {
             place: EnumParam::new("Stereo placement", PlaceP::Stereo),
             dyn_range: FloatParam::new("Dynamic range", 0.0, FloatRange::Linear { min: -24.0, max: 24.0 }).with_unit(" dB").with_step_size(0.1),
             dyn_thresh: FloatParam::new("Dynamic threshold", -30.0, FloatRange::Linear { min: -80.0, max: 0.0 }).with_unit(" dB").with_step_size(0.1),
+            depth: FloatParam::new("Depth", 0.0, FloatRange::Linear { min: 0.0, max: 1.0 }).with_value_to_string(Arc::new(|v| format!("{:.0} %", v * 100.0))),
         }
     }
 
@@ -116,6 +119,7 @@ impl BandParams {
             place: self.place.value().to_dsp(),
             dyn_range_db: self.dyn_range.value(),
             dyn_thresh_db: self.dyn_thresh.value(),
+            depth: self.depth.value(),
         }
     }
 }
@@ -360,7 +364,7 @@ mod tests {
         let ids: std::collections::HashSet<_> = map.iter().map(|(id, _, _)| id.clone()).collect();
         assert_eq!(ids.len(), map.len(), "no id repeats");
         for n in 1..=BANDS {
-            for what in ["on", "type", "freq", "gain", "q", "slope", "place", "dyn_range", "dyn_thresh"] {
+            for what in ["on", "type", "freq", "gain", "q", "slope", "place", "dyn_range", "dyn_thresh", "depth"] {
                 let id = format!("band_{n}_{what}");
                 assert!(ids.contains(&id), "no parameter {id}");
             }
@@ -368,7 +372,7 @@ mod tests {
         for id in ["auto_gain", "output", "solo"] {
             assert!(ids.contains(id), "no parameter {id}");
         }
-        assert_eq!(map.len(), BANDS * 9 + 3);
+        assert_eq!(map.len(), BANDS * 10 + 3);
     }
 
     #[test]

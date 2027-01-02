@@ -5,7 +5,9 @@
 //! The Eros EQ engine: up to 24 bands, each a Bell, a shelf, a cut with a 6..96 dB/oct slope (Butterworth sections in
 //! cascade), a notch, a band pass or a tilt; each acting on Stereo, Left, Right, Mid or Side; each optionally dynamic
 //! (its gain moves with the level of what it filters). Coefficients and states are `f64` and fixed in size: nothing is
-//! allocated while processing. The filters are minimum-phase IIR ("Zero Latency"); a linear or natural phase mode does
+//! allocated while processing. Each Stereo band also has a Depth: on a boost it widens the boosted part and moves it
+//! back (less direct sound, short decorrelated room reflections); on a cut it moves the cut from the centre to the sides
+//! (at 100 % the centre is left alone). The filters are minimum-phase IIR ("Zero Latency"); a linear or natural phase mode does
 //! not exist here. Written for Eros Studio from the RBJ biquad formulas and the Butterworth pole positions.
 
 use std::f64::consts::PI;
@@ -70,11 +72,13 @@ pub struct Band {
     /// 0 is a static band.
     pub dyn_range_db: f32,
     pub dyn_thresh_db: f32,
+    /// 0..1: see the module comment; only for bands on Stereo.
+    pub depth: f32,
 }
 
 impl Default for Band {
     fn default() -> Self {
-        Band { on: false, kind: Kind::Bell, freq: 1000.0, gain_db: 0.0, q: 1.0, slope: 1, place: Place::Stereo, dyn_range_db: 0.0, dyn_thresh_db: -30.0 }
+        Band { on: false, kind: Kind::Bell, freq: 1000.0, gain_db: 0.0, q: 1.0, slope: 1, place: Place::Stereo, dyn_range_db: 0.0, dyn_thresh_db: -30.0, depth: 0.0 }
     }
 }
 
@@ -257,19 +261,46 @@ pub struct Eq {
     comp_now: f64,
     /// Output peak of the last block per channel, for the meters.
     pub peak: [f32; 2],
+    /// Each band's short room reflections (a line of the mono delta), where the line writes next, and the tone of
+    /// what is read.
+    refl: Vec<Vec<f32>>,
+    rpos: [usize; BANDS],
+    rlp: [f64; BANDS],
+    taps: [[usize; TAPS]; 2],
 }
+
+/// Reflection taps (milliseconds) for the left and the right: different on each side so that the reflections are
+/// decorrelated, 3 to 19 ms.
+const TAP_MS: [[f64; TAPS]; 2] = [[3.1, 7.3, 11.9, 17.3], [4.3, 8.9, 13.7, 19.1]];
+const TAP_GAIN: [[f64; TAPS]; 2] = [[0.5, -0.35, 0.25, -0.18], [0.5, 0.35, -0.25, -0.18]];
+const TAPS: usize = 4;
 
 impl Eq {
     pub fn new(rate: f32) -> Eq {
         let det = Detector { c: Coef::THROUGH, s: State::default(), env: 0.0 };
         let slot = Slot { chain: Chain::OFF, st: [[State::default(); SECTIONS]; 2], det, now_db: 0.0 };
-        let mut e = Eq { rate: f64::from(rate.max(8000.0)), bands: [Band::default(); BANDS], slots: Box::new([slot; BANDS]), solo: None, auto_gain: false, comp_db: 0.0, comp_now: 0.0, peak: [0.0; 2] };
+        let mut e = Eq { rate: f64::from(rate.max(8000.0)), bands: [Band::default(); BANDS], slots: Box::new([slot; BANDS]), solo: None, auto_gain: false, comp_db: 0.0, comp_now: 0.0, peak: [0.0; 2], refl: Vec::new(), rpos: [0; BANDS], rlp: [0.0; BANDS], taps: [[0; TAPS]; 2] };
+        e.alloc_reflections();
         e.update_all();
         e
     }
 
+    /// Sizes the reflection lines for the rate (done here, never while processing).
+    fn alloc_reflections(&mut self) {
+        let len = (self.rate * 0.025) as usize + 2;
+        self.refl = vec![vec![0.0; len]; BANDS];
+        self.rpos = [0; BANDS];
+        self.rlp = [0.0; BANDS];
+        for s in 0..2 {
+            for k in 0..TAPS {
+                self.taps[s][k] = ((TAP_MS[s][k] * 0.001 * self.rate) as usize).clamp(1, len - 1);
+            }
+        }
+    }
+
     pub fn set_rate(&mut self, rate: f32) {
         self.rate = f64::from(rate.max(8000.0));
+        self.alloc_reflections();
         self.update_all();
     }
 
@@ -353,9 +384,40 @@ impl Eq {
                         let (place, slot) = (self.bands[b].place, &mut self.slots[b]);
                         match place {
                             Place::Stereo => {
+                                let (x0, y0) = (x, y);
                                 for k in 0..slot.chain.n {
                                     x = tick(&slot.chain.c[k], &mut slot.st[0][k], x);
                                     y = tick(&slot.chain.c[k], &mut slot.st[1][k], y);
+                                }
+                                let depth = f64::from(self.bands[b].depth.clamp(0.0, 1.0));
+                                if depth > 0.0 {
+                                    // What the band added (or took away), shared between the centre and the sides.
+                                    let (dm, ds) = (((x - x0) + (y - y0)) * 0.5, ((x - x0) - (y - y0)) * 0.5);
+                                    let (mut ol, mut or) = (0.0, 0.0);
+                                    let dm_kept = if slot.now_db >= 0.0 {
+                                        // A boost: part of it goes back into short reflections, different on each side.
+                                        let line = &mut self.refl[b];
+                                        let len = line.len();
+                                        let at = self.rpos[b];
+                                        line[at] = dm as f32;
+                                        for k in 0..TAPS {
+                                            ol += TAP_GAIN[0][k] * f64::from(line[(at + len - self.taps[0][k]) % len]);
+                                            or += TAP_GAIN[1][k] * f64::from(line[(at + len - self.taps[1][k]) % len]);
+                                        }
+                                        self.rpos[b] = (at + 1) % len;
+                                        // A soft top, as a distant room has.
+                                        let lp = &mut self.rlp[b];
+                                        let (l0, r0) = (ol, or);
+                                        *lp += (0.5 * (l0 + r0) - *lp) * 0.3;
+                                        ol = l0 - (l0 - *lp) * 0.3 * depth;
+                                        or = r0 - (r0 - *lp) * 0.3 * depth;
+                                        dm * (1.0 - 0.5 * depth)
+                                    } else {
+                                        // A cut: the centre keeps more of what it had, the sides take the cut.
+                                        dm * (1.0 - depth)
+                                    };
+                                    x = x0 + dm_kept + ds + depth * ol;
+                                    y = y0 + dm_kept - ds + depth * or;
                                 }
                             }
                             Place::Left => {
@@ -493,6 +555,62 @@ mod tests {
         assert!(e.response_db(1000.0).abs() < 0.2 && e.response_db(100.0) < -15.0 && e.response_db(10000.0) < -15.0);
     }
 
+    fn stereo_level_db(e: &mut Eq, f: f32, side_only: bool) -> f32 {
+        let x = sine(f, 0.1, 24000);
+        let (mut l, mut r): (Vec<f32>, Vec<f32>) = if side_only { (x.clone(), x.iter().map(|v| -v).collect()) } else { (x.clone(), x.clone()) };
+        e.reset();
+        e.process(&mut l, &mut r);
+        20.0 * (rms(&l[12000..]) / rms(&x[12000..])).log10()
+    }
+
+    #[test]
+    fn depth_moves_a_cut_from_the_centre_to_the_sides() {
+        let band = |depth| Band { freq: 1000.0, gain_db: -12.0, q: 1.0, depth, ..Band::default() };
+        let mut flat = eq_with(&[(0, band(0.0))]);
+        assert!((stereo_level_db(&mut flat, 1000.0, false) + 12.0).abs() < 0.3, "no depth: the centre is cut");
+        let mut half = eq_with(&[(0, band(0.5))]);
+        let mid = stereo_level_db(&mut half, 1000.0, false);
+        assert!(mid < -3.0 && mid > -9.0, "half depth: the centre is cut less: {mid}");
+        let mut full = eq_with(&[(0, band(1.0))]);
+        assert!(stereo_level_db(&mut full, 1000.0, false).abs() < 0.3, "full depth: the centre is left alone");
+        assert!((stereo_level_db(&mut full, 1000.0, true) + 12.0).abs() < 0.3, "full depth: the sides take the whole cut");
+    }
+
+    #[test]
+    fn depth_on_a_boost_widens_and_pulls_back() {
+        let band = |depth| Band { freq: 1000.0, gain_db: 9.0, q: 1.0, depth, ..Band::default() };
+        let mono = sine(1000.0, 0.1, 24000);
+        let run = |depth: f32| {
+            let mut e = eq_with(&[(0, band(depth))]);
+            let (mut l, mut r) = (mono.clone(), mono.clone());
+            e.process(&mut l, &mut r);
+            (l[12000..].to_vec(), r[12000..].to_vec())
+        };
+        let (l0, r0) = run(0.0);
+        let (l1, r1) = run(1.0);
+        let side = |l: &[f32], r: &[f32]| rms(&l.iter().zip(r).map(|(a, b)| (a - b) * 0.5).collect::<Vec<_>>());
+        let mid = |l: &[f32], r: &[f32]| rms(&l.iter().zip(r).map(|(a, b)| (a + b) * 0.5).collect::<Vec<_>>());
+        assert!(side(&l0, &r0) < 1e-6, "a mono sound stays mono without depth");
+        assert!(side(&l1, &r1) > 0.2 * mid(&l1, &r1), "depth makes the boosted part wide: side {} mid {}", side(&l1, &r1), mid(&l1, &r1));
+        assert!(mid(&l1, &r1) < mid(&l0, &r0), "and less direct in the centre");
+        assert!(l1.iter().chain(&r1).all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn depth_only_counts_on_stereo_bands() {
+        for place in [Place::Left, Place::Right, Place::Mid, Place::Side] {
+            let a = Band { freq: 1000.0, gain_db: 6.0, place, ..Band::default() };
+            let x = sine(1000.0, 0.1, 6000);
+            let run = |b: Band| {
+                let mut e = eq_with(&[(0, b)]);
+                let (mut l, mut r) = (x.clone(), x.clone());
+                e.process(&mut l, &mut r);
+                (l, r)
+            };
+            assert_eq!(run(a), run(Band { depth: 1.0, ..a }), "{place:?}");
+        }
+    }
+
     #[test]
     fn a_band_on_one_side_leaves_the_other_alone() {
         let x = sine(1000.0, 0.1, 24000);
@@ -554,7 +672,7 @@ mod tests {
     fn all_the_bands_together_are_stable() {
         let mut e = Eq::new(RATE);
         for i in 0..BANDS {
-            e.bands[i] = Band { on: true, kind: Kind::ALL[i % 8], freq: 30.0 * 1.3f32.powi(i as i32), gain_db: if i % 2 == 0 { 9.0 } else { -9.0 }, q: 0.5 + (i % 5) as f32 * 3.0, slope: (i % 8) as u8, place: Place::ALL[i % 5], dyn_range_db: if i % 3 == 0 { -6.0 } else { 0.0 }, ..Band::default() };
+            e.bands[i] = Band { on: true, kind: Kind::ALL[i % 8], freq: 30.0 * 1.3f32.powi(i as i32), gain_db: if i % 2 == 0 { 9.0 } else { -9.0 }, q: 0.5 + (i % 5) as f32 * 3.0, slope: (i % 8) as u8, place: Place::ALL[i % 5], dyn_range_db: if i % 3 == 0 { -6.0 } else { 0.0 }, depth: if i % 2 == 0 { 1.0 } else { 0.4 }, ..Band::default() };
         }
         e.update_all();
         let x: Vec<f32> = (0..96000).map(|i| ((i as f32 * 12.9898).sin() * 43758.547).fract() * 0.5).collect();
