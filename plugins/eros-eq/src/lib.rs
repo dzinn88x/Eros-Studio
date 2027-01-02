@@ -9,6 +9,7 @@
 //! set them.
 
 use std::num::NonZeroU32;
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use nice_plug::prelude::*;
@@ -274,14 +275,68 @@ impl EqParams {
     }
 }
 
+/// The audio the analyser reads: the last samples of the input and of the output, written by the audio thread and read
+/// by the editor, with no lock (the editor may read a few samples that are half a block old, which a picture does not
+/// mind).
+pub struct Ring {
+    buf: Vec<AtomicU32>,
+    pos: AtomicUsize,
+}
+
+pub const RING: usize = 8192;
+
+impl Ring {
+    fn new() -> Ring {
+        Ring { buf: (0..RING).map(|_| AtomicU32::new(0)).collect(), pos: AtomicUsize::new(0) }
+    }
+
+    /// The audio thread: appends `x`.
+    pub fn push(&self, x: &[f32]) {
+        let mut p = self.pos.load(Ordering::Relaxed);
+        for v in x {
+            self.buf[p].store(v.to_bits(), Ordering::Relaxed);
+            p = (p + 1) % RING;
+        }
+        self.pos.store(p, Ordering::Release);
+    }
+
+    /// The editor: fills `out` with the latest `out.len()` samples, oldest first.
+    pub fn latest(&self, out: &mut [f32]) {
+        let end = self.pos.load(Ordering::Acquire);
+        let n = out.len().min(RING);
+        for (i, o) in out.iter_mut().take(n).enumerate() {
+            *o = f32::from_bits(self.buf[(end + RING - n + i) % RING].load(Ordering::Relaxed));
+        }
+    }
+}
+
+/// What the audio thread shows the editor.
+pub struct Shared {
+    /// Before and after the EQ, left and right.
+    pub pre: [Ring; 2],
+    pub post: [Ring; 2],
+    pub rate: AtomicU32,
+}
+
+impl Shared {
+    fn new() -> Shared {
+        Shared { pre: [Ring::new(), Ring::new()], post: [Ring::new(), Ring::new()], rate: AtomicU32::new(48000) }
+    }
+
+    pub fn rate(&self) -> f32 {
+        self.rate.load(Ordering::Relaxed) as f32
+    }
+}
+
 pub struct ErosEq {
     params: Arc<EqParams>,
     eq: Eq,
+    shared: Arc<Shared>,
 }
 
 impl Default for ErosEq {
     fn default() -> Self {
-        ErosEq { params: Arc::new(EqParams::default()), eq: Eq::new(44100.0) }
+        ErosEq { params: Arc::new(EqParams::default()), eq: Eq::new(44100.0), shared: Arc::new(Shared::new()) }
     }
 }
 
@@ -309,6 +364,7 @@ impl Plugin for ErosEq {
 
     fn activate(&mut self, _layout: &AudioIOLayout, config: &BufferConfig, _ctx: &mut impl ActivateContext<Self>) -> bool {
         self.eq.set_rate(config.sample_rate);
+        self.shared.rate.store(config.sample_rate as u32, Ordering::Relaxed);
         self.params.fill(&mut self.eq);
         self.eq.update_all();
         true
@@ -325,10 +381,14 @@ impl Plugin for ErosEq {
         let out = 10f32.powf(self.params.output.value() / 20.0);
         let slices = buffer.as_slice();
         if let [l, r, ..] = slices {
+            self.shared.pre[0].push(l);
+            self.shared.pre[1].push(r);
             self.eq.process(l, r);
             if out != 1.0 {
                 l.iter_mut().chain(r.iter_mut()).for_each(|x| *x *= out);
             }
+            self.shared.post[0].push(l);
+            self.shared.post[1].push(r);
         }
         ProcessStatus::Normal
     }
@@ -373,6 +433,21 @@ mod tests {
             assert!(ids.contains(id), "no parameter {id}");
         }
         assert_eq!(map.len(), BANDS * 10 + 3);
+    }
+
+    #[test]
+    fn the_rings_hand_over_the_latest_samples() {
+        let ring = Ring::new();
+        let first: Vec<f32> = (0..5000).map(|i| i as f32).collect();
+        ring.push(&first);
+        ring.push(&first);
+        let mut out = [0.0; 4];
+        ring.latest(&mut out);
+        assert_eq!(out, [4996.0, 4997.0, 4998.0, 4999.0]);
+        let mut many = vec![0.0; RING];
+        ring.latest(&mut many);
+        assert_eq!(many[RING - 1], 4999.0);
+        assert_eq!(many[RING - 5000], 0.0);
     }
 
     #[test]
