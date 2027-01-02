@@ -1381,3 +1381,12 @@ Scope chosen with the user: a formant (source-filter) voice with notes and sylla
 - Testado: 10 testes do plugin (`xvfb-run cargo test -p eros-eq --features linked,editor`), clippy `-D warnings` em eros-eq/os-panel, `cargo check -p os-app --all-targets`; capturas de 2D e 3D inspecionadas.
 - Não testado: numa janela real dentro da DAW, com áudio real a tocar; o 3D é a minha interpretação (não vi o original).
 - Em falta: modo Natural Phase, assistente AUTO ainda não usa o Eros EQ, página do site `effects/eros-eq`.
+
+## Eros EQ, fase 4: Natural Phase (o EQ fica fechado)
+
+- `os_dsp::eq24::Phase {Zero, Natural}`. Zero latency = biquads RBJ normais. Natural = Bell, shelves e Tilt desenhados com os polos do protótipo analógico e o numerador casado com a magnitude analógica em DC, na frequência da banda e no Nyquist (método de Vicanek). Continua IIR, sem latência. Cortes, Notch e Band Pass não mudam.
+- Teste: bell de 12 kHz/+12 dB a 48 kHz, erro máximo face à curva analógica 0,71 dB no Natural contra 4,5 dB no RBJ. Mais dois testes: ganho na frequência da banda e estabilidade (bell/shelves/tilt, 5 combinações), e acordo com o modo Zero nos graves.
+- Plugin: parâmetro `natural` (id estável, agora 244 parâmetros), chip "Zero latency/Natural phase" no editor.
+- Limite honesto: não é a fase natural do Pro-Q (que usa FIR de correção); é a magnitude analógica com fase mínima. Não há modo de fase linear.
+- AUTO: o Auto-Mix/Auto-Master de hoje só mexe em volume, pan e largura, nunca em EQ, por isso não há nada a ligar. Os parâmetros do Eros EQ têm os nomes pedidos (`band_N_freq`, `_gain`, `_q`, `_type`, `_dyn_range`...), testados.
+- A página `effects/eros-eq` é do wiki externo do projeto, que não está neste repositório: o link existe, a página não.

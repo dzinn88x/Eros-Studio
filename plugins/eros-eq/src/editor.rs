@@ -100,6 +100,7 @@ enum Act {
     On,
     Solo,
     Auto,
+    Natural,
     Freeze,
     View3d(bool),
 }
@@ -215,6 +216,11 @@ impl EqUi {
         let auto = self.logic.vals.plain("auto_gain").unwrap_or(0.0) > 0.5;
         if self.eq.auto_gain != auto {
             self.eq.auto_gain = auto;
+            changed = true;
+        }
+        let phase = if self.logic.vals.plain("natural").unwrap_or(0.0) > 0.5 { os_dsp::eq24::Phase::Natural } else { os_dsp::eq24::Phase::Zero };
+        if self.eq.phase != phase {
+            self.eq.phase = phase;
             changed = true;
         }
         let solo = self.logic.vals.plain("solo").unwrap_or(0.0).round() as i32;
@@ -373,6 +379,8 @@ impl EqUi {
         self.chip(c, Rect::new(254.0, 12.0, 64.0, 22.0), "Freeze", self.freeze, Act::Freeze);
         let auto = self.eq.auto_gain;
         self.chip(c, Rect::new(324.0, 12.0, 84.0, 22.0), "Auto gain", auto, Act::Auto);
+        let natural = self.eq.phase == os_dsp::eq24::Phase::Natural;
+        self.chip(c, Rect::new(414.0, 12.0, 112.0, 22.0), if natural { "Natural phase" } else { "Zero latency" }, natural, Act::Natural);
         if let Some(s) = self.logic.vals.shown("output") {
             c.text_right(Font::new(11), 880.0, 17.0, DIM, "Output");
             let r = Rect::new(888.0, 12.0, 98.0, 22.0);
@@ -632,6 +640,10 @@ impl EqUi {
                 let on = !self.eq.auto_gain;
                 self.set_global("auto_gain", if on { 1.0 } else { 0.0 });
             }
+            Act::Natural => {
+                let on = self.eq.phase != os_dsp::eq24::Phase::Natural;
+                self.set_global("natural", if on { 1.0 } else { 0.0 });
+            }
             Act::Solo => {
                 if let Some(s) = self.selected {
                     let now = self.eq.solo == Some(s);
@@ -883,6 +895,9 @@ mod tests {
         let r = rect(&u, Act::Auto);
         click(&mut u, r.cx(), r.cy(), false, false);
         assert!(u.eq.auto_gain);
+        let r = rect(&u, Act::Natural);
+        click(&mut u, r.cx(), r.cy(), false, false);
+        assert_eq!(u.eq.phase, os_dsp::eq24::Phase::Natural);
     }
 
     #[test]

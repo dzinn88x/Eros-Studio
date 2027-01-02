@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use nice_plug::prelude::*;
-use os_dsp::eq24::{Band, Eq, Kind, Place, BANDS, SLOPES};
+use os_dsp::eq24::{Band, Eq, Kind, Phase, Place, BANDS, SLOPES};
 
 /// The plugin's name as the host shows it.
 pub const NAME_SHOWN: &str = "Eros EQ";
@@ -180,6 +180,9 @@ pub struct EqParams {
     pub b24: BandParams,
     #[id = "auto_gain"]
     pub auto_gain: BoolParam,
+    /// Natural phase: the bands follow the analog curves up to Nyquist (off is Zero latency, the plain biquads).
+    #[id = "natural"]
+    pub natural: BoolParam,
     #[id = "output"]
     pub output: FloatParam,
     /// The band heard alone: 0 is none, 1..=24 a band.
@@ -217,6 +220,7 @@ impl Default for EqParams {
             b23: BandParams::new(at(22)),
             b24: BandParams::new(at(23)),
             auto_gain: BoolParam::new("Auto gain", false),
+            natural: BoolParam::new("Natural phase", false),
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 24.0 }).with_unit(" dB").with_step_size(0.1),
             solo: IntParam::new("Solo band", 0, IntRange::Linear { min: 0, max: BANDS as i32 }),
         }
@@ -267,6 +271,11 @@ impl EqParams {
         let auto = self.auto_gain.value();
         if eq.auto_gain != auto {
             eq.auto_gain = auto;
+            changed = true;
+        }
+        let phase = if self.natural.value() { Phase::Natural } else { Phase::Zero };
+        if eq.phase != phase {
+            eq.phase = phase;
             changed = true;
         }
         let solo = match self.solo.value() {
@@ -440,10 +449,10 @@ mod tests {
                 assert!(ids.contains(&id), "no parameter {id}");
             }
         }
-        for id in ["auto_gain", "output", "solo"] {
+        for id in ["auto_gain", "natural", "output", "solo"] {
             assert!(ids.contains(id), "no parameter {id}");
         }
-        assert_eq!(map.len(), BANDS * 10 + 3);
+        assert_eq!(map.len(), BANDS * 10 + 4);
     }
 
     #[test]

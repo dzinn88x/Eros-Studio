@@ -82,6 +82,16 @@ impl Default for Band {
     }
 }
 
+/// How the bands are designed: `Zero` is the plain RBJ biquads (zero latency, the response bends towards Nyquist);
+/// `Natural` matches the analog prototype's magnitude (DC, band frequency, Nyquist), with the poles of the analog
+/// filter, so high bands look and sound like the analog ones. Both are minimum phase with no latency.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Phase {
+    #[default]
+    Zero,
+    Natural,
+}
+
 #[derive(Debug, Clone, Copy, Default)]
 struct Coef {
     b0: f64,
@@ -158,6 +168,65 @@ fn rbj_shelf(f: f64, gain_db: f64, slope: f64, rate: f64, high: bool) -> Coef {
     }
 }
 
+/// Poles of the analog second-order denominator (natural frequency `wp` in radians per sample, damping `zeta`) mapped
+/// with `z = e^(sT)`: the digital filter keeps the analog poles, so the response does not bend towards Nyquist.
+fn mapped_poles(wp: f64, zeta: f64) -> (f64, f64) {
+    let e = (-zeta * wp).exp();
+    let a1 = if zeta <= 1.0 { -2.0 * e * ((1.0 - zeta * zeta).sqrt() * wp).cos() } else { -2.0 * e * ((zeta * zeta - 1.0).sqrt() * wp).cosh() };
+    (a1, e * e)
+}
+
+/// A biquad with the poles `(a1, a2)` whose magnitude equals the analog one at DC (`h0`), at `w0` (`hw`) and at
+/// Nyquist (`hpi`), after M. Vicanek, "Matched Second Order Digital Filters". `None` if the numbers do not allow it.
+fn matched(a1: f64, a2: f64, w0: f64, h0: f64, hw: f64, hpi: f64) -> Option<Coef> {
+    let (big_a0, big_a1, big_a2) = ((1.0 + a1 + a2).powi(2), (1.0 - a1 + a2).powi(2), -4.0 * a2);
+    let (phi1, phi0) = ((w0 / 2.0).sin().powi(2), 1.0 - (w0 / 2.0).sin().powi(2));
+    let phi2 = 4.0 * phi0 * phi1;
+    let (b0_, b1_) = (big_a0 * h0 * h0, big_a1 * hpi * hpi);
+    let b2_ = (hw * hw * (big_a0 * phi0 + big_a1 * phi1 + big_a2 * phi2) - (b0_ * phi0 + b1_ * phi1)) / phi2;
+    let (r0, r1) = (b0_.max(0.0).sqrt(), b1_.max(0.0).sqrt());
+    let w = 0.5 * (r0 + r1);
+    let inner = w * w + b2_;
+    if inner < 0.0 {
+        return None;
+    }
+    let b0 = 0.5 * (w + inner.sqrt());
+    if b0.abs() < 1e-12 {
+        return None;
+    }
+    let c = Coef { b0, b1: 0.5 * (r0 - r1), b2: -b2_ / (4.0 * b0), a1, a2 };
+    (c.b0.is_finite() && c.b1.is_finite() && c.b2.is_finite()).then_some(c)
+}
+
+/// `|num(j x)| / |den(j x)|` for the analog prototypes, with `x` = frequency over the band's frequency.
+fn analog_mag(num: [f64; 3], den: [f64; 3], x: f64) -> f64 {
+    let (nr, ni) = (num[0] - num[2] * x * x, num[1] * x);
+    let (dr, di) = (den[0] - den[2] * x * x, den[1] * x);
+    ((nr * nr + ni * ni) / (dr * dr + di * di).max(1e-300)).sqrt()
+}
+
+/// The RBJ bell with an analog-matched magnitude (falls back to the RBJ one).
+fn natural_peak(f: f64, gain_db: f64, q: f64, rate: f64) -> Coef {
+    let a = 10f64.powf(gain_db / 40.0);
+    let w0 = 2.0 * PI * f / rate;
+    let (num, den) = ([1.0, a / q, 1.0], [1.0, 1.0 / (a * q), 1.0]);
+    let (a1, a2) = mapped_poles(w0, 1.0 / (2.0 * a * q));
+    matched(a1, a2, w0, 1.0, a * a, analog_mag(num, den, PI / w0)).unwrap_or_else(|| rbj_peak(f, gain_db, q, rate))
+}
+
+/// The RBJ shelf with an analog-matched magnitude.
+fn natural_shelf(f: f64, gain_db: f64, slope: f64, rate: f64, high: bool) -> Coef {
+    let a = 10f64.powf(gain_db / 40.0);
+    let w0 = 2.0 * PI * f / rate;
+    let rq = ((a + 1.0 / a) * (1.0 / slope - 1.0) + 2.0).max(1e-6).sqrt(); // 1/Q
+    let r = a.sqrt() * rq;
+    // Analog prototypes with the band's frequency as 1, in ascending powers of s:
+    // low shelf  A (s^2 + r s + A) / (A s^2 + r s + 1), high shelf  A (A s^2 + r s + 1) / (s^2 + r s + A).
+    let (num, den, wp, h0) = if high { ([a, a * r, a * a], [a, r, 1.0], w0 * a.sqrt(), 1.0) } else { ([a * a, a * r, a], [1.0, r, a], w0 / a.sqrt(), a * a) };
+    let (a1, a2) = mapped_poles(wp, rq / 2.0);
+    matched(a1, a2, w0, h0, analog_mag(num, den, 1.0), analog_mag(num, den, PI / w0)).unwrap_or_else(|| rbj_shelf(f, gain_db, slope, rate, high))
+}
+
 /// A second-order Butterworth-family low or high pass with quality `q`.
 fn rbj_pass(f: f64, q: f64, rate: f64, high: bool) -> Coef {
     let w = 2.0 * PI * f / rate;
@@ -194,22 +263,25 @@ fn cut(f: f64, order: usize, rate: f64, high: bool, out: &mut Chain) {
 }
 
 /// The filter of `b` at `gain_db` (the band's own, or the dynamic one) for `rate`.
-fn design(b: &Band, gain_db: f64, rate: f64) -> Chain {
+fn design(b: &Band, gain_db: f64, rate: f64, phase: Phase) -> Chain {
+    let nat = phase == Phase::Natural;
     let f = f64::from(b.freq).clamp(10.0, rate * 0.49);
     let q = f64::from(b.q).clamp(0.05, 40.0);
     let mut ch = Chain::OFF;
     match b.kind {
         Kind::Bell => {
-            ch.c[0] = rbj_peak(f, gain_db, q, rate);
+            ch.c[0] = if nat { natural_peak(f, gain_db, q, rate) } else { rbj_peak(f, gain_db, q, rate) };
             ch.n = 1;
         }
         Kind::LowShelf | Kind::HighShelf => {
-            ch.c[0] = rbj_shelf(f, gain_db, 1.0, rate, b.kind == Kind::HighShelf);
+            let high = b.kind == Kind::HighShelf;
+            ch.c[0] = if nat { natural_shelf(f, gain_db, 1.0, rate, high) } else { rbj_shelf(f, gain_db, 1.0, rate, high) };
             ch.n = 1;
         }
         Kind::Tilt => {
-            ch.c[0] = rbj_shelf(f, -gain_db / 2.0, 0.5, rate, false);
-            ch.c[1] = rbj_shelf(f, gain_db / 2.0, 0.5, rate, true);
+            let shelf: fn(f64, f64, f64, f64, bool) -> Coef = if nat { natural_shelf } else { rbj_shelf };
+            ch.c[0] = shelf(f, -gain_db / 2.0, 0.5, rate, false);
+            ch.c[1] = shelf(f, gain_db / 2.0, 0.5, rate, true);
             ch.n = 2;
         }
         Kind::LowCut | Kind::HighCut => {
@@ -257,6 +329,7 @@ pub struct Eq {
     /// The band being listened to alone (its band-pass), if any.
     pub solo: Option<usize>,
     pub auto_gain: bool,
+    pub phase: Phase,
     comp_db: f64,
     comp_now: f64,
     /// Output peak of the last block per channel, for the meters.
@@ -279,7 +352,7 @@ impl Eq {
     pub fn new(rate: f32) -> Eq {
         let det = Detector { c: Coef::THROUGH, s: State::default(), env: 0.0 };
         let slot = Slot { chain: Chain::OFF, st: [[State::default(); SECTIONS]; 2], det, now_db: 0.0 };
-        let mut e = Eq { rate: f64::from(rate.max(8000.0)), bands: [Band::default(); BANDS], slots: Box::new([slot; BANDS]), solo: None, auto_gain: false, comp_db: 0.0, comp_now: 0.0, peak: [0.0; 2], refl: Vec::new(), rpos: [0; BANDS], rlp: [0.0; BANDS], taps: [[0; TAPS]; 2] };
+        let mut e = Eq { rate: f64::from(rate.max(8000.0)), bands: [Band::default(); BANDS], slots: Box::new([slot; BANDS]), solo: None, auto_gain: false, phase: Phase::Zero, comp_db: 0.0, comp_now: 0.0, peak: [0.0; 2], refl: Vec::new(), rpos: [0; BANDS], rlp: [0.0; BANDS], taps: [[0; TAPS]; 2] };
         e.alloc_reflections();
         e.update_all();
         e
@@ -325,7 +398,7 @@ impl Eq {
         let g = gain_db.unwrap_or_else(|| f64::from(b.gain_db));
         let s = &mut self.slots[i];
         s.now_db = g;
-        s.chain = if b.on { design(&b, g, self.rate) } else { Chain::OFF };
+        s.chain = if b.on { design(&b, g, self.rate, self.phase) } else { Chain::OFF };
         let f = f64::from(b.freq).clamp(10.0, self.rate * 0.49);
         let w = 2.0 * PI * f / self.rate;
         let al = w.sin() / (2.0 * f64::from(b.q).clamp(0.3, 10.0));
@@ -688,5 +761,62 @@ mod tests {
         let (mut l, mut r) = (x.clone(), x.clone());
         e.process(&mut l, &mut r);
         assert!((rms(&l[24000..]) / rms(&x[24000..]) - 1.0).abs() < 0.01);
+    }
+
+    fn analog_bell_db(f0: f64, gain_db: f64, q: f64, f: f64) -> f64 {
+        let a = 10f64.powf(gain_db / 40.0);
+        20.0 * analog_mag([1.0, a / q, 1.0], [1.0, 1.0 / (a * q), 1.0], f / f0).log10()
+    }
+
+    #[test]
+    fn natural_phase_follows_the_analog_bell_up_to_nyquist() {
+        // A bell at 12 kHz / 48 kHz: the plain RBJ one is narrower and bends towards Nyquist, the natural one is the analog curve.
+        let b = Band { kind: Kind::Bell, freq: 12000.0, gain_db: 12.0, q: 1.0, ..Band::default() };
+        let (mut zero, mut nat) = (eq_with(&[(0, b)]), eq_with(&[(0, b)]));
+        nat.phase = Phase::Natural;
+        nat.update_all();
+        let (mut err_zero, mut err_nat) = (0.0f64, 0.0f64);
+        for f in [100.0, 1000.0, 6000.0, 9000.0, 12000.0, 15000.0, 18000.0, 21000.0, 23000.0] {
+            let want = analog_bell_db(12000.0, 12.0, 1.0, f);
+            err_zero = err_zero.max((f64::from(zero.band_response_db(0, f as f32)) - want).abs());
+            err_nat = err_nat.max((f64::from(nat.band_response_db(0, f as f32)) - want).abs());
+        }
+        assert!(err_nat < 1.0 && err_zero > 2.0 * err_nat, "natural {err_nat} plain {err_zero}");
+        assert!(err_zero > 2.0 * err_nat, "plain {err_zero} vs natural {err_nat}");
+        let _ = measured_db(&mut zero, 1000.0);
+    }
+
+    #[test]
+    fn natural_phase_keeps_the_gain_at_the_band_frequency_and_is_stable() {
+        for kind in [Kind::Bell, Kind::LowShelf, Kind::HighShelf, Kind::Tilt] {
+            for (f, g, q) in [(60.0, 9.0, 0.5), (1000.0, -12.0, 4.0), (9000.0, 15.0, 2.0), (16000.0, 18.0, 8.0), (19000.0, -20.0, 0.3)] {
+                let b = Band { kind, freq: f, gain_db: g, q, ..Band::default() };
+                let mut e = eq_with(&[(0, b)]);
+                e.phase = Phase::Natural;
+                e.update_all();
+                let at = e.band_response_db(0, f);
+                let want = match kind {
+                    Kind::Bell => g,
+                    Kind::LowShelf | Kind::HighShelf => g / 2.0,
+                    _ => 0.0,
+                };
+                assert!((at - want).abs() < 0.6, "{kind:?} {f} Hz {g} dB: {at} vs {want}");
+                let mut l: Vec<f32> = sine(f.min(20000.0), 0.3, 4800);
+                let mut r = l.clone();
+                e.process(&mut l, &mut r);
+                assert!(l.iter().all(|v| v.is_finite() && v.abs() < 20.0), "{kind:?} {f} Hz blew up");
+            }
+        }
+    }
+
+    #[test]
+    fn natural_and_zero_agree_in_the_low_end() {
+        let b = Band { kind: Kind::Bell, freq: 200.0, gain_db: 8.0, q: 1.0, ..Band::default() };
+        let (zero, mut nat) = (eq_with(&[(0, b)]), eq_with(&[(0, b)]));
+        nat.phase = Phase::Natural;
+        nat.update_all();
+        for f in [50.0, 200.0, 800.0] {
+            assert!((zero.band_response_db(0, f) - nat.band_response_db(0, f)).abs() < 0.2, "{f} Hz");
+        }
     }
 }
