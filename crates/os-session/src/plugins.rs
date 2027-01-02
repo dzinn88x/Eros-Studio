@@ -400,8 +400,10 @@ pub fn builtin() -> Vec<Available> {
 /// plugins/lemon-parametric-eq-2.md §8, plugins/lemon-pulp-filter.md §6, plugins/lemon-press.md §6). Then Eros Studio's other effects (`LINKED_EFFECTS`), compiled in too, so
 /// they need no plugin file either.
 pub fn builtin_effects() -> Vec<Available> {
-    // This fork builds in Eros Sampler only; there are no built-in effects.
-    Vec::new()
+    // This fork's effects compiled in as plugins: Eros EQ (the others the engine plays are the FL recreations a slot
+    // names, see `os_engine::effects`).
+    static EQ: OnceLock<Option<Arc<os_clap::Library>>> = OnceLock::new();
+    linked(&EQ, &eros_eq::LINKED_CLAP_ENTRY as *const _ as *const std::ffi::c_void, EROS_EQ)
 }
 
 /// The plugins of a CLAP entry table linked into this program.
@@ -1230,6 +1232,8 @@ pub const EROS_DRUM: &str = "Eros Drum";
 pub const EROS_VOICE: &str = "Eros Voice";
 pub const EROS_ACOUSTIC: &str = "Eros Acoustic";
 pub const EROS_CHOPPER: &str = "Eros Chopper";
+/// Eros EQ, the 24-band dynamic equaliser (`plugins/eros-eq`), an effect.
+pub const EROS_EQ: &str = "Eros EQ";
 /// A plugin name as it is now: an earlier name of a built-in plugin (`OLD_NAMES`: projects, presets and scripts made
 /// before a rename still say it; the class ids did not change) is the current one.
 pub fn canonical_name(name: &str) -> &str {
@@ -2273,5 +2277,25 @@ mod eros_synth_preset_files {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod eros_eq_tests {
+    use super::*;
+
+    #[test]
+    fn eros_eq_is_an_effect_the_session_can_start_with_its_default_state() {
+        let mut pl = Plugins::builtins();
+        let at = pl.effect_index(EROS_EQ).expect("Eros EQ is among the built-in effects");
+        assert!(pl.effects[at].desc.is_effect());
+        assert!(!pl.available.iter().any(|a| a.desc.name == EROS_EQ), "it is not offered as an instrument");
+        pl.set_rate(48000);
+        let (plugin, name) = pl.instantiate_effect(at, None).expect("it starts");
+        assert_eq!(name, EROS_EQ);
+        let mut p = plugin.lock().unwrap();
+        // Its state round-trips through the host's save and load.
+        let saved = p.save_state().expect("a saved state");
+        assert!(p.load_state(&saved));
     }
 }

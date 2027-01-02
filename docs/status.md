@@ -1355,3 +1355,11 @@ Scope chosen with the user: a formant (source-filter) voice with notes and sylla
 - Coeficientes e estados em `f64`, tamanhos fixos, nada alocado ao processar. Coeficientes refeitos a cada 32 amostras nas bandas dinâmicas.
 - Testado (`cargo test -p os-dsp --lib eq24`, 10 ✓; clippy `-D warnings`): ganho do Bell medido num seno, -3 dB no corner e declive certo para os 8 declives, High Cut espelhado, shelves/tilt/notch/band pass, Left/Right/Mid/Side só mexem no seu lado, banda dinâmica quieta não muda e alta cai perto do alcance, auto gain, solo, 24 bandas juntas estáveis, corte a 20 Hz com 96 dB/oct limpo.
 - **Não feito:** modo "Natural Phase" (só existe o de latência zero, IIR de fase mínima); analisador FFT, janela, o plugin com parâmetros `band_N_*` e o registro no app vêm nas próximas fases do EQ.
+
+## Eros EQ, fase 2: o plugin `plugins/eros-eq` e o registro
+
+- Plugin VST3/CLAP (`audio-effect`, estéreo) com o motor `os_dsp::eq24`. Parâmetros do host com nomes limpos para a automação e para o assistente AUTO do mixer: `band_1_on`, `band_1_type`, `band_1_freq`, `band_1_gain`, `band_1_q`, `band_1_slope`, `band_1_place`, `band_1_dyn_range`, `band_1_dyn_thresh`, até `band_24_*` (216 parâmetros), mais `auto_gain`, `output` e `solo` (0 = nenhuma banda, 1..24). As 24 bandas começam desligadas e espalhadas de 30 Hz a 18 kHz; o plugin zerado é plano.
+- Registrado como efeito embutido (`builtin_effects()`, o nome "Eros EQ", `EROS_EQ`), com página de ajuda na lista de plugins.
+- Testado: `cargo test -p eros-eq --features linked` (3 ✓: nomes e contagem dos parâmetros, defaults planos, uma banda ligada pelos parâmetros muda a resposta e o segundo `fill` não muda nada), `os-session --features test-util --lib` (230 ✓, incluindo um teste novo: o Eros EQ está entre os efeitos embutidos, não entre os instrumentos, inicia e guarda/recarrega o estado), clippy `-D warnings` em eros-eq, os-session e os-app.
+- Não testado: áudio passando pelo plugin no host (só o motor e os parâmetros separados); não há editor ainda, então o host mostra a lista de parâmetros; `AUTO` do mixer não foi mexido para usar o Eros EQ.
+- Faltam no EQ: a janela com o analisador FFT, clicar/arrastar na curva e o painel da banda; o modo Natural Phase; o link `effects/eros-eq` do site não existe.

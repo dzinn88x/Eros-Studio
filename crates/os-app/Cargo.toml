@@ -55,6 +55,7 @@ eros-bass = { path = "../../plugins/eros-bass", features = ["linked", "editor"] 
 eros-voice = { path = "../../plugins/eros-voice", features = ["linked", "editor"] }
 eros-acoustic = { path = "../../plugins/eros-acoustic", features = ["linked", "editor"] }
 eros-chopper = { path = "../../plugins/eros-chopper", features = ["linked", "editor"] }
+eros-eq = { path = "../../plugins/eros-eq", features = ["linked"] }
 eros-drum = { path = "../../plugins/eros-drum", features = ["linked", "editor"] }
 eros-drumpad = { path = "../../plugins/eros-drumpad", features = ["linked", "editor"] }
 crossbeam-queue = "0.3"

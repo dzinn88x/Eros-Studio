@@ -1224,6 +1224,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "eros-eq"
+version = "0.0.1"
+dependencies = [
+ "nice-plug",
+ "os-dsp",
+ "os-plugkit",
+]
+
+[[package]]
 name = "eros-synth"
 version = "0.0.1"
 dependencies = [
@@ -2928,6 +2937,7 @@ dependencies = [
  "eros-chopper",
  "eros-drum",
  "eros-drumpad",
+ "eros-eq",
  "eros-synth",
  "eros-voice",
  "jpeg-decoder",
@@ -3134,6 +3144,7 @@ dependencies = [
  "eros-chopper",
  "eros-drum",
  "eros-drumpad",
+ "eros-eq",
  "eros-synth",
  "eros-voice",
  "flacenc",
